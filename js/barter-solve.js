@@ -175,11 +175,20 @@ export function planFor(I, chains, { effort = 2, seed = 1, session = 0, way = 's
  * search moves an island to where it adds the least sailing and never sees
  * the quest stops laid after it, so the zig-zags the quests make are left
  * to this pass (Liara, 2026-11-22). Nothing when there are no quests.
+ *
+ * `wide`: then, quests or none, the islands moved again, wider, for a
+ * shorter way that earns, fills and quests no less. The rounds of the price
+ * of time hand the last search a long laying it does not always undo (a
+ * stock run buying its land goods, godspeed 2026-11-28); 687 server days
+ * replayed against the round-0 tie alone: none earns, fills or quests
+ * less, 53 shorter (median -3.3 %), no more time. Ranked as rankOf ranks,
+ * the cost before the hours: shorter but dearer is no better.
  */
-export function roundQuests(I, found, { pool, fixed = false } = {}) {
-	if (!I.quests || !I.quests.list || !I.quests.list.length || !found.plan) return found;
-	const chains = pool || chainsOf(I);
-	return relocate(I, found, chains, fixed ? chains.map(c => c.rungs[c.rungs.length - 1]) : []);
+export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}) {
+	if (!found.plan) return found;
+	const chains = pool || chainsOf(I), must = fixed ? chains.map(c => c.rungs[c.rungs.length - 1]) : [];
+	const out = I.quests && I.quests.list && I.quests.list.length ? relocate(I, found, chains, must) : found;
+	return wide ? relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 }) : out;
 }
 
 /**
@@ -193,13 +202,13 @@ export function roundQuests(I, found, { pool, fixed = false } = {}) {
  * move, a run with a dozen hunts took fifty seconds (2026-11-22).
  */
 function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } = {}) {
-	const Q = J.quests;
-	if (!Q || !Q.list || !Q.list.length || found.seq.length < 3) return found;
+	const Q = J.quests && J.quests.list && J.quests.list.length ? J.quests : null;
+	if (found.seq.length < 3) return found;
 	const { station } = indexOf(J);
 	const wharf = new Map([...J.depots, ...(J.supplies || [])].map(d => [d.id, d]));
 	const pointOf = at => station.get(at) || wharf.get(at);
-	const lay = { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 };
-	const lead = Q.lead || [];
+	const lay = Q && { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 };
+	const lead = (Q && Q.lead) || [];
 	const len = xs => xs.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - xs[k].x, p.y - xs[k].y), 0);
 	// The route a move makes with the calls where they stood, before it is
 	// laid again for real: its points, and the trades made at each.
@@ -211,7 +220,7 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 		}
 		return pts.some(p => !p || !Number.isFinite(p.x)) ? null : { pts, trades };
 	};
-	const look = r => { const laid = layQuests(Q.list, r.pts, { ...lay, trades: r.trades }); return laid.off.length * 1e9 + len(laid.route); };
+	const look = r => { if (!Q) return len(r.pts); const laid = layQuests(Q.list, r.pts, { ...lay, trades: r.trades }); return laid.off.length * 1e9 + len(laid.route); };
 	const climbsOf = id => chains.map((c, k) => (c.rungs.includes(id) ? k : -1)).filter(k => k >= 0);
 	let cur = { ...found, rank: rankOf(J, found.plan, must) };
 	for (let round = 0; round < rounds; round++) {
@@ -246,7 +255,7 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 			const out = finish(J, m.order, 0, { calls, must });
 			const rank = rankOf(J, out.plan, must);
 			if (!better(rank, cur.rank)) continue;
-			cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, rank };
+			cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, cost: out.cost, rank };
 			moved = true;
 			break;
 		}
@@ -639,7 +648,7 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		// Two rounds of the price of time: a third found nothing more on the
 		// real boards and cost as much again.
 		const rate = maximiseRate(I, (inst, o) => search(inst, { ...o, timeMs: Infinity, most: Math.ceil(WORK / 4), pool }), { timeMs: Infinity, rounds: 2, seed, trace });
-		const best = roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first], trace }), { pool });
+		const best = roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first], trace }), { pool, wide: true });
 		const plan = best.plan;
 		const r = simulate(I, planPolicy(plan), { mode: 'robust' });
 		const dealt = new Set(r.log.filter(e => e.kind === 'station' && e.a > 0).map(e => e.at));

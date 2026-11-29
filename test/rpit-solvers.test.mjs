@@ -18,6 +18,7 @@ import * as exact from '../tools/rpit/solvers/exact.mjs';
 import { setupOf } from '../tools/rpit/setup.mjs';
 import { tinyOf } from '../tools/rpit/tiny.mjs';
 import { validatePlan } from '../tools/rpit/schema.mjs';
+import { roundQuests } from '../js/barter-solve.js';
 import { simulate, planPolicy } from '../tools/rpit/simulate.mjs';
 
 // The simulator's hand-made board: land → L1 → L2 (two or three) → L3, sold.
@@ -229,4 +230,24 @@ test('the last search weighs a plan found before: of two that earn alike, the sh
 	// A plan earning less is never kept for being shorter.
 	const less = run([{ seq: [{ at: 'a', a: 1 }] }]);
 	assert.deepEqual(less.seq.map(v => v.at), ['b', 'a']);
+});
+
+test('with no quests, the islands are still moved at the end for a shorter way that earns no less', () => {
+	// Three islands in a row, a, b, c; the search warmed from b, a, c with no
+	// step to undo it, as the rounds of the price of time warm a stock run.
+	const st = (id, x) => ({ id, x, y: 0, in: 'Land', q: 10, out: 'L1', ymin: 1, ymax: 1, p: 1, m: 5, c: 1 });
+	const I = {
+		...hand(),
+		goods: { Land: { level: 0, w: 1, p: 0, b: 10, cap: null }, L1: { level: 1, w: 100, p: 100000, b: 0, cap: null } },
+		stations: [st('a', 100), st('b', 200), st('c', 300)],
+		depots: [{ id: 'H', x: 0, y: 0, storage: {} }],
+		travel: { points: ['start', 'H', 'a', 'b', 'c'], matrix: [[0, 1, 100, 200, 300], [1, 0, 100, 200, 300], [100, 100, 0, 100, 200], [200, 200, 100, 0, 100], [300, 300, 200, 100, 0]] }
+	};
+	const long = alns.search(I, { mu: 0, ties: true, timeMs: Infinity, most: 0, seed: 1, warm: { seq: [{ at: 'b', a: 5 }, { at: 'a', a: 5 }, { at: 'c', a: 5 }] } });
+	assert.deepEqual(long.seq.map(v => v.at), ['b', 'a', 'c']);
+	assert.equal(roundQuests(I, long), long, 'no quests and not wide: left as found');
+	const out = roundQuests(I, long, { wide: true });
+	assert.deepEqual(out.seq.map(v => v.at), ['a', 'b', 'c']);
+	assert.ok(Math.abs((out.f + (out.cost || 0)) - (long.f + (long.cost || 0))) < 1e-6, 'the same earned');
+	assert.ok(out.T < long.T);
 });
