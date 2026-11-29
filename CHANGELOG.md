@@ -13,10 +13,11 @@ The game says only that the more barters you complete, the likelier a Special Ba
 
 ### Asked for by you
 
-Two players: one whose counts the gauge stands on, one who asked for the put-away.
+Three players: one whose counts the gauge stands on, one who asked for the put-away, one who showed a stock run sailed the long way round.
 
 - **RENGEREL** — Counted, barter by barter, how many of each kind came before a Special Barter, and shared the table on the community’s Discord. The gauge weighs each kind by those counts.
 - **ShakeNBake** — *“A button that condenses split storage between bags and a single storage city to only the storage.”* Asked for the dailies’ rewards to go from the bags to the storage in one click, as in the game. The put-away does that, and for the ship’s hold too.
+- **GodSpeedGT** — *“Serca and Randis being right next to each other it seems odd to be routing over to ephde in between?”* Showed a stock run that sailed from Serca over to Ephde Rune and back to Randis, next door to Serca. It is laid the short way now: the same stock in about a third less time.
 
 The box is under **Menu → Feedback**. It reaches whoever runs the site.
 
@@ -51,6 +52,14 @@ Signed in, press *A Special Barter came — report it* when one comes: the barte
 - On the Inventory, **Where everything is** shows a card a place: the bags, the character bag and the ship’s hold first, then every storage, with what each holds.
 - Choose a storage once, and **Put away** notes what is carried there in one click; untick a place in the bar to leave it where it is, or use a card’s own button for that place alone. The totals do not change, and one Undo takes it back.
 - The same bar shows on the Plan, the Quests and the Barter tab’s results whenever something is carried.
+
+### Stock runs the short way
+
+![The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km](docs/media/small/stock-run-order.png)
+
+**Before:** A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.
+
+**Now:** It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.
 
 ### Fixes
 

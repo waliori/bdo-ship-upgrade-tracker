@@ -6360,7 +6360,7 @@
 	"→ {town}": "→ {town}",
 	"<b>Fixes.</b> Pasting a screenshot into a reader, and <i>Read more</i> after a barter window; the greyed chain’s storage line.": "<b>修复。</b>把截图粘贴进读取器，以及物品交换窗口之后的<i>了解更多</i>；变灰链条的仓库提示。",
 	"<b>Put away.</b> The Inventory shows where everything is, place by place, and puts what is carried (bags, character bag, ship’s hold) at one storage in a click; the same bar on the Plan, the Quests and the Barter results.": "<b>存入仓库。</b>库存页逐地显示物品都在哪，并一键把随身的东西（背包、角色背包、船舱）存入一个仓库；计划、任务和物品交换结算页也有同一栏。",
-	"A Special Barter gauge beside the Parley and in the cockpit, filled by the barters you record, each kind weighed by the community’s counts; a report for the signed-in, added up on the Community tab; what you carry put away at a storage in one click; pasting a screenshot works again.": "交涉力旁和驾驶舱里的突发物品交换进度条，由你记录的物品交换填满，每种按社区的统计加权；登录后可上报，在社区标签页汇总；随身物品一键存入仓库；粘贴截图恢复正常。",
+	"A Special Barter gauge beside the Parley and in the cockpit, filled by the barters you record, each kind weighed by the community’s counts; a report for the signed-in, added up on the Community tab; what you carry put away at a storage in one click; stock runs laid the short way; pasting a screenshot works again.": "交涉力旁和驾驶舱里的突发物品交换进度条，由你记录的物品交换填满，每种按社区的统计加权；登录后可上报，在社区标签页汇总；随身物品一键存入仓库；存货航线走近路；粘贴截图恢复正常。",
 	"Asked for the dailies’ rewards to go from the bags to the storage in one click, as in the game. The put-away does that, and for the ship’s hold too.": "希望每日任务的奖励能像游戏里一样一键从背包存入仓库。“存入仓库”就做到了，船舱也一样。",
 	"Choose a storage once, and <b>Put away</b> notes what is carried there in one click; untick a place in the bar to leave it where it is, or use a card’s own button for that place alone. The totals do not change, and one Undo takes it back.": "选一次仓库，<b>存入仓库</b>就一键把随身的东西记到那里；在栏里取消勾选的地方原样保留，卡片上的按钮只拿该处的东西。总数不变，撤销一次即可复原。",
 	"On the Inventory, <b>Where everything is</b> shows a card a place: the bags, the character bag and the ship’s hold first, then every storage, with what each holds.": "在库存页，<b>物品都在哪</b>为每个地点显示一张卡片：先是背包、角色背包和船舱，然后是每个仓库，各自装着什么。",
@@ -6368,5 +6368,10 @@
 	"Rewards logged from the dailies or a run landed in the bags, and taking them to a storage meant raising the storage’s count and lowering the total, item by item.": "做完每日任务或一趟航行后记下的奖励都进了背包，要放进仓库就得逐件先加仓库的数量、再减总数。",
 	"The Inventory’s Where everything is, the character bag left unticked in its bar, then the same bar on the Plan, the Quests and the Barter tab’s results": "库存里的“物品都在哪”，栏中取消勾选了角色背包；下面是计划、任务和物品交换结算里的同一栏",
 	"The same bar shows on the Plan, the Quests and the Barter tab’s results whenever something is carried.": "只要身上带着东西，计划、任务和物品交换标签的结算页都会出现同一栏。",
-	"Two players: one whose counts the gauge stands on, one who asked for the put-away.": "两位玩家：一位的统计撑起了这个进度条，一位提出了一键存仓。"
+	"Three players: one whose counts the gauge stands on, one who asked for the put-away, one who showed a stock run sailed the long way round.": "三位玩家：一位的统计撑起了这个进度条，一位提出了一键存仓，还有一位指出了一条绕远路的存货航线。",
+	"Showed a stock run that sailed from Serca over to Ephde Rune and back to Randis, next door to Serca. It is laid the short way now: the same stock in about a third less time.": "指出了一条存货航线：从西路卡跑到艾普戴伦，再折回紧挨着西路卡的蓝迪斯。现在会按近路排，同样的存货大约少花三分之一的时间。",
+	"Stock runs the short way": "存货航线走近路",
+	"The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km": "同一条存货航线的前后对比：西路卡、艾普戴伦、蓝迪斯共 22 km，之后是艾普戴伦、斯泰蓝、西路卡、蓝迪斯共 14 km",
+	"A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.": "购买陆地货物的存货航线有时会绕远路：西路卡，再隔海去艾普戴伦，然后折回西路卡旁边的蓝迪斯。",
+	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "现在会按近路排，存货不变：这条航线由 22 km 缩短到 14 km。此外，提出的每条航线最后都会再检查一遍：若有更短的顺序，收益和存货不减、花费不增，就选它，有没有任务都一样。"
 }
