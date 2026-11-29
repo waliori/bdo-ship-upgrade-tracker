@@ -88,7 +88,13 @@ both run the same pipeline:
    the shorter (`ties`, `alns.js`): only the plan kept changes, not the path
    the search takes or the scores that steer it, so it ends on what it
    earned before, for no extra steps. Not in step 2: there the plan kept
-   starts the next round, and changing it lost up to 43 % on real days. When the run takes quests in, the islands are then
+   starts the next round, and changing it lost up to 43 % on real days.
+   Step 2's first round, found with time free, is weighed the same way
+   (`also`): a run that spends silver (a stock run buying its land goods)
+   has a rate below nought, a less negative one is only a longer way
+   round, and step 2 handed step 3 the longest laying it met. Replayed on
+   576 such days from the server: none earns or fills less or leaves a
+   quest out, 36 shorter (median -28.6 %), 8 fill more. When the run takes quests in, the islands are then
    moved a block of one to three at a time (`roundQuests`, `relocate` in
    `js/barter-solve.js`), each climb keeping its order, with the quests laid
    round every move as the tab lays them (`layQuests`). A move is kept when
@@ -99,6 +105,15 @@ both run the same pipeline:
    these orders. A price on the hour put into the score sent the search
    other ways, and it ended worse on 17 of 155 real days; twenty more steps
    with that price after the search cost seconds on the heaviest days.
+   For the proposals, quests or none, the islands are then moved once more,
+   wider (`wide`: eight rounds, the twelve shortest moves laid for real),
+   ranked the same way with the cost before the hours: 687 server days, none
+   earns, fills or quests less, 53 shorter (median -3.3 %), no more time.
+   Tried on the same days and dropped, each filling less on 28 to 39 of
+   them: the price of time held at nought, the rounds picking by score once
+   the rate is below nought, and the rate taken on the fill on a stock day.
+   Two last searches, from the best plan and from the first, filled more on
+   two days for 60 % more time.
 
 Every candidate is made sailable by `finish`: a call before each island the
 hold stops; a call home for goods the storage still has -- or, with a bag,

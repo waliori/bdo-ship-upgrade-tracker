@@ -37,7 +37,7 @@ const REPAIR = ['bare', 'careful'];
 // `trace`, an array when given, is written as the search goes -- the
 // starts, every step, the operator weights, the end -- for the study of
 // how a plan was found (js/barter/study.js).
-export function search(I, { mu = 0, timeMs = 10000, warm = null, seed = 1, most = 20000, pool = null, fixed = false, trace = null, ties = false } = {}) {
+export function search(I, { mu = 0, timeMs = 10000, warm = null, seed = 1, most = 20000, pool = null, fixed = false, trace = null, ties = false, also = [] } = {}) {
 	// Fixed climbs must reach their tops.
 	const must = fixed && pool ? pool.map(c => c.rungs[c.rungs.length - 1]) : null;
 	const t0 = performance.now();
@@ -83,6 +83,18 @@ export function search(I, { mu = 0, timeMs = 10000, warm = null, seed = 1, most 
 		Object.assign(starts, { greedy: fromGreedy.f, plain: plainGreedy.f, trips: trips.f });
 	}
 	let best = cur;
+	// Plans found before (`also`), weighed as the last search weighs its
+	// own on a tie: only the plan kept can change, never the path the
+	// search takes from `cur`. The plan the rounds of the price of time
+	// found with time free: on a stock run that spends silver, the rounds
+	// warmed this search from the longest way round, which no step of it
+	// undid (godspeed's Serca, Ephde, Randis, 2026-11-28).
+	for (const o of also) {
+		if (!o || !o.seq) continue;
+		const c = judge(o.seq, o.calls || []);
+		if (ties ? earn(c) > earn(best) + 1e-6 : c.f > best.f + 1e-6) best = c;
+		else if (ties && earn(c) >= earn(best) - 1e-6 && aheadOnTie(c, best)) best = c;
+	}
 	// The best f met, for the operators' scores: the plan kept on a tie may
 	// be one a little dearer, and the path the search takes must not change.
 	let top = cur.f;

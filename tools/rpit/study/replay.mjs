@@ -30,7 +30,7 @@ if (solver) {
 } else {
 	const pool = chainsOf(I);
 	const rate = maximiseRate(I, (inst, o) => search(inst, { ...o, timeMs: Infinity, most: Math.ceil(steps / 4), pool }), { timeMs: Infinity, rounds: 2, seed });
-	plan = search(I, { mu: 0, timeMs: Infinity, most: steps, seed, pool, warm: { seq: rate.seq, calls: rate.calls } }).plan;
+	plan = search(I, { mu: 0, timeMs: Infinity, most: steps, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first] }).plan;
 }
 const ms = performance.now() - t0;
 const app = st.plan ? robustEval(I, st.plan) : null;
