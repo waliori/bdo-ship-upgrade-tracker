@@ -68,10 +68,10 @@ export const RELEASES = [
 		id: '1.7.2',
 		name: TT('A gauge for the Special Barter'),
 		date: '2026-11-27',
-		sum: TT('A Special Barter gauge beside the Parley and in the cockpit, filled by the barters you record, each kind weighed by the community’s counts; a report for the signed-in, added up on the Community tab; what you carry put away at a storage in one click; pasting a screenshot works again.'),
+		sum: TT('A Special Barter gauge beside the Parley and in the cockpit, filled by the barters you record, each kind weighed by the community’s counts; a report for the signed-in, added up on the Community tab; what you carry put away at a storage in one click; stock runs laid the short way; pasting a screenshot works again.'),
 		thanks: {
 			title: TT('With thanks'),
-			text: TT('Two players: one whose counts the gauge stands on, one who asked for the put-away.'),
+			text: TT('Three players: one whose counts the gauge stands on, one who asked for the put-away, one who showed a stock run sailed the long way round.'),
 			who: [
 				{
 					name: 'RENGEREL',
@@ -81,6 +81,11 @@ export const RELEASES = [
 					name: 'ShakeNBake',
 					said: 'A button that condenses split storage between bags and a single storage city to only the storage.',
 					did: TT('Asked for the dailies’ rewards to go from the bags to the storage in one click, as in the game. The put-away does that, and for the ship’s hold too.')
+				},
+				{
+					name: 'GodSpeedGT',
+					said: 'Serca and Randis being right next to each other it seems odd to be routing over to ephde in between?',
+					did: TT('Showed a stock run that sailed from Serca over to Ephde Rune and back to Randis, next door to Serca. It is laid the short way now: the same stock in about a third less time.')
 				}
 			],
 			foot: TT('The box is under <b>Menu → Feedback</b>. It reaches whoever runs the site.')
@@ -120,6 +125,13 @@ export const RELEASES = [
 					TT('Choose a storage once, and <b>Put away</b> notes what is carried there in one click; untick a place in the bar to leave it where it is, or use a card’s own button for that place alone. The totals do not change, and one Undo takes it back.'),
 					TT('The same bar shows on the Plan, the Quests and the Barter tab’s results whenever something is carried.')
 				]
+			},
+			{
+				title: TT('Stock runs the short way'),
+				media: 'docs/media/small/stock-run-order.png',
+				alt: TT('The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km'),
+				before: TT('A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.'),
+				text: TT('It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.')
 			},
 			{
 				title: TT('Fixes'),
