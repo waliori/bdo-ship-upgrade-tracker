@@ -639,7 +639,7 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		// Two rounds of the price of time: a third found nothing more on the
 		// real boards and cost as much again.
 		const rate = maximiseRate(I, (inst, o) => search(inst, { ...o, timeMs: Infinity, most: Math.ceil(WORK / 4), pool }), { timeMs: Infinity, rounds: 2, seed, trace });
-		const best = roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, trace }), { pool });
+		const best = roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first], trace }), { pool });
 		const plan = best.plan;
 		const r = simulate(I, planPolicy(plan), { mode: 'robust' });
 		const dealt = new Set(r.log.filter(e => e.kind === 'station' && e.a > 0).map(e => e.at));

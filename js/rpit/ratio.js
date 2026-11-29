@@ -21,10 +21,11 @@ export function maximiseRate(I, inner, { timeMs = 10000, mu = null, rounds = 8, 
 	const t0 = performance.now();
 	const left = () => Math.max(0, timeMs - (performance.now() - t0));
 	if (mu !== null) return { ...inner(I, { mu, timeMs, seed, trace }), mu };
-	let cur = null, best = null, m = 0;
+	let cur = null, best = null, m = 0, first = null;
 	for (let k = 0; k < rounds; k++) {
 		const share = k === rounds - 1 ? left() : left() / (rounds - k);
 		cur = inner(I, { mu: m, timeMs: share, warm: cur, seed: seed + k, trace });
+		if (!k) first = cur;
 		const rate = cur.T > 0 ? cur.R / cur.T : 0;
 		if (trace) trace.push({ k: 'round', round: k, mu: m, f: cur.f, R: cur.R, T: cur.T, rate });
 		if (!best || rate > best.rate) best = { ...cur, rate, mu: m };
@@ -35,5 +36,9 @@ export function maximiseRate(I, inner, { timeMs = 10000, mu = null, rounds = 8, 
 		// none returns its own start, so the price of time still settles, and
 		// a search is never left at a worse rate than its start would reach.
 	}
-	return best;
+	// The plan found with time free goes back too: where the plans earn
+	// nothing an hour -- a stock run buying its land goods spends silver --
+	// a rate less negative is only a longer way round, and the last search
+	// weighs this one against what it finds (alns.js `also`).
+	return { ...best, first };
 }

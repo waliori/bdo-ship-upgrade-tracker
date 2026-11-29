@@ -88,7 +88,13 @@ both run the same pipeline:
    the shorter (`ties`, `alns.js`): only the plan kept changes, not the path
    the search takes or the scores that steer it, so it ends on what it
    earned before, for no extra steps. Not in step 2: there the plan kept
-   starts the next round, and changing it lost up to 43 % on real days. When the run takes quests in, the islands are then
+   starts the next round, and changing it lost up to 43 % on real days.
+   Step 2's first round, found with time free, is weighed the same way
+   (`also`): a run that spends silver (a stock run buying its land goods)
+   has a rate below nought, a less negative one is only a longer way
+   round, and step 2 handed step 3 the longest laying it met. Replayed on
+   576 such days from the server: none earns or fills less or leaves a
+   quest out, 36 shorter (median -28.6 %), 8 fill more. When the run takes quests in, the islands are then
    moved a block of one to three at a time (`roundQuests`, `relocate` in
    `js/barter-solve.js`), each climb keeping its order, with the quests laid
    round every move as the tab lays them (`layQuests`). A move is kept when

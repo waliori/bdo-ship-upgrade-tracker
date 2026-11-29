@@ -203,3 +203,30 @@ test('refills reckon each leg as the simulator times it, lag and all', async () 
 	const fed = refuel(I, plan);
 	assert.notDeepEqual(fed.visits.map(v => v.at), ['s1', 'A', 'B', 's2', 's3', 'H'], 'the lag makes s1 → A one ration too far');
 });
+
+test('the last search weighs a plan found before: of two that earn alike, the shorter is kept', () => {
+	// Two islands, each taking land for a [Level 1]: a → b is short, b → a
+	// the long way round. Warmed from the long one, as the rounds of the
+	// price of time warmed godspeed's stock run (2026-11-28), with no step
+	// to undo it, the search keeps it unless the short one is weighed too.
+	const I = {
+		...hand(),
+		goods: { Land: { level: 0, w: 1, p: 0, b: 10, cap: null }, L1: { level: 1, w: 100, p: 100000, b: 0, cap: null } },
+		stations: [
+			{ id: 'a', in: 'Land', q: 10, out: 'L1', ymin: 1, ymax: 1, p: 1, m: 5, c: 1 },
+			{ id: 'b', in: 'Land', q: 10, out: 'L1', ymin: 1, ymax: 1, p: 1, m: 5, c: 1 }
+		],
+		depots: [{ id: 'H', storage: {} }],
+		travel: { points: ['start', 'H', 'a', 'b'], matrix: [[0, 100, 100, 1000], [100, 0, 1000, 100], [100, 1000, 0, 100], [1000, 100, 100, 0]] }
+	};
+	const long = [{ at: 'b', a: 5 }, { at: 'a', a: 5 }], short = [{ at: 'a', a: 5 }, { at: 'b', a: 5 }];
+	const run = also => alns.search(I, { mu: 0, ties: true, timeMs: Infinity, most: 0, seed: 1, warm: { seq: long }, also });
+	const was = run([]), now = run([{ seq: short }]);
+	assert.deepEqual(was.seq.map(v => v.at), ['b', 'a'], 'warmed from the long way, the search alone keeps it');
+	assert.deepEqual(now.seq.map(v => v.at), ['a', 'b']);
+	assert.ok(Math.abs((now.f + (now.cost || 0)) - (was.f + (was.cost || 0))) < 1e-6, 'the same earned');
+	assert.ok(now.T < was.T);
+	// A plan earning less is never kept for being shorter.
+	const less = run([{ seq: [{ at: 'a', a: 1 }] }]);
+	assert.deepEqual(less.seq.map(v => v.at), ['b', 'a']);
+});
