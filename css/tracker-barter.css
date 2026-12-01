@@ -1688,3 +1688,4 @@ body.sail-scene-hold .sail-scene canvas { visibility: hidden; }
 /* The Community tab's table is wider than one card. */
 @media (min-width: 760px) { .comm-special { grid-column: span 2; } }
 .comm-special .sp-table th, .comm-special .sp-table td { padding: 6px 10px; }
+.cockpit-fig-v .sp-seen { margin-left: auto; align-self: center; }

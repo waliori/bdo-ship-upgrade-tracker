@@ -108,9 +108,40 @@ export function specialFigHTML(stops, at) {
 	if (at === 0) before = s.fill;
 	const crosses = before < ZONE.lo && after >= ZONE.lo;
 	return `<div class="cockpit-fig sp"><div class="cockpit-fig-k"><span>✧ ${T('Special Barter')}</span><span>${after >= ZONE.lo ? T('can come now') : ''}</span></div>
-		<div class="cockpit-fig-v">${Math.round(before * 100) !== Math.round(after * 100) ? `<span>${pct(before)}</span><i>→</i>` : ''}<b class="${after >= ZONE.lo ? 'amber' : ''}">${pct(after)}</b></div>
+		<div class="cockpit-fig-v">${Math.round(before * 100) !== Math.round(after * 100) ? `<span>${pct(before)}</span><i>→</i>` : ''}<b class="${after >= ZONE.lo ? 'amber' : ''}">${pct(after)}</b><button class="chip tiny sp-seen" data-act="special-seen" title="${T('A Special Barter came on this run: the barters it took are counted and the gauge starts again from now')}">✧ ${T('I saw one')}</button></div>
 		${gaugeHTML(after)}
 		${crosses ? `<span class="run-note">${T('From this stop on a Special Barter can come: watch for the message, and look at the island the Barter Information window names.')}</span>` : ''}</div>`;
+}
+
+const write = (next, label) => store.setProfile('special', { ...special(), ...next }, label);
+
+/** The gauge started again from now; the stops ticked on the run being
+ *  sailed are left out of the next. */
+function startAgain() {
+	write({ since: Date.now(), plus: {}, skip: sailedSoFar().n }, T('Started the Special Barter gauge again'));
+	toast(T('The Special Barter gauge starts again from now.'));
+}
+
+/** One reported: the stops ticked on the run being sailed came before
+ *  it, so they are its, and the run, once recorded, leaves them out of
+ *  the next. False when there was nothing to report. */
+function report() {
+	const so = sailedSoFar();
+	const c = Object.fromEntries(Object.entries(plus(specialNow().counts, so.counts)).filter(([, n]) => n > 0));
+	if (!Object.keys(c).length) { toast(T('Nothing counted since the last one: there is nothing to report yet.')); return false; }
+	write({ since: Date.now(), plus: {}, skip: so.n, reports: [...(special().reports || []), { at: Date.now(), c }] }, T('Reported a Special Barter'));
+	toast(T('Reported: the fleet’s table counts it at the next refresh, and the gauge starts again.'));
+	return true;
+}
+
+/** "I saw one", pressed on the run: reported when the sailor can report,
+ *  the gauge started again when there is no account to report to, and
+ *  the dialog opened to sign in when there is one and they are not. */
+export function seenSpecial() {
+	if (!specialNow()) return openSpecial();
+	if (!feature('sync')) return startAgain();
+	if (me() === null) return openSpecial();
+	report();
 }
 
 /** A date for the datetime field, in the sailor's own clock. */
@@ -155,7 +186,6 @@ export function openSpecial({ editDate = false } = {}) {
 		<p class="dialog-copy faint">${synced ? T('A report sends the barters of each tier it took to the fleet’s table on the Community tab — counts only — and the gauge starts again from that moment.') : T('The gauge starts again from that moment.')} ${T('The weights are the community’s counts from their Discord; the fleet’s reports refine them.')}</p>
 		<div class="dialog-actions"><button class="ghost-btn" data-close>${T('Close')}</button>${report}</div>`}`);
 
-	const write = (next, label) => store.setProfile('special', { ...special(), ...next }, label);
 	const on = (sel, fn) => { const b = host.querySelector(sel); if (b) b.addEventListener('click', fn); };
 	on('[data-sp-set]', () => {
 		const ms = Date.parse(host.querySelector('[data-sp-when]').value);
@@ -167,17 +197,8 @@ export function openSpecial({ editDate = false } = {}) {
 	on('[data-sp-back]', () => openSpecial());
 	on('[data-sp-date]', () => openSpecial({ editDate: true }));
 	on('[data-sp-signin]', () => signIn());
-	on('[data-sp-reset]', () => { write({ since: Date.now(), plus: {}, skip: sailedSoFar().n }, T('Started the Special Barter gauge again')); closeDialog(); });
-	on('[data-sp-report]', () => {
-		// The stops ticked on the run being sailed came before it: they are
-		// its, and the run, once recorded, leaves them out of the next.
-		const so = sailedSoFar();
-		const c = Object.fromEntries(Object.entries(plus(specialNow().counts, so.counts)).filter(([, n]) => n > 0));
-		if (!Object.keys(c).length) { toast(T('Nothing counted since the last one: there is nothing to report yet.')); return; }
-		write({ since: Date.now(), plus: {}, skip: so.n, reports: [...(special().reports || []), { at: Date.now(), c }] }, T('Reported a Special Barter'));
-		closeDialog();
-		toast(T('Reported: the fleet’s table counts it at the next refresh, and the gauge starts again.'));
-	});
+	on('[data-sp-reset]', () => { startAgain(); closeDialog(); });
+	on('[data-sp-report]', () => { if (report()) closeDialog(); });
 	for (const box of host.querySelectorAll('[data-sp-hand]')) {
 		box.addEventListener('change', () => {
 			const n = Math.round(Number(String(box.value).replace(/[^\d-]/g, '')) || 0);
