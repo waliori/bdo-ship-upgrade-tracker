@@ -23,7 +23,7 @@
 
 import { T } from './i18n.js';
 import { editDistance, lineHeight } from './sailor-shot.js';
-import { readCount } from './storage-shot.js';
+import { readCount, describe, similarity, FINE } from './storage-shot.js';
 
 /** Whether a name is in a script that packs a word into a character
  *  or two -- Hangul, kana, Han, Thai -- where a length that is a
@@ -457,7 +457,93 @@ export function paidFrom(image, words, rows, scale = 1, deals = []) {
 	const { data, width: w, height: h } = image;
 	const out = new Map();
 	const live = rows.filter(r => r.offer);
-	if (!live.length) return out;
+	const col = live.length ? iconColumn(image, words, live, scale) : null;
+	if (!col) return out;
+	const { at, x1, side, fit } = col;
+	live.forEach((r, i) => {
+		// The row's exchange and its twins: the same good for the same pay.
+		const twins = [r.offer, ...deals.filter(d => d.npcId === r.isle.id && d.give === r.offer.give && d.item === r.offer.item && d !== r.offer)];
+		if (!at[i] || !twins.some(d => d.recvMax > d.recvMin)) return;
+		const f = fit(x1, at[i].y + side * 0.15, [side - 1, side, side + 1]);
+		// The storage count's square is a slot and its gap, so the icon
+		// alone is read a little wider; how much wider suits a small icon
+		// and a big one differently, so three widths are read and the
+		// figure most of them agree on is taken.
+		const reads = [1.1, 1.2, 1.3].map(z => readCount(data, w, h, { cx: f.cx, cy: f.cy }, f.side * z)).filter(x => !x.blank);
+		const votes = new Map();
+		for (const x of reads) votes.set(x.count, [...(votes.get(x.count) || []), x.score]);
+		const [n, scores] = [...votes].sort((a, b) => b[1].length - a[1].length)[0] || [];
+		const best = scores ? Math.max(...scores) : 0;
+		const icon = { x: f.cx - f.side / 2, y: f.cy - f.side / 2, side: f.side };
+		const sure = scores && scores.length >= 2 && best >= (scores.length === 3 ? 0.8 : 0.9);
+		const deal = sure && twins.find(d => n >= d.recvMin && n <= d.recvMax && d.recvMax > d.recvMin);
+		out.set(r.isle.id, deal ? { n, deal, icon } : { n: 0, deal: r.offer.recvMax > r.offer.recvMin ? r.offer : twins.find(d => d.recvMax > d.recvMin), icon });
+	});
+	return out;
+}
+
+/**
+ * The rows weighed by their received icons as well as by their words.
+ *
+ * The words pick the exchange (offerOf); the icon beside the received
+ * name is a second witness, matched against the app's own icons
+ * (`bank`, shot-reader.js's iconBank). On real shots the right icon
+ * scores 0.65 to 0.87 and the next best a good deal less -- but not
+ * always (a Cox seal scored no better than a Crow Coin), so the icon
+ * only speaks where it is clear: a row the words could not settle is
+ * settled by an icon that plainly fits one of its candidates, and a row
+ * the words read is put back to the player when its icon plainly is
+ * another candidate's good. Look-alike exchanges paying the same good
+ * share an icon; their figure tells them apart (paidFrom).
+ */
+export const ICON_SURE = 0.6, ICON_GAP = 0.15;
+export function byIcon(image, words, rows, scale, bank) {
+	const live = rows.filter(r => r.offer);
+	const col = live.length && bank && bank.length ? iconColumn(image, words, live, scale) : null;
+	if (!col) return rows;
+	const { data, width: w, height: h } = image;
+	const { at, x1, side, est, fit } = col;
+	const en = d => (d.en || d).item;
+	return rows.map(r => {
+		if (!r.isle) return r;
+		const deals = [...(r.offer ? [r.offer] : []), ...(r.near || []).map(n => n.deal)];
+		const items = [...new Set(deals.map(en))];
+		if (items.length < 2) return r;
+		// The received name's height: where it starts on a row read, else
+		// the first word in the received column.
+		const k = live.indexOf(r);
+		const head = k >= 0 && at[k] ? at[k] : r.words.filter(x => x.x0 / scale >= x1 - est * 0.3).map(x => ({ y: (x.y0 + x.y1) / 2 / scale })).sort((a, b) => a.y - b.y)[0];
+		if (!head) return r;
+		const f = fit(x1, head.y + side * 0.15, [side - 1, side, side + 1]);
+		if (!f) return r;
+		const seen = describe(data, w, h, { cx: f.cx, cy: f.cy, side: f.side * 0.88 }, FINE);
+		const score = new Map(items.map(item => [item, Math.max(-1, ...bank.filter(e => (e.names || [e.name]).includes(item)).map(e => similarity(seen, e.fine)))]));
+		const known = items.filter(item => score.get(item) > -1).sort((a, b) => score.get(b) - score.get(a));
+		if (known.length < 2) return r;
+		const [top, next] = known;
+		const clear = score.get(top) >= ICON_SURE && score.get(top) - score.get(next) >= ICON_GAP;
+		if (!clear) return r;
+		if (r.offer) {
+			if (en(r.offer) === top) return r;
+			return { ...r, offer: null, why: T('the words read {a}, but the icon is {b} — pick the one the island shows', { a: r.offer.item, b: deals.find(d => en(d) === top).item }) };
+		}
+		// Settled only where the icon's good is one exchange's: two that
+		// pay it for different goods are still the words' to tell apart.
+		const fits = deals.filter(d => en(d) === top);
+		if (new Set(fits.map(d => d.give)).size !== 1) return r;
+		return { ...r, offer: fits[0], why: undefined, byIcon: true };
+	});
+}
+
+/**
+ * Where a shot's received icons sit: one column, one size, fitted once
+ * off the rows whose exchange was read (`live`) -- the received name
+ * starts just right of its icon, and the names line up. `at` is where
+ * each live row's received name starts; `fit` finds the frame of the
+ * icon on any row's height. Null where no received name was found.
+ */
+function iconColumn(image, words, live, scale) {
+	const { data, width: w, height: h } = image;
 	const lum = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 4; return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; };
 	// Light just outside every edge, dark just inside.
 	const frame = (cx, cy, side) => {
@@ -505,32 +591,13 @@ export function paidFrom(image, words, rows, scale = 1, deals = []) {
 		return startOf(r, r.offer.item, give ? give.x + est * 2 : -Infinity);
 	});
 	const xs = at.filter(Boolean).map(a => a.x);
-	if (!xs.length) return out;
+	if (!xs.length) return null;
 	const x1 = median(xs);
 	const all = [];
 	for (let k = Math.round(est * 0.7); k <= Math.round(est * 1.5); k++) all.push(k);
 	const sides = at.filter(Boolean).map(a => fit(x1, a.y + est * 0.15, all)).filter(Boolean).map(f => f.side);
 	const side = median(sides);
-	live.forEach((r, i) => {
-		// The row's exchange and its twins: the same good for the same pay.
-		const twins = [r.offer, ...deals.filter(d => d.npcId === r.isle.id && d.give === r.offer.give && d.item === r.offer.item && d !== r.offer)];
-		if (!at[i] || !twins.some(d => d.recvMax > d.recvMin)) return;
-		const f = fit(x1, at[i].y + side * 0.15, [side - 1, side, side + 1]);
-		// The storage count's square is a slot and its gap, so the icon
-		// alone is read a little wider; how much wider suits a small icon
-		// and a big one differently, so three widths are read and the
-		// figure most of them agree on is taken.
-		const reads = [1.1, 1.2, 1.3].map(z => readCount(data, w, h, { cx: f.cx, cy: f.cy }, f.side * z)).filter(x => !x.blank);
-		const votes = new Map();
-		for (const x of reads) votes.set(x.count, [...(votes.get(x.count) || []), x.score]);
-		const [n, scores] = [...votes].sort((a, b) => b[1].length - a[1].length)[0] || [];
-		const best = scores ? Math.max(...scores) : 0;
-		const icon = { x: f.cx - f.side / 2, y: f.cy - f.side / 2, side: f.side };
-		const sure = scores && scores.length >= 2 && best >= (scores.length === 3 ? 0.8 : 0.9);
-		const deal = sure && twins.find(d => n >= d.recvMin && n <= d.recvMax && d.recvMax > d.recvMin);
-		out.set(r.isle.id, deal ? { n, deal, icon } : { n: 0, deal: r.offer.recvMax > r.offer.recvMin ? r.offer : twins.find(d => d.recvMax > d.recvMin), icon });
-	});
-	return out;
+	return { at, x1, side, est, fit };
 }
 
 /**

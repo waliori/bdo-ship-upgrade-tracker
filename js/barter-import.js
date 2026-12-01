@@ -21,7 +21,7 @@
 import { esc, F } from './fmt.js';
 import { T, said, gameName, gameNamesFor } from './i18n.js';
 import { openDialog, closeDialog, toast } from './dialogs.js';
-import { triage, readWords, wireShotIntake, close as closeReader, shotLang, queuedNote } from './shot-reader.js';
+import { triage, readWords, wireShotIntake, close as closeReader, shotLang, queuedNote, iconBank } from './shot-reader.js';
 import { npcs, isleOf, whoOf } from './barter_npcs.js';
 import { pickShots } from './shot-bits.js';
 export { shotGuideHTML, pickShots } from './shot-bits.js';
@@ -80,21 +80,30 @@ export function openBarterImport({ files, deals, onAnswers = () => {} } = {}) {
 		// The shortlist, best first, and the way to say none of them.
 		// A row the reader was sure of still gets the list: it is the
 		// only way to correct it, and it costs a glance to ignore.
-		const list = (r.near || []).map(n => n.deal);
-		if (r.offer && !list.some(d => d.give === r.offer.give && d.item === r.offer.item)) list.unshift(r.offer);
-		return list.slice(0, 4);
+		const list = [...new Set((r.near || []).map(n => n.deal))];
+		for (const d of [r.offer, r.keep]) if (d && !list.includes(d)) list.unshift(d);
+		// An island dealing one good for one pay two ways -- Crow Coins at
+		// 90-200 and at 360-440 -- lists both, so either can be picked; one
+		// it lists twice the same is one answer.
+		const out = [];
+		for (const d of list.slice(0, 4)) for (const t of [d, ...twinsOf(r, d)]) if (!out.some(x => keyOf(x) === keyOf(t))) out.push(t);
+		return out;
 	};
+	const keyOf = d => `${d.give}|${d.item}|${d.recvText}`;
+	const twinsOf = (r, d) => (r.isle ? (deals || []).filter(x => x.npcId === r.isle.id && x.give === d.give && x.item === d.item) : []);
+	// What it pays, where that is what tells two exchanges apart.
+	const pays = (r, d) => (d.recvText && (d.recvText !== '1' || new Set(twinsOf(r, d).map(keyOf)).size > 1) ? `${d.recvText} ` : '');
 
 	// An exchange paying a range: what the icon showed is the count the
 	// run is laid with and the checklist does not ask for. Read where the
 	// reader was sure, typed where it was not.
 	const paysRange = r => r.keep && r.keep.recvMax > r.keep.recvMin;
 	const inRange = r => r.paid >= r.keep.recvMin && r.paid <= r.keep.recvMax;
-	const paidBox = (r, i) => `<label class="shot-paid">${r.icon ? `<img class="shot-corner" src="${esc(r.icon)}" alt="${T('the corner of the received icon as the screenshot had it')}">` : ''}${T('pays')} <input class="purse-inline narrow" inputmode="numeric" data-paid="${i}" value="${r.paid > 0 ? r.paid : ''}" placeholder="${r.keep.recvMin}-${r.keep.recvMax}" aria-label="${T('What {isle} pays a trade, as its window shows', { isle: esc(gameName(isleOf(r.isle))) })}"></label>`;
+	const paidBox = (r, i) => `<label class="shot-paid">${r.icon ? `<img class="shot-corner" src="${esc(r.icon)}" alt="${T('the corner of the received icon as the screenshot had it')}">` : ''}${T('pays')} <input class="purse-inline narrow" inputmode="numeric" data-paid="${i}" value="${r.paid > 0 ? r.paid : ''}" aria-label="${T('What {isle} pays a trade, as its window shows', { isle: esc(gameName(isleOf(r.isle))) })}"> <span class="quiet">${r.keep.recvMin}–${r.keep.recvMax}</span></label>`;
 
 	const rowHTML = (r, i) => {
 		const pick = choices(r);
-		const chosen = r.keep ? pick.findIndex(d => d.give === r.keep.give && d.item === r.keep.item) : -1;
+		const chosen = r.keep ? pick.findIndex(d => keyOf(d) === keyOf(r.keep)) : -1;
 		const isle = r.isle ? gameName(isleOf(r.isle)) : T('— which island?');
 		// A row the reader could not name: the islands it could be, and
 		// the player says which. Nothing is read for it until then.
@@ -109,7 +118,7 @@ export function openBarterImport({ files, deals, onAnswers = () => {} } = {}) {
 			<td class="shot-item">${img(r.keep ? r.keep.item : '', 'row-icon')}${who}</td>
 			<td>${pick.length
 		? `<select class="purse-inline" data-offer="${i}" aria-label="${T('What {isle} is showing', { isle: esc(isle) })}">
-				${pick.map((d, k) => `<option value="${k}"${k === chosen ? ' selected' : ''}>${esc(gameName(d.give))} → ${esc(gameName(d.item))}</option>`).join('')}
+				${pick.map((d, k) => `<option value="${k}"${k === chosen ? ' selected' : ''}>${esc(gameName(d.give))} → ${esc(pays(r, d))}${esc(gameName(d.item))}</option>`).join('')}
 				<option value="">${T('— none of these')}</option>
 			</select>`
 		: r.fits && !r.isle ? '' : `<span class="quiet">${T('nothing the codex lists fits that row')}</span>`}</td>
@@ -209,7 +218,10 @@ export function openBarterImport({ files, deals, onAnswers = () => {} } = {}) {
 			draw(reviewView());
 			return;
 		}
-		const { offersFrom, paidFrom, figuresFrom, localized, inEnglish } = shot;
+		const { offersFrom, paidFrom, figuresFrom, localized, inEnglish, byIcon } = shot;
+		// The app's own icons, a second witness to what each row receives.
+		// Learnt once, and a reading goes on without them if they will not load.
+		const bank = await iconBank(p => say(0, p.text)).catch(() => null);
 		// The islands and exchanges as the client names them. What is
 		// read is handed back in English, which is what the app keeps.
 		const lang = shotLang();
@@ -226,7 +238,7 @@ export function openBarterImport({ files, deals, onAnswers = () => {} } = {}) {
 				const head = figuresFrom(words);
 				if (head.parley > 0) figures.parley = head.parley;
 				if (head.barters > 0) figures.barters = head.barters;
-				const reads = offersFrom(words, tables);
+				const reads = image && bank ? byIcon(image, words, offersFrom(words, tables), scale, bank) : offersFrom(words, tables);
 				// What the range islands pay, off their icons -- and with it
 				// which of an island's look-alike exchanges the row is.
 				const paid = image ? paidFrom(image, words, reads.filter(r => r.isle), scale, tables.deals) : new Map();
@@ -332,7 +344,13 @@ export function openBarterImport({ files, deals, onAnswers = () => {} } = {}) {
 			Object.assign(r, f ? { isle: f.isle, offer: f.offer, near: f.near, keep: f.offer || null, picked: !!f.offer, why: f.why } : { isle: null, offer: null, near: [], keep: null, picked: false, why: T('a name several islands begin with — pick which') });
 			draw(reviewView());
 		});
-		on('[data-paid]', 'change', e => { rows[Number(e.target.dataset.paid)].paid = Math.floor(Number(e.target.value)) || 0; });
+		on('[data-paid]', 'change', e => {
+			const r = rows[Number(e.target.dataset.paid)];
+			r.paid = Math.floor(Number(e.target.value)) || 0;
+			// A figure only its look-alike pays says the row is that one.
+			const twin = !inRange(r) && twinsOf(r, r.keep).find(d => r.paid >= d.recvMin && r.paid <= d.recvMax);
+			if (twin) { r.keep = twin; draw(reviewView()); }
+		});
 		on('[data-offer]', 'change', e => {
 			const r = rows[Number(e.target.dataset.offer)];
 			const pick = choices(r);

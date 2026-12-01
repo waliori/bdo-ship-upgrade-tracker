@@ -16,8 +16,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { offersFrom, rowsOf, cover, plain, tierIn, isleAt, linesOf, figuresFrom, wholeIn, windowWords, paidFrom } from '../js/barter-shot.js';
+import { offersFrom, rowsOf, cover, plain, tierIn, isleAt, linesOf, figuresFrom, wholeIn, windowWords, paidFrom, byIcon } from '../js/barter-shot.js';
 import { npcs } from '../js/barter_npcs.js';
+import { bankEntry } from '../js/storage-shot.js';
 import { exchanges } from '../js/barter-plan.js';
 
 const raw = JSON.parse(readFileSync(new URL('./fixtures/barter-shots.json', import.meta.url), 'utf8'));
@@ -467,4 +468,38 @@ test('a coin island dealing one good two ways is told apart by its figure: the e
 		{ 50819: [385, 360, 440], 50826: [405, 360, 440], 50817: [426, 360, 440], 50814: [400, 360, 440], 50827: [363, 360, 440] });
 	// Without the tables to find the twins in, those three are not taken.
 	assert.deepEqual([...sure(paidRead(COINS)).keys()].sort(), [50826, 50827]);
+});
+
+// The app's own icons for those goods (fixtures/barter-icons.json), as
+// the icon bank holds them: the received icon is a second witness.
+const ICONS = JSON.parse(readFileSync(new URL('./fixtures/barter-icons.json', import.meta.url), 'utf8'));
+const iconBank = Object.entries(ICONS.icons).map(([name, b64]) => bankEntry(name, new Uint8ClampedArray(Buffer.from(b64, 'base64')), ICONS.side, ICONS.side));
+const iconRead = rows => {
+	const rgb = Buffer.from(PAID.rgb, 'base64'), data = new Uint8ClampedArray(PAID.w * PAID.h * 4);
+	for (let i = 0; i < PAID.w * PAID.h; i++) { data.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); data[i * 4 + 3] = 255; }
+	const word = ([text, x0, y0, x1, y1]) => ({ text, x0, y0, x1, y1 });
+	return byIcon({ data, width: PAID.w, height: PAID.h }, PAID.words.map(word), rows, PAID.scale, iconBank);
+};
+const asRead = r => ({ isle: { id: r.isle }, offer: { npcId: r.isle, give: r.give, item: r.item, recvMin: r.recvMin, recvMax: r.recvMax }, words: r.words.map(([text, x0, y0, x1, y1]) => ({ text, x0, y0, x1, y1 })), near: [] });
+
+test('the received icon settles a row the words could not, and sends back one whose words it contradicts', () => {
+	const rows = PAID.rows.map(asRead);
+	const weed = rows.findIndex(r => r.offer.item === 'Seaweed Stalk');
+	const pearl = { ...rows[weed].offer, item: 'Pure Pearl Crystal' };
+	// Words unsure between Seaweed Stalk and Pure Pearl Crystal: the icon is the stalk.
+	const unsure = rows.map((r, i) => (i === weed ? { ...r, offer: null, near: [{ deal: pearl }, { deal: r.offer }] } : r));
+	assert.equal(iconRead(unsure)[weed].offer.item, 'Seaweed Stalk');
+	// Words sure of the pearl, the icon a stalk: the player is asked.
+	const wrong = rows.map((r, i) => (i === weed ? { ...r, offer: pearl, near: [{ deal: pearl }, { deal: r.offer }] } : r));
+	const back = iconRead(wrong)[weed];
+	assert.equal(back.offer, null);
+	assert.match(back.why, /icon/);
+	// Words and icon agreeing: left as read. And an icon that is not
+	// clear (a Cox seal scores no better than a Crow Coin) says nothing.
+	const right = rows.map((r, i) => (i === weed ? { ...r, near: [{ deal: r.offer }, { deal: pearl }] } : r));
+	assert.equal(iconRead(right)[weed].offer.item, 'Seaweed Stalk');
+	const seal = rows.findIndex(r => r.offer.item === 'Cox Pirates Extermination Seal');
+	const coin = { ...rows[seal].offer, item: 'Crow Coin' };
+	const vague = rows.map((r, i) => (i === seal ? { ...r, offer: coin, near: [{ deal: coin }, { deal: r.offer }] } : r));
+	assert.equal(iconRead(vague)[seal].offer.item, 'Crow Coin');
 });
