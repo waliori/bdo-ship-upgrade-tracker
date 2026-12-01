@@ -6373,5 +6373,9 @@
 	"Stock runs the short way": "Kısa yoldan stok rotaları",
 	"The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km": "Aynı stok rotası önce ve sonra: Serca, Ephde Yadigar, Randis 22 km, ardından Ephde Yadigar, Staren, Serca, Randis 14 km",
 	"A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.": "Kara mallarını satın alan bir stok rotası uzun yoldan çizilebiliyordu: Serca, sonra suyun öte yanındaki Ephde Yadigar, sonra Serca’nın yanındaki Randis’e geri.",
-	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "Artık aynı stok için kısa yoldan çiziliyor: bu rotada 22 yerine 14 km. Önerilen her rota sonunda ayrıca gözden geçiriliyor: daha az getirmeyen, daha az doldurmayan ve daha pahalıya gelmeyen daha kısa bir sıra varsa o seçiliyor, görevli ya da görevsiz."
+	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "Artık aynı stok için kısa yoldan çiziliyor: bu rotada 22 yerine 14 km. Önerilen her rota sonunda ayrıca gözden geçiriliyor: daha az getirmeyen, daha az doldurmayan ve daha pahalıya gelmeyen daha kısa bir sıra varsa o seçiliyor, görevli ya da görevsiz.",
+	"I saw one": "Bir tane gördüm",
+	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Bu seferde bir Ani Takas çıktı: ona kadar yapılan takaslar sayılır ve gösterge şu andan itibaren baştan başlar",
+	"The Special Barter gauge starts again from now.": "Ani Takas göstergesi şu andan itibaren baştan başlar.",
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "yazı {a} okunuyor ama simge {b} — adanın gösterdiğini seç"
 }

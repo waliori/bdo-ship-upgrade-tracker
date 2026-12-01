@@ -6391,5 +6391,9 @@
 	"Stock runs the short way": "Rutas de reserva por el camino corto",
 	"The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km": "La misma ruta de reserva antes y después: Serca, Ephde Rune, Randis en 22 km, y luego Ephde Rune, Staren, Serca, Randis en 14 km",
 	"A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.": "Una ruta de reserva que compra sus bienes terrestres podía trazarse dando un rodeo: Serca, luego Ephde Rune del otro lado del agua y de regreso a Randis, junto a Serca.",
-	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "Ahora se traza por el camino corto, con la misma reserva: en esta ruta, 14 km en lugar de 22. Además, cada ruta propuesta se revisa al final: si un orden más corto deja y llena lo mismo sin costar más, se queda ese, con misiones o sin ellas."
+	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "Ahora se traza por el camino corto, con la misma reserva: en esta ruta, 14 km en lugar de 22. Además, cada ruta propuesta se revisa al final: si un orden más corto deja y llena lo mismo sin costar más, se queda ese, con misiones o sin ellas.",
+	"I saw one": "Vi uno",
+	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Salió un Intercambio Espontáneo en esta ruta: se cuentan los intercambios que costó y el indicador vuelve a empezar desde ahora",
+	"The Special Barter gauge starts again from now.": "El indicador del Intercambio Espontáneo vuelve a empezar desde ahora.",
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "el texto dice {a}, pero el ícono es {b}; elige el que muestra la isla"
 }

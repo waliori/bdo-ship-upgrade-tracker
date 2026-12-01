@@ -6373,5 +6373,9 @@
 	"Stock runs the short way": "存貨航線走近路",
 	"The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km": "同一條存貨航線的前後對比：西路卡、艾普戴倫、藍迪斯共 22 km，之後是艾普戴倫、斯泰藍、西路卡、藍迪斯共 14 km",
 	"A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.": "購買陸地貨物的存貨航線有時會繞遠路：西路卡，再隔海去艾普戴倫，然後折回西路卡旁邊的藍迪斯。",
-	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "現在會按近路排，存貨不變：這條航線由 22 km 縮短到 14 km。此外，提出的每條航線最後都會再檢查一遍：若有更短的順序，收益和存貨不減、花費不增，就選它，有沒有任務都一樣。"
+	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "現在會按近路排，存貨不變：這條航線由 22 km 縮短到 14 km。此外，提出的每條航線最後都會再檢查一遍：若有更短的順序，收益和存貨不減、花費不增，就選它，有沒有任務都一樣。",
+	"I saw one": "我遇到了",
+	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "這趟出現了突發物品交換：之前的交換計入，計量條從現在重新開始",
+	"The Special Barter gauge starts again from now.": "突發物品交換計量條從現在重新開始。",
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "文字讀作 {a}，但圖示是 {b}——請選擇島上顯示的那個"
 }

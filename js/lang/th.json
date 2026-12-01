@@ -6373,5 +6373,9 @@
 	"Stock runs the short way": "เส้นทางเก็บของสะสมแบบสั้น",
 	"The same stock run before and after: Serca, Ephde Rune, Randis in 22 km, then Ephde Rune, Staren, Serca, Randis in 14 km": "เส้นทางเก็บของสะสมเดียวกันก่อนและหลัง: เซอร์ก้า เอฟเดย์ รูน แรนดิส ระยะ 22 km แล้วเป็นเอฟเดย์ รูน สตาร์เรน เซอร์ก้า แรนดิส ระยะ 14 km",
 	"A stock run that buys its land goods could be laid the long way round: Serca, then Ephde Rune across the water, then back to Randis beside Serca.": "เส้นทางเก็บของสะสมที่ซื้อสินค้าบกอาจถูกวางแบบอ้อมไกล: เซอร์ก้า แล้วข้ามน้ำไปเอฟเดย์ รูน แล้วย้อนกลับมาแรนดิสข้างเซอร์ก้า",
-	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "ตอนนี้วางแบบสั้นแล้ว ได้ของสะสมเท่าเดิม: เส้นทางนี้ 14 km แทน 22 และทุกเส้นทางที่แอปเสนอจะถูกตรวจอีกครั้งตอนท้าย หากมีลำดับที่สั้นกว่าซึ่งได้และเติมไม่น้อยกว่าโดยไม่แพงกว่า ก็จะใช้ลำดับนั้น ไม่ว่าจะมีเควสหรือไม่"
+	"It is laid the short way now, for the same stock: on this run 14 km instead of 22. Every run the app proposes is also checked at the end for a shorter order that brings in and fills no less and costs no more, quests or none.": "ตอนนี้วางแบบสั้นแล้ว ได้ของสะสมเท่าเดิม: เส้นทางนี้ 14 km แทน 22 และทุกเส้นทางที่แอปเสนอจะถูกตรวจอีกครั้งตอนท้าย หากมีลำดับที่สั้นกว่าซึ่งได้และเติมไม่น้อยกว่าโดยไม่แพงกว่า ก็จะใช้ลำดับนั้น ไม่ว่าจะมีเควสหรือไม่",
+	"I saw one": "เจอแล้ว",
+	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "การแลกเปลี่ยนกะทันหันปรากฏในรอบนี้: นับการแลกเปลี่ยนที่ใช้ไปจนถึงตอนนี้ แล้วมาตรวัดเริ่มนับใหม่ตั้งแต่ตอนนี้",
+	"The Special Barter gauge starts again from now.": "มาตรวัดการแลกเปลี่ยนกะทันหันเริ่มนับใหม่ตั้งแต่ตอนนี้",
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "ข้อความอ่านได้ {a} แต่ไอคอนเป็น {b} — เลือกอันที่เกาะแสดงอยู่"
 }
