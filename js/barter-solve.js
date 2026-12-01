@@ -448,8 +448,17 @@ export function solveRun(opts0 = {}) {
 	const had = [found.get(ids), opts.byHand && byHand.get(ids)].find(m => m && m.day === day);
 	const laying = { effort: opts.effort ?? 2, seed: opts.seed ?? 1, session: opts.session || 0, way: (opts.orders || PLAIN_ORDERS).way };
 	let plan;
-	if (had) plan = asPacked(had.plan, had.hold, I);
-	else if (opts.byHand) {
+	if (had) {
+		const packed = asPacked(had.plan, had.hold, I);
+		plan = packed.plan;
+		// Goods aboard the plan did not start with: laid afresh from the
+		// hold too, and the better kept.
+		if (packed.extra) {
+			const must = chains.map(c => c.rungs[c.rungs.length - 1]);
+			const fresh = planFor(I, chains, laying);
+			if (better(rankOf(I, fresh, must), rankOf(I, plan, must))) plan = fresh;
+		}
+	} else if (opts.byHand) {
 		plan = handPlan(I, chains, laying);
 		keep(ids, { ids, plan, day, hold, hand: true });
 	} else plan = planFor(I, chains, laying);
@@ -586,15 +595,35 @@ const goodsOf = I => {
 const sortedKeys = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.m]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), goodsOf(I), I.initial.floors, I.depots.filter(d => d !== homeOf(I)).map(d => d.storage), I.vehicle, I.budgets, I.rules, I.quests || null], sortedKeys);
 // The found plan for the day as it is now: what was to be loaded at the
-// start and is aboard already is not loaded again.
+// start and is aboard already is not loaded again, nor at a later call.
+// `extra` says goods went aboard past the start's load: the plan was not
+// laid with them riding from the start (2026-12-01: five Daggers ticked
+// aboard from an earlier proposal, loaded again at Iliya, and the weight
+// cut two climbs to two trades each).
 const asPacked = (plan, was, I) => {
-	if (!plan.load) return plan;
-	const load = {};
-	for (const [g, n] of Object.entries(plan.load)) {
+	const left = {};
+	for (const g of new Set([...Object.keys(I.initial.hold), ...Object.keys(was)])) {
 		const moved = (I.initial.hold[g] || 0) - (was[g] || 0);
-		if (n - moved > 1e-9) load[g] = n - moved;
+		if (moved) left[g] = moved;
 	}
-	return { ...plan, load };
+	const take = loads => {
+		const out = {};
+		for (const [g, n] of Object.entries(loads)) {
+			const off = Math.max(0, Math.min(n, left[g] || 0));
+			left[g] = (left[g] || 0) - off;
+			if (n - off > 1e-9) out[g] = n - off;
+		}
+		return out;
+	};
+	const load = {};
+	for (const [g, n] of Object.entries(plan.load || {})) {
+		const moved = left[g] || 0;
+		if (n - moved > 1e-9) load[g] = n - moved;
+		left[g] = Math.max(0, moved - n);
+	}
+	const extra = Object.values(left).some(n => n > 1e-9);
+	const visits = plan.visits.map(v => (v.load ? { ...v, load: take(v.load) } : v));
+	return { plan: { ...plan, load, visits }, extra };
 };
 
 /**

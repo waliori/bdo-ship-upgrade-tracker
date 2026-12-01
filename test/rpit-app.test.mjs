@@ -149,6 +149,23 @@ test('the plan found is the plan laid whatever order the chains come in: the sai
 	assert.deepEqual(trips(solveRun({ ...opts, chosen: picks })), trips(found.best.run));
 });
 
+test('goods ticked aboard that the plan found loads at a later call are not loaded again, and every climb still reaches its top', async () => {
+	const { newPropose, rememberFound } = await import('../js/barter-solve.js');
+	const { cutOf, cutAt } = await import('../js/barter-short.js');
+	const found = newPropose(base, all);
+	rememberFound(found.kept);
+	const picks = found.best.ids.map(id => { const { base: b, k } = cutOf(id); const c = all.find(x => x.id === b); return k >= 0 ? cutAt(c, k) : c; });
+	const later = found.kept.plan.visits.slice(1).find(v => v.load && Object.keys(v.load).some(g => !(found.kept.plan.load || {})[g]));
+	assert.ok(later, 'a good the plan loads at a later call');
+	const g = Object.keys(later.load).find(x => !(found.kept.plan.load || {})[x]), n = later.load[g];
+	// Ticked aboard before casting off, as an earlier proposal had it.
+	const run = solveRun({ ...base, chosen: picks, stock: { ...stock, [g]: (stock[g] || 0) + n }, dock: { ...dock, [g]: dock[g] - n } });
+	const loaded = [...run.loaded, ...run.stops.flatMap(s => s.loads || [])].filter(l => l.item === g).reduce((a, l) => a + l.n, 0);
+	assert.equal(loaded, 0, `${g} loaded again`);
+	const tops = run.stops.filter(s => s.npcId && s.level === 7);
+	assert.ok(tops.length >= found.best.run.stops.filter(s => s.npcId && s.level === 7).length, 'every climb still reaches its top');
+});
+
 test('the plan found survives a reload, and a later search of the same day does not move the plan being packed', async () => {
 	const { newPropose, rememberFound, foundFor } = await import('../js/barter-solve.js');
 	const { cutOf, cutAt } = await import('../js/barter-short.js');
