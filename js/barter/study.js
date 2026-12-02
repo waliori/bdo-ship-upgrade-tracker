@@ -66,10 +66,14 @@ export function studyOf(ids) {
 }
 
 /** The run under the study of the plan it sailed: as far as it went
- *  (`partial`), each send replacing the last, and the record at the end. */
+ *  (`partial`), each send replacing the last, and the record at the end.
+ *  A study the server has not confirmed goes again first: an outcome
+ *  under an id it never got is answered 404 and lost. */
 export function noteSailed(id, outcome) {
 	try {
-		if (id) send(`/api/study/${id}/sailed`, outcome);
+		if (!id) return;
+		const study = unsent.get(id);
+		send(`/api/study/${id}/sailed`, outcome, study ? () => post('/api/study', study).then(ok => { if (ok) unsent.delete(id); }) : null);
 	} catch {
 		// Left unsent.
 	}
@@ -81,12 +85,26 @@ const uuid = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID ==
 	? crypto.randomUUID()
 	: 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 
-function send(path, body) {
-	const go = () => post(path, body).catch(() => {});
+/** The studies sent and not yet confirmed, by id, for an outcome to send
+ *  again before itself. Kept for the page's life only.
+ *  ponytail: lost on a reload; keep them in the sail's saved state if
+ *  studies still go missing. */
+const unsent = new Map();
+
+function send(path, body, first = null) {
+	if (path === '/api/study') {
+		unsent.set(body.id, body);
+		if (unsent.size > KEEP) unsent.delete(unsent.keys().next().value);
+	}
+	const go = () => (first ? first() : Promise.resolve())
+		.then(() => post(path, body))
+		.then(ok => { if (ok && path === '/api/study') unsent.delete(body.id); })
+		.catch(e => console.warn('study not sent', path, e && e.message));
 	if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 5000 });
 	else setTimeout(go, 0);
 }
 
+/** Whether the server took it. */
 async function post(path, body) {
 	let blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
 	let gz = false;
@@ -95,6 +113,9 @@ async function post(path, body) {
 		gz = true;
 	}
 	// `keepalive` lets the send outlive the page, under the browsers' limit
-	// on what such a request may carry.
-	await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) }, body: blob, keepalive: blob.size < 60000 });
+	// on what such a request may carry; a keepalive the browser refuses goes
+	// the ordinary way, as sync.js sends the save.
+	const go = keepalive => fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) }, body: blob, keepalive });
+	const res = blob.size < 60000 ? await go(true).catch(() => go(false)) : await go(false);
+	return res.ok;
 }
