@@ -19,7 +19,7 @@ One sailed run showed it all: goods loaded twice and islands cut to two trades, 
 
 - What is aboard comes off every load of the run, not only the first.
 - When more is aboard than the run starts with, the run is also laid again from the hold as it is, and the better of the two is kept.
-- Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,982 to 28, ticked climbs left short from 211 to 34.
+- Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,988 to none, ticked climbs left short from 213 to 32.
 
 ### Supplies delivered in time
 

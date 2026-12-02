@@ -6399,7 +6399,7 @@
 	"Loads you trade, supplies in time": "交換する分だけ積む、補給物資は時間内に",
 	"On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.": "クエストを入れた実際の134日で、補給物資の受け取り171回のうち74回は傷んでいたはず。今はゼロ。",
 	"One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.": "一度の航海ですべてが見えた。品の二度積みで島が2回の交換に削られ、補給物資は納品の何時間も前に受け取られ、航海時計はクエスト停泊で止まった。どの修正も、11月半ばから船乗りたちがサーバーに送った航路で再現して確かめた。",
-	"Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,982 to 28, ticked climbs left short from 211 to 34.": "船上へのチェックが早すぎた実際の318日で再現：積んで持ち帰った個数は1,982から28へ、頂上まで届かなかったチェック済みの交換は211から34へ。",
+	"Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,988 to none, ticked climbs left short from 213 to 32.": "船上へのチェックが早すぎた実際の318日で再現：積んで持ち帰った個数は1,988から0へ、頂上まで届かなかったチェック済みの交換は213から32へ。",
 	"Saw a Special Barter? Say so under sail": "特別物々交換が出た？航海中に伝えよう",
 	"Supplies delivered in time": "補給物資を時間内に",
 	"The Special Barter gauge in the cockpit, before and with the I saw one button": "コックピットの特別物々交換ゲージ：修正前と、出たボタンつき",

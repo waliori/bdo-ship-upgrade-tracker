@@ -6399,7 +6399,7 @@
 	"Loads you trade, supplies in time": "只装要交换的货，补给按时送到",
 	"On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.": "在开启任务的 134 个真实日子里，171 次补给领取中有 74 次会变质；现在一次都没有。",
 	"One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.": "一次航行就暴露了全部问题：货物装了两次、岛屿只剩两次交换，补给在交付前几小时就领取，航海时钟卡在任务停靠。每项修复都在水手们从十一月中旬起发到服务器的航线上重放验证过。",
-	"Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,982 to 28, ticked climbs left short from 211 to 34.": "在 318 个货物过早勾选在船上的真实日子里重放：装上又运回的数量从 1,982 降到 28，勾选却没到顶的交换链从 211 降到 34。",
+	"Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,988 to none, ticked climbs left short from 213 to 32.": "在 318 个货物过早勾选在船上的真实日子里重放：装上又运回的数量从 1,988 降到 0，勾选却没到顶的交换链从 213 降到 32。",
 	"Saw a Special Barter? Say so under sail": "遇到突发物品交换？航行中就能说",
 	"Supplies delivered in time": "补给按时送到",
 	"The Special Barter gauge in the cockpit, before and with the I saw one button": "驾驶舱里的突发物品交换计量条：之前，以及加上我遇到了按钮之后",
