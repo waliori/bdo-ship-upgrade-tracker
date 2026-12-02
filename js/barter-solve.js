@@ -600,7 +600,11 @@ export function packedPlan(I, had, chains, laying) {
 	if (!packed.extra) return packed.plan;
 	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
 	const fresh = planFor(I, chains, laying);
-	return better(rankOf(I, fresh, must), rankOf(I, packed.plan, must)) ? fresh : packed.plan;
+	// Trimmed again: heavier from the start, an exchange early in the run deals
+	// fewer than the plan loaded for, and the rest went back ashore (seven of
+	// nine Stalactite Fragments, ten Supply Boxes ticked aboard, 2026-12-01).
+	const kept = trimLoads(I, packed.plan);
+	return better(rankOf(I, fresh, must), rankOf(I, kept, must)) ? fresh : kept;
 }
 
 const asPacked = (plan, was, I) => {

@@ -414,20 +414,26 @@ export function trimLoads(I, plan0) {
 function trimmed(I, plan0) {
 	let best = robustEval(I, plan0);
 	if (!(best.run.pointless.loadedBack > 0)) return plan0;
-	const plan = { ...plan0, ...(plan0.load ? { load: { ...plan0.load } } : {}), visits: plan0.visits.map(v => (v.load ? { ...v, load: { ...v.load } } : v)) };
+	// What a wharf loads, and what the sailor's bag gives up at one: nine
+	// Lopters Fishnets out of the bag for the one the island lacked came
+	// back ashore (2026-12-01).
+	const KEYS = ['load', 'fromBag'];
+	const copy = h => { const c = { ...h }; for (const k of KEYS) if (h[k]) c[k] = { ...h[k] }; return c; };
+	const plan = { ...copy(plan0), visits: plan0.visits.map(v => (KEYS.some(k => v[k]) ? copy(v) : v)) };
 	// The biggest cut first: taking one of five can leave a call's spare storing
 	// the good twice where taking all five does not.
-	const cut = (holder, g, was) => {
+	const cut = (m, g, was) => {
 		for (let n = 0; n < was; n++) {
-			holder.load[g] = n;
+			m[g] = n;
 			const e = robustEval(I, plan);
 			if (e.run.pointless.loadedBack < best.run.pointless.loadedBack && e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved) { best = e; return true; }
 		}
-		holder.load[g] = was;
+		m[g] = was;
 		return false;
 	};
-	for (const holder of [plan, ...plan.visits]) {
-		for (const g of Object.keys(holder.load || {})) {
+	for (const holder of [plan, ...plan.visits]) for (const key of KEYS) {
+		const m = holder[key];
+		for (const g of Object.keys(m || {})) {
 			if (!(best.run.pointless.loadedBack > 0)) break;
 			// First with the islands taking it held to the attempts they made: one
 			// the weight stopped at five of ten would deal a sixth once the hold is
@@ -435,11 +441,11 @@ function trimmed(I, plan0) {
 			const asked = plan.visits;
 			const made = new Map(best.run.log.filter(e => e.kind === 'station' && e.in === g && e.a > 0).map(e => [e.at, e.a]));
 			plan.visits = asked.map(v => (made.has(v.at) ? { ...v, a: made.get(v.at) } : v));
-			if (!cut(holder, g, holder.load[g])) {
+			if (!cut(m, g, m[g])) {
 				plan.visits = asked;
-				cut(holder, g, holder.load[g]);
+				cut(m, g, m[g]);
 			}
-			if (!(holder.load[g] > 0)) delete holder.load[g];
+			if (!(m[g] > 0)) delete m[g];
 		}
 	}
 	return plan;

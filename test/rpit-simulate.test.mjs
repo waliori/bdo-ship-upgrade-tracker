@@ -234,6 +234,32 @@ test('a spare drop leaves what the visits ahead will not take, whatever the yiel
 	}
 });
 
+test('a spare drop takes ashore the unit an island may have paid over the count, though none is counted', () => {
+	// s2 pays two or three: counted two, weighed three. s3 takes the two
+	// counted, and the third, if it came, goes ashore at D: the run sails on
+	// with the [Level 3] alone, not a [Level 2] it never had (Old Hourglass,
+	// 2026-12-01: a sixth loaded only to have one to drop).
+	const plan = { buy: { Land: 10 }, visits: [{ at: 's1', a: 1 }, { at: 's2', a: 1 }, { at: 's3', a: 1 }, { at: 'D', drop: 'spare' }, { at: 'H', sell: 'all' }] };
+	const r = simulate(tiny(), planPolicy(plan), { mode: 'robust' });
+	assert.equal(r.log[3].a, 1);
+	assert.equal(r.log[3].W, 900 + 400, 'after s3: the [Level 3] and the [Level 2] that may be aboard');
+	assert.deepEqual(r.log[4].dropped, { L3: 1 }, 'no [Level 2] counted, none said to be dropped');
+	assert.equal(r.log[4].W, 0, 'the uncounted one ashore with the spare');
+	assert.equal(r.pointless.loadedBack, 0);
+});
+
+test('a floor counts what rides in the bag: what the bag still holds is the sailor\'s', () => {
+	// Three [Level 2]s kept back. Five go into the bag, two come out at D:
+	// with the three in the bag the floor is kept, and s3 deals with the two.
+	const I = tiny({ vehicle: { bag: { free: 5000, slots: 2 } } });
+	I.initial.floors = { L2: 3 };
+	const plan = { bag: { L2: 5 }, visits: [{ at: 'D', fromBag: { L2: 2 } }, { at: 's3', a: 1 }, { at: 'H', sell: 'all' }] };
+	const r = simulate(I, planPolicy(plan), { mode: 'robust' });
+	assert.deepEqual(r.log[1].fetched, { L2: 2 });
+	assert.equal(r.log[2].a, 1, 'not held back by a floor the bag keeps');
+	assert.equal(r.R, 1000000);
+});
+
 test('evaluate: the rate of means, and a robust run beside the sampled ones', () => {
 	const r = evaluate(tiny(), planPolicy(climb), { scenarios: 20, seed: 1, solver: 'hand' });
 	assert.equal(r.scenarios, 20);
