@@ -6416,5 +6416,8 @@
 	"I saw one": "Ich hab einen gesehen",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Auf dieser Fahrt kam ein Sonderwarentausch: Die Tausche bis dahin werden gezählt, und die Anzeige zählt ab jetzt von vorn",
 	"The Special Barter gauge starts again from now.": "Die Sonderwarentausch-Anzeige zählt ab jetzt von vorn.",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "der Text liest {a}, das Symbol zeigt aber {b} — wähl das, was die Insel anzeigt"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "der Text liest {a}, das Symbol zeigt aber {b} — wähl das, was die Insel anzeigt",
+	"hand in within {t}": "innerhalb von {t} abgeben",
+	"{t} from pick-up to hand-in, and this run takes longer": "{t} von der Annahme bis zur Abgabe, und diese Fahrt dauert länger",
+	"opens once {quest} is handed in": "erst nach Abgabe von {quest}"
 }

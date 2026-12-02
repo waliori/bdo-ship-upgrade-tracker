@@ -207,7 +207,7 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 	const { station } = indexOf(J);
 	const wharf = new Map([...J.depots, ...(J.supplies || [])].map(d => [d.id, d]));
 	const pointOf = at => station.get(at) || wharf.get(at);
-	const lay = Q && { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 };
+	const lay = Q && { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0, legSecs: px => px * Q.mPerPx / J.vehicle.speed + (J.service.leg || 0) + (J.service.depot || 0) };
 	const lead = (Q && Q.lead) || [];
 	const len = xs => xs.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - xs[k].x, p.y - xs[k].y), 0);
 	// The route a move makes with the calls where they stood, before it is

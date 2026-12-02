@@ -6377,5 +6377,8 @@
 	"I saw one": "나왔어요",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "이번 항해에서 돌발 물물교환이 나왔습니다: 그때까지의 교환을 세고, 게이지는 지금부터 다시 셉니다",
 	"The Special Barter gauge starts again from now.": "돌발 물물교환 게이지를 지금부터 다시 셉니다.",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "글자는 {a}(으)로 읽히지만 아이콘은 {b}입니다 — 섬에 표시된 것을 고르세요"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "글자는 {a}(으)로 읽히지만 아이콘은 {b}입니다 — 섬에 표시된 것을 고르세요",
+	"hand in within {t}": "{t} 안에 제출",
+	"{t} from pick-up to hand-in, and this run takes longer": "수락부터 제출까지 {t}, 이번 항로는 그보다 오래 걸림",
+	"opens once {quest} is handed in": "{quest} 제출 후 수락 가능"
 }

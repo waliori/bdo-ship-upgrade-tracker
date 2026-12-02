@@ -145,7 +145,7 @@ export function questsOn(I, r) {
 		if (!p || !Number.isFinite(p.x)) { if (e.kind === 'station' && !(e.a > 0)) continue; return null; }
 		pts.push(p); trades.push(e.kind === 'station' ? e.a || 0 : 0);
 	}
-	const laid = layQuests(Q.list, pts, { trades, detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 });
+	const laid = layQuests(Q.list, pts, { trades, detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0, legSecs: px => px * Q.mPerPx / I.vehicle.speed + (I.service.leg || 0) + (I.service.depot || 0) });
 	const len = xs => xs.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - xs[k].x, p.y - xs[k].y), 0);
 	const stops = laid.route.filter(e => e.quest).length;
 	const secs = (len(laid.route) - len(pts)) * Q.mPerPx / I.vehicle.speed + stops * ((I.service.depot || 0) + (I.service.leg || 0));

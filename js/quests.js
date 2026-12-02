@@ -362,6 +362,10 @@ export const quests = [
 		id: 'supplies-iliya',
 		at: [['wharf', 'Croix', 'Croix', 'take'], ['wharf', 'Dario', 'Dario', 'hand in']],
 		codex: '3736/1',
+		// The supplies spoil: an hour from Croix to Dario, then Dario's
+		// for Oquilla's Eye opens, another hour (grumpygreen.cricket's
+		// dailies list, 2025-05; BDOCodex says only that there is a limit).
+		limit: 60,
 		name: '[Daily] Supplies Delivery (Iliya Island)',
 		where: TT("Croix, Velia — deliver Croix's supplies to Dario on Iliya"),
 		repeat: 'daily',
@@ -371,6 +375,8 @@ export const quests = [
 		id: 'supplies-tinberra',
 		at: [['port', 'Velia', 'Rovinia', 'take'], ['isle', 'Tinberra Island', 'Shanjo', 'hand in']],
 		codex: '3727/1',
+		// 25 minutes in the dailies list, 23 in its Crow Coin list: the shorter kept.
+		limit: 23,
 		name: '[Daily] Supplies Delivery (Tinberra Island)',
 		where: TT('Rovinia, Velia — deliver her supplies to Shanjo on Tinberra'),
 		repeat: 'daily',
@@ -380,6 +386,8 @@ export const quests = [
 		id: 'supplies-oquilla',
 		at: [['wharf', 'Dario', 'Dario', 'take'], ['wharf', 'Ravikel', 'Ravikel', 'hand in']],
 		codex: '3727/2',
+		limit: 60,
+		after: 'supplies-iliya',
 		name: "[Daily] Supplies Delivery (Oquilla's Eye)",
 		where: TT("Dario, Iliya Island — deliver his supplies to Ravikel at Oquilla's Eye"),
 		repeat: 'daily',

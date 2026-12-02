@@ -6473,5 +6473,8 @@
 	"I saw one": "Vi uma",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Saiu uma Permuta Súbita nesta rota: as permutas que ela levou são contadas e o medidor recomeça a partir de agora",
 	"The Special Barter gauge starts again from now.": "O medidor da Permuta Súbita recomeça a partir de agora.",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "o texto diz {a}, mas o ícone é {b} — escolha o que a ilha mostra"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "o texto diz {a}, mas o ícone é {b} — escolha o que a ilha mostra",
+	"hand in within {t}": "entregar em até {t}",
+	"{t} from pick-up to hand-in, and this run takes longer": "{t} entre pegar e entregar, e esta rota leva mais tempo",
+	"opens once {quest} is handed in": "libera depois de entregar {quest}"
 }

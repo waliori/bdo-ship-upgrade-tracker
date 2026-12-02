@@ -6377,5 +6377,8 @@
 	"I saw one": "我遇到了",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "这趟出现了突发物品交换：之前的交换计入，计量条从现在重新开始",
 	"The Special Barter gauge starts again from now.": "突发物品交换计量条从现在重新开始。",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "文字读作 {a}，但图标是 {b}——请选择岛上显示的那个"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "文字读作 {a}，但图标是 {b}——请选择岛上显示的那个",
+	"hand in within {t}": "{t} 内交付",
+	"{t} from pick-up to hand-in, and this run takes longer": "从接取到交付限时 {t}，本次航线用时更长",
+	"opens once {quest} is handed in": "交付 {quest} 后开放"
 }

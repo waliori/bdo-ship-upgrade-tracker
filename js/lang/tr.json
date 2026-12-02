@@ -6377,5 +6377,8 @@
 	"I saw one": "Bir tane gördüm",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Bu seferde bir Ani Takas çıktı: ona kadar yapılan takaslar sayılır ve gösterge şu andan itibaren baştan başlar",
 	"The Special Barter gauge starts again from now.": "Ani Takas göstergesi şu andan itibaren baştan başlar.",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "yazı {a} okunuyor ama simge {b} — adanın gösterdiğini seç"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "yazı {a} okunuyor ama simge {b} — adanın gösterdiğini seç",
+	"hand in within {t}": "{t} içinde teslim et",
+	"{t} from pick-up to hand-in, and this run takes longer": "alıştan teslime {t} var ve bu sefer daha uzun sürüyor",
+	"opens once {quest} is handed in": "{quest} teslim edilince açılır"
 }

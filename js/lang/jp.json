@@ -6377,5 +6377,8 @@
 	"I saw one": "出た",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "この航海で特別物々交換が発生：それまでの交換を数えて、ゲージは今から数え直す",
 	"The Special Barter gauge starts again from now.": "特別物々交換のゲージは今から数え直します。",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "文字は {a} と読めるが、アイコンは {b} — 島に表示されている方を選んでください"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "文字は {a} と読めるが、アイコンは {b} — 島に表示されている方を選んでください",
+	"hand in within {t}": "{t}以内に納品",
+	"{t} from pick-up to hand-in, and this run takes longer": "受注から納品まで{t}、この航路はそれより長くかかる",
+	"opens once {quest} is handed in": "{quest}を納品すると受注可能"
 }

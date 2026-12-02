@@ -6377,5 +6377,8 @@
 	"I saw one": "เจอแล้ว",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "การแลกเปลี่ยนกะทันหันปรากฏในรอบนี้: นับการแลกเปลี่ยนที่ใช้ไปจนถึงตอนนี้ แล้วมาตรวัดเริ่มนับใหม่ตั้งแต่ตอนนี้",
 	"The Special Barter gauge starts again from now.": "มาตรวัดการแลกเปลี่ยนกะทันหันเริ่มนับใหม่ตั้งแต่ตอนนี้",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "ข้อความอ่านได้ {a} แต่ไอคอนเป็น {b} — เลือกอันที่เกาะแสดงอยู่"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "ข้อความอ่านได้ {a} แต่ไอคอนเป็น {b} — เลือกอันที่เกาะแสดงอยู่",
+	"hand in within {t}": "ส่งงานภายใน {t}",
+	"{t} from pick-up to hand-in, and this run takes longer": "จากรับเควสต์ถึงส่งงานมีเวลา {t} แต่เส้นทางนี้ใช้นานกว่า",
+	"opens once {quest} is handed in": "เปิดเมื่อส่ง {quest} แล้ว"
 }

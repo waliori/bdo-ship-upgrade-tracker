@@ -6545,5 +6545,8 @@
 	"I saw one": "He visto uno",
 	"A Special Barter came on this run: the barters it took are counted and the gauge starts again from now": "Ha salido un trueque especial en esta ruta: se cuentan los trueques que costó y el indicador empieza de nuevo desde ahora",
 	"The Special Barter gauge starts again from now.": "El indicador del trueque especial empieza de nuevo desde ahora.",
-	"the words read {a}, but the icon is {b} — pick the one the island shows": "el texto dice {a}, pero el icono es {b}; elige el que muestra la isla"
+	"the words read {a}, but the icon is {b} — pick the one the island shows": "el texto dice {a}, pero el icono es {b}; elige el que muestra la isla",
+	"hand in within {t}": "entregar en menos de {t}",
+	"{t} from pick-up to hand-in, and this run takes longer": "{t} entre recogerla y entregarla, y esta ruta tarda más",
+	"opens once {quest} is handed in": "se abre al entregar {quest}"
 }

@@ -12,7 +12,7 @@ import { currentShip, shownHold, shownSlots, rationDrain } from '../ship.js';
 import { npcById, ports, isleOf, whoOf, isleShort, TILES, TILE, MAX_ZOOM } from '../barter_npcs.js';
 import { seaRoute, seaLeg } from '../searoute.js';
 import { tileSrc } from '../map.js';
-import { pathLength, legLengths, sailRange, fmtRange, fmtDistance, METRES_PER_PX } from '../sailing.js';
+import { pathLength, legLengths, sailRange, fmtRange, fmtDistance, fmtDuration, METRES_PER_PX } from '../sailing.js';
 import { drainOver, RATION_RESERVE, fmtRations } from '../rations.js';
 import { quests, cadenceOf } from '../quests.js';
 import { questDone, wantedQuests } from '../screen-quests.js';
@@ -307,7 +307,9 @@ const liveQuests = mode => {
 	return quests.filter(q => !questDone(q) && !skipped.includes(q.id) && (cadenceOf(q) === 'daily' || cadenceOf(q) === 'weekly') && (mode === 'hunts' || !q.monster));
 };
 // On the way only: no stop put in, except for a taker asked for by name.
-const layLive = (live, mode, pts, trades) => layQuests(live, pts.map(p => ({ x: p.x, y: p.y })), { trades, progress: questProgressOf, detour: mode === 'near' ? 0 : 8000, forced: new Set(pulledToday()) });
+// A leg's seconds at the slow end of the ship's range, for the quests with a time limit.
+const legSecs = () => { const me = currentShip(), lag = sailLag(); return px => sailRange(px * METRES_PER_PX, me.speed.sea, sailCal(), true)[1] + lag; };
+const layLive = (live, mode, pts, trades) => layQuests(live, pts.map(p => ({ x: p.x, y: p.y })), { trades, progress: questProgressOf, detour: mode === 'near' ? 0 : 8000, forced: new Set(pulledToday()), legSecs: legSecs() });
 
 /**
  * The quests as the planner weighs them: plain data, posted to the worker
@@ -321,7 +323,7 @@ export function questLayer(mode) {
 	const live = liveQuests(mode);
 	if (!live.length) return null;
 	return {
-		list: live.map(q => ({ id: q.id, at: q.at, ...(q.monster ? { monster: q.monster } : {}), ...(q.barters ? { barters: q.barters } : {}) })),
+		list: live.map(q => ({ id: q.id, at: q.at, ...(q.monster ? { monster: q.monster } : {}), ...(q.barters ? { barters: q.barters } : {}), ...(q.limit ? { limit: q.limit } : {}), ...(q.after ? { after: q.after } : {}) })),
 		lead: outPort ? [{ x: outPort.x, y: outPort.y }] : [],
 		detour: mode === 'near' ? 0 : 8000,
 		forced: pulledToday(),
@@ -400,7 +402,7 @@ export function questChip(x, wanted, trades = 0, made = 0) {
 	const { q, step } = x;
 	const done = questDone(q);
 	const hunt = step.what === 'hunt';
-	if (step.what === 'take') return `<span class="run-quest${wanted.has(q.id) ? ' wanted' : ''}"><i>${ico('scroll')}</i><b>${T('pick up')}</b>${questLink(q)}<small>${esc(gameName(step.who))} · ${esc(gameName(step.place))}</small><span class="run-quest-acts"><button class="map-x" data-act="barter-quest-skip" data-quest="${esc(q.id)}" title="${T('Leave this quest out of today\'s runs')}" aria-label="${T('Leave this quest out')}">×</button></span></span>`;
+	if (step.what === 'take') return `<span class="run-quest${wanted.has(q.id) ? ' wanted' : ''}"><i>${ico('scroll')}</i><b>${T('pick up')}</b>${questLink(q)}<small>${esc(gameName(step.who))} · ${esc(gameName(step.place))}${q.limit ? ` · ${T('hand in within {t}', { t: esc(fmtDuration(q.limit * 60)) })}` : ''}</small><span class="run-quest-acts"><button class="map-x" data-act="barter-quest-skip" data-quest="${esc(q.id)}" title="${T('Leave this quest out of today\'s runs')}" aria-label="${T('Leave this quest out')}">×</button></span></span>`;
 	return `<span class="run-quest${hunt ? ' hunt' : ''}${wanted.has(q.id) ? ' wanted' : ''}${done ? ' done' : ''}">
 		<i>${ico(hunt ? 'target' : 'scroll')}</i><b>${done ? T('done') : hunt ? T('hunt') : T('hand in')}</b>${questLink(q)}<small>${hunt ? esc(said(q.where).replace(/^[^—]*—\s*/, '')) : `${esc(gameName(step.who))} · ${esc(cadenceOf(q) === 'weekly' ? T('weekly') : cadenceOf(q) === 'daily' ? T('daily') : T('once'))}`}${q.barters ? ` · ${esc(questCount(q, trades, made))}` : ''}</small>
 		<span class="run-quest-acts">${done || hunt ? '' : `<button class="chip tiny" data-act="quest-claim" data-quest="${esc(q.id)}" title="${T('Record the reward as claimed')}">${T('claimed')}</button>`}<button class="map-x" data-act="barter-quest-skip" data-quest="${esc(q.id)}" title="${T('Leave this quest out of today\'s runs')}" aria-label="${T('Leave this quest out')}">×</button></span>
@@ -414,6 +416,8 @@ function questOff(x) {
 		: x.why === 'grounds' ? (Number.isFinite(x.dist)
 			? T('the {monster} grounds · {dist} off the way', { monster: esc((q.monster && q.monster.replace(/-/g, ' ')) || ''), dist: esc(fmtDistance(x.dist * 0.25)) })
 			: T('the {monster} grounds lie off the way', { monster: esc((q.monster && q.monster.replace(/-/g, ' ')) || '') }))
+			: x.why === 'time' ? T('{t} from pick-up to hand-in, and this run takes longer', { t: esc(fmtDuration(x.limit * 60)) })
+			: x.why === 'after' ? T('opens once {quest} is handed in', { quest: esc(questTitle(quests.find(o => o.id === q.after) || q)) })
 			: `${esc(questCount(q, x.adds))} · ${T('{n} more after it', { n: F(x.left) })}`;
 	return `<span class="run-quest off"><i>${ico('scroll')}</i>${questLink(q)}<small>${why}</small>${x.why === 'far' || x.why === 'grounds' ? `<span class="run-quest-acts"><button class="chip tiny" data-act="barter-quest-pull" data-quest="${esc(q.id)}" title="${T('Put a stop in for it today, whatever the way round')}">${T('take it in')}</button></span>` : ''}</span>`;
 }
