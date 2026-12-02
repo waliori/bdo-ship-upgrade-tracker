@@ -188,13 +188,56 @@ export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}
 	if (!found.plan) return found;
 	const chains = pool || chainsOf(I), must = fixed ? chains.map(c => c.rungs[c.rungs.length - 1]) : [];
 	const out = I.quests && I.quests.list && I.quests.list.length ? relocate(I, found, chains, must) : found;
-	if (!wide) return out;
+	if (!wide) return whileThere(I, out, chains, must);
 	// Twice, the calls going with their islands and the calls free to stay,
 	// the better kept: each takes the first move that ranks higher, and the
 	// second's moves led some days to a longer way the first never took.
 	const go = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 });
 	const stay = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12, stay: true });
-	return go.rank && stay.rank && better(stay.rank, go.rank) ? stay : go;
+	return whileThere(I, go.rank && stay.rank && better(stay.rank, go.rank) ? stay : go, chains, must);
+}
+
+/**
+ * An island at a wharf the run calls at anyway, dealt at that call when its
+ * goods are aboard by then, not on a sail back later: Priko is 71 m from the
+ * Iliya wharf, and the run carried its five Teas past two calls there, out to
+ * Haemo and back, to sell five [Level 7]s at one more call where the first
+ * would have sold ten (2026-12-01). On the chart the two ways are the same to
+ * a metre, so no move that has to shorten the way ever tries it. Kept when
+ * the run earns, quests and costs no less and is not a minute longer.
+ */
+const NEAR = 500;
+function whileThere(J, found, chains, must) {
+	if (!found.plan || !found.seq || !(found.calls || []).length) return found;
+	const { station } = indexOf(J);
+	const P = J.travel.points, M = J.travel.matrix, ix = new Map(P.map((p, i) => [p, i]));
+	const gap = (a, b) => (ix.has(a) && ix.has(b) ? M[ix.get(a)][ix.get(b)] : Infinity);
+	const climbsOf = id => chains.filter(c => c.rungs.includes(id));
+	let cur = { ...found, rank: found.rank || rankOf(J, found.plan, must) };
+	const fits = (r, c) => r.hours <= c.hours + 1 / 60 && r.earn >= c.earn - 1e-6 && r.off <= c.off && r.cost <= c.cost + 1e-6;
+	for (let guard = 0; guard < 8; guard++) {
+		const seq = cur.seq, calls = cur.calls || [];
+		let moved = false;
+		for (let k = seq.length - 1; k > 0 && !moved; k--) {
+			if (!station.has(seq[k].at)) continue;
+			for (const c of calls) {
+				const p = seq.findIndex(v => v.at === c.before);
+				if (p < 0 || p >= k || gap(seq[k].at, c.at) > NEAR) continue;
+				// The rungs below it dealt before the call, the rungs above after it.
+				const order = [...seq.slice(0, p), seq[k], ...seq.slice(p, k), ...seq.slice(k + 1)];
+				const pos = new Map(order.map((v, i) => [v.at, i]));
+				if (!climbsOf(seq[k].at).every(ch => ch.rungs.every((r, j, rs) => !j || !pos.has(r) || !pos.has(rs[j - 1]) || pos.get(rs[j - 1]) < pos.get(r)))) continue;
+				const out = finish(J, order, 0, { calls, must });
+				const rank = rankOf(J, out.plan, must);
+				if (!fits(rank, cur.rank)) continue;
+				cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, cost: out.cost, rank };
+				moved = true;
+				break;
+			}
+		}
+		if (!moved) break;
+	}
+	return cur;
 }
 
 // Two calls at one wharf before one island are one call, loading what both did.
