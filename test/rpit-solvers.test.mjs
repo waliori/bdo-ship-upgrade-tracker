@@ -18,7 +18,7 @@ import * as exact from '../tools/rpit/solvers/exact.mjs';
 import { setupOf } from '../tools/rpit/setup.mjs';
 import { tinyOf } from '../tools/rpit/tiny.mjs';
 import { validatePlan } from '../tools/rpit/schema.mjs';
-import { roundQuests, shorten } from '../js/barter-solve.js';
+import { roundQuests, shorten, packedPlan } from '../js/barter-solve.js';
 import { simulate, planPolicy } from '../tools/rpit/simulate.mjs';
 
 // The simulator's hand-made board: land → L1 → L2 (two or three) → L3, sold.
@@ -291,4 +291,20 @@ test('the call home between them stays when the hold cannot take both', () => {
 	assert.equal(was.run.trades, 4);
 	assert.equal(now.run.trades, 4);
 	assert.deepEqual(plan.visits.map(v => v.at), twice.visits.map(v => v.at));
+});
+
+// Edits by hand and goods ticked aboard are laid from the plan before it was
+// shortened (`long`): from the short one alone a search ended lower.
+test('goods aboard past the start load are laid from the plan before it was shortened too', () => {
+	const I = pair();
+	I.initial = { ...I.initial, hold: { A: 2, B: 1 } };
+	I.depots[0].storage = { B: 1 };
+	// No chains: the fresh lay is empty, so only the kept plans can win.
+	const chains = [];
+	// The short one has lost its second island: only `long` still has both.
+	const had = { plan: { visits: twice.visits.slice(0, 2), long: twice }, hold: {} };
+	const plan = packedPlan(I, had, chains, { effort: 2, seed: 1, session: 0, way: 'sea' }), now = robustEval(I, plan);
+	assert.equal(now.run.trades, 4);
+	assert.equal(now.run.pointless.loadedBack, 0);
+	assert.ok(!plan.long || !plan.long.long, 'one plan kept behind the short one, not a pile');
 });
