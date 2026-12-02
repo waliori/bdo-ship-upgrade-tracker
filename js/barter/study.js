@@ -233,6 +233,10 @@ async function post(e) {
 	// up, or it would hold the rest of the box behind it.
 	const go = keepalive => fetch(e.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) }, body: blob, keepalive, ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(30_000) } : {}) });
 	const res = blob.size < 60000 ? await go(true).catch(() => go(false)) : await go(false);
+	// Read to the end, though nothing in it is wanted: Chrome counts a
+	// keepalive request against the page's 64 KiB until its answer is read or
+	// collected, and three studies left unread had the next ones refused.
+	await res.arrayBuffer().catch(() => {});
 	return res.status;
 }
 

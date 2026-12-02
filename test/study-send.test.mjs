@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const had = new Set(), calls = [];
+let unread = 0;
 let answer = () => 200;
 globalThis.fetch = async (url, init) => {
 	const gz = init.headers['Content-Encoding'] === 'gzip';
@@ -18,7 +19,8 @@ globalThis.fetch = async (url, init) => {
 	calls.push({ url, gz, status, body });
 	if (!status) throw new TypeError('Failed to fetch');
 	if (status === 200 && url === '/api/study') had.add(body.id);
-	return { status, ok: status === 200 };
+	unread++;
+	return { status, ok: status === 200, arrayBuffer: async () => { unread--; return new ArrayBuffer(0); } };
 };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 console.warn = () => {};
@@ -58,4 +60,11 @@ test('a server in trouble is tried again by itself', async () => {
 	const id = laid();
 	for (let i = 0; i < 800 && !had.has(id); i++) await new Promise(r => setTimeout(r, 10));
 	assert.deepEqual(calls.map(c => c.status), [503, 200]);
+});
+
+// Chrome holds a keepalive request's size against the page's 64 KiB until
+// its answer is read: ten of 21 KB on the live site, three sent, seven refused.
+test('every answer is read to the end', () => {
+	assert.ok(calls.length);
+	assert.equal(unread, 0);
 });
