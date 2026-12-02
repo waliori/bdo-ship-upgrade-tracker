@@ -188,9 +188,23 @@ export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}
 	if (!found.plan) return found;
 	const chains = pool || chainsOf(I), must = fixed ? chains.map(c => c.rungs[c.rungs.length - 1]) : [];
 	const out = I.quests && I.quests.list && I.quests.list.length ? relocate(I, found, chains, must) : found;
-	return wide ? relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 }) : out;
+	if (!wide) return out;
+	// Twice, the calls going with their islands and the calls free to stay,
+	// the better kept: each takes the first move that ranks higher, and the
+	// second's moves led some days to a longer way the first never took.
+	const go = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 });
+	const stay = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12, stay: true });
+	return go.rank && stay.rank && better(stay.rank, go.rank) ? stay : go;
 }
 
+// Two calls at one wharf before one island are one call, loading what both did.
+const oneCall = (xs, c) => {
+	const k = xs.findIndex(x => x.at === c.at && x.before === c.before);
+	if (k < 0) return [...xs, c];
+	const sum = (a, b) => { if (!a && !b) return undefined; const o = { ...(a || {}) }; for (const [g, n] of Object.entries(b || {})) o[g] = (o[g] || 0) + n; return o; };
+	const was = xs[k], load = sum(was.load, c.load), fromBag = sum(was.fromBag, c.fromBag);
+	return xs.map((x, i) => (i === k ? { ...was, ...(load ? { load } : {}), ...(fromBag ? { fromBag } : {}) } : x));
+};
 /**
  * The islands moved, a block of one to three at a time, where the quest
  * stops make the way shorter or take more quests in. The search puts an
@@ -201,7 +215,7 @@ export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}
  * are laid with them, and only the best of those for real: laid on every
  * move, a run with a dozen hunts took fifty seconds (2026-11-22).
  */
-function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } = {}) {
+function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6, stay: free = false } = {}) {
 	const Q = J.quests && J.quests.list && J.quests.list.length ? J.quests : null;
 	if (found.seq.length < 3) return found;
 	const { station } = indexOf(J);
@@ -239,12 +253,23 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 			for (let i = 0; i + size <= n; i++) {
 				const rest = [...Array(n).keys()].filter(k => k < i || k >= i + size);
 				const block = [...Array(size).keys()].map(k => i + k);
+				// A call goes with the island it stands before, or stays where it
+				// was, before the island after the block: Starry Midnight Port
+				// moved beside Grándiha took its Iliya call along, and the way
+				// out to it and back to Iliya stayed (2026-12-01).
+				const inBlock = new Set(block.map(k => seq[k].at)), after = i + size < n ? seq[i + size].at : null;
+				const stay = free && after && calls.some(c => inBlock.has(c.before))
+					? calls.map(c => (inBlock.has(c.before) ? { ...c, before: after } : c)).reduce(oneCall, [])
+					: null;
 				for (let j = 0; j <= rest.length; j++) {
 					if (j === i) continue;
 					const idx = [...rest.slice(0, j), ...block, ...rest.slice(j)];
 					if (!keeps(idx)) continue;
-					const order = idx.map(k => seq[k]), r = route(order, calls);
-					if (r) moves.push({ order, r, plain: len(r.pts) });
+					const order = idx.map(k => seq[k]);
+					for (const cs of stay ? [calls, stay] : [calls]) {
+						const r = route(order, cs);
+						if (r) moves.push({ order, calls: cs, r, plain: len(r.pts) });
+					}
 				}
 			}
 		}
@@ -252,7 +277,7 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 		const hopeful = moves.slice(0, short).map(m => ({ ...m, cost: look(m.r) })).filter(m => m.cost < now - 1).sort((a, b) => a.cost - b.cost).slice(0, tries);
 		let moved = false;
 		for (const m of hopeful) {
-			const out = finish(J, m.order, 0, { calls, must });
+			const out = finish(J, m.order, 0, { calls: m.calls, must });
 			const rank = rankOf(J, out.plan, must);
 			if (!better(rank, cur.rank)) continue;
 			cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, cost: out.cost, rank };
@@ -734,7 +759,10 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		// the page's solveRun that has to know it, to lay the run proposed.
 		// With it the study: the instance whole, so any planner can be run on
 		// the same day again, and the trace of how this one found its plan.
-		const study = { planner: 'new', seed, session, hours: I.rules.hours, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)), chains: pool.length, trace, plan, f: best.f, R: best.R, T: best.T, mu: rate.mu, ids: proposal.ids, value, hours_: hours, ms: performance.now() - t0 };
+		// `skip`: the islands taken off the route, which `ids` still name -- the
+		// climbs laid stop before them (a replay that read the ids alone laid
+		// Orchio and Karpu, gone from the day, and threw, 2026-12-01).
+		const study = { planner: 'new', seed, session, hours: I.rules.hours, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)), chains: pool.length, skip: opts0.skipIsles || [], trace, plan, f: best.f, R: best.R, T: best.T, mu: rate.mu, ids: proposal.ids, value, hours_: hours, ms: performance.now() - t0 };
 		return { proposals: [proposal], best: proposal, partial: false, kept: memo, study };
 	} catch (err) {
 		err.study = { planner: 'new', failed: String((err && err.stack) || err).slice(0, 4000), seed, session, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)) };
