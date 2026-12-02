@@ -449,15 +449,7 @@ export function solveRun(opts0 = {}) {
 	const laying = { effort: opts.effort ?? 2, seed: opts.seed ?? 1, session: opts.session || 0, way: (opts.orders || PLAIN_ORDERS).way };
 	let plan;
 	if (had) {
-		const packed = asPacked(had.plan, had.hold, I);
-		plan = packed.plan;
-		// Goods aboard the plan did not start with: laid afresh from the
-		// hold too, and the better kept.
-		if (packed.extra) {
-			const must = chains.map(c => c.rungs[c.rungs.length - 1]);
-			const fresh = planFor(I, chains, laying);
-			if (better(rankOf(I, fresh, must), rankOf(I, plan, must))) plan = fresh;
-		}
+		plan = packedPlan(I, had, chains, laying);
 	} else if (opts.byHand) {
 		plan = handPlan(I, chains, laying);
 		keep(ids, { ids, plan, day, hold, hand: true });
@@ -600,6 +592,17 @@ const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.
 // laid with them riding from the start (2026-12-01: five Daggers ticked
 // aboard from an earlier proposal, loaded again at Iliya, and the weight
 // cut two climbs to two trades each).
+/** The found plan `had` packed onto the hold as it stands: goods aboard
+ *  come off its loads; goods aboard past its start load were not in its
+ *  weights, so the run is laid afresh from the hold too, the better kept. */
+export function packedPlan(I, had, chains, laying) {
+	const packed = asPacked(had.plan, had.hold, I);
+	if (!packed.extra) return packed.plan;
+	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
+	const fresh = planFor(I, chains, laying);
+	return better(rankOf(I, fresh, must), rankOf(I, packed.plan, must)) ? fresh : packed.plan;
+}
+
 const asPacked = (plan, was, I) => {
 	const left = {};
 	for (const g of new Set([...Object.keys(I.initial.hold), ...Object.keys(was)])) {
