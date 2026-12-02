@@ -439,7 +439,8 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
  * the run gives up nothing for it. Done once on the search's answer and not on
  * every trial: a rule for the search to avoid the waste gave up whole climbs
  * (2026-11-03, 137 real days: 4 to 8 % of the stock), and trimming as it
- * searched sent it elsewhere for no gain.
+ * searched sent it elsewhere for no gain. As many trades in all is not
+ * enough: an island may not be left with none while another makes more.
  */
 export function trimLoads(I, plan0) {
 	return loadLate(I, trimmed(I, plan0));
@@ -459,7 +460,7 @@ function trimmed(I, plan0) {
 		for (let n = 0; n < was; n++) {
 			m[g] = n;
 			const e = robustEval(I, plan);
-			if (e.run.pointless.loadedBack < best.run.pointless.loadedBack && e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved) { best = e; return true; }
+			if (e.run.pointless.loadedBack < best.run.pointless.loadedBack && e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.pointless.emptyVisits <= best.run.pointless.emptyVisits && e.run.deviations.starved <= best.run.deviations.starved) { best = e; return true; }
 		}
 		m[g] = was;
 		return false;
@@ -496,7 +497,7 @@ function loadLate(I, plan0) {
 	const home = I.rules.home;
 	if (!plan0.visits.some(v => v.at === home)) return plan0;
 	const { station, dist } = indexOf(I);
-	const ok = (e, best) => e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved && e.run.pointless.loadedBack <= best.run.pointless.loadedBack;
+	const ok = (e, best) => e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved && e.run.pointless.loadedBack <= best.run.pointless.loadedBack && e.run.pointless.emptyVisits <= best.run.pointless.emptyVisits;
 	let plan = plan0, best = robustEval(I, plan0);
 	// Each holder in turn -- the start, then the calls home -- and each good it
 	// loads: moved to the last call home before the first island taking it.

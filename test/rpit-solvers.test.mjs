@@ -18,7 +18,7 @@ import * as exact from '../tools/rpit/solvers/exact.mjs';
 import { setupOf } from '../tools/rpit/setup.mjs';
 import { tinyOf } from '../tools/rpit/tiny.mjs';
 import { validatePlan } from '../tools/rpit/schema.mjs';
-import { roundQuests } from '../js/barter-solve.js';
+import { roundQuests, shorten } from '../js/barter-solve.js';
 import { simulate, planPolicy } from '../tools/rpit/simulate.mjs';
 
 // The simulator's hand-made board: land → L1 → L2 (two or three) → L3, sold.
@@ -263,4 +263,32 @@ test('with no quests, the islands are still moved at the end for a shorter way t
 	assert.deepEqual(out.seq.map(v => v.at), ['a', 'b', 'c']);
 	assert.ok(Math.abs((out.f + (out.cost || 0)) - (long.f + (long.cost || 0))) < 1e-6, 'the same earned');
 	assert.ok(out.T < long.T);
+});
+
+// Two islands side by side, far from the home wharf, each selling on there.
+const pair = (Wmax = 100000) => {
+	const I = hand();
+	I.goods = { A: { level: 1, w: 100, p: 0, b: 0, cap: null }, B: { level: 1, w: 100, p: 0, b: 0, cap: null }, L3: { level: 3, w: 900, p: 1000000, b: 0, cap: null } };
+	I.stations = [['a', 'A'], ['b', 'B']].map(([id, g]) => ({ id, in: g, q: 1, out: 'L3', ymin: 1, ymax: 1, p: 0.5, m: 2, c: 1 }));
+	I.depots = [{ id: 'H', storage: { A: 2, B: 2 } }];
+	I.travel = { points: ['start', 'H', 'a', 'b'], matrix: [[0, 100, 5000, 5000], [100, 0, 5000, 5000], [5000, 5000, 0, 200], [5000, 5000, 200, 0]] };
+	I.vehicle = { ...I.vehicle, Wfree: Wmax, Wdeal: Wmax, Wmax };
+	return I;
+};
+const twice = { visits: [{ at: 'H', sell: 'all', drop: 'spare', load: { A: 2 } }, { at: 'a', a: 2 }, { at: 'H', sell: 'all', drop: 'spare', load: { B: 2 } }, { at: 'b', a: 2 }, { at: 'H', sell: 'all', drop: 'spare' }] };
+
+test('two islands side by side are not sailed with a call home between them, and the goods go aboard at one call', () => {
+	const I = pair(), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
+	assert.deepEqual(plan.visits.map(v => v.at).join(' ').replace('b a', 'a b'), 'H a b H');
+	assert.deepEqual(plan.visits[0].load, { A: 2, B: 2 });
+	assert.equal(now.run.trades, was.run.trades);
+	assert.ok(now.f >= was.f - 1e-6 && now.run.T < was.run.T && !now.run.pointless.loadedBack);
+	assert.equal(twice.visits.length, 5, 'the plan given is left as it was');
+});
+
+test('the call home between them stays when the hold cannot take both', () => {
+	const I = pair(1900), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
+	assert.equal(was.run.trades, 4);
+	assert.equal(now.run.trades, 4);
+	assert.deepEqual(plan.visits.map(v => v.at), twice.visits.map(v => v.at));
 });
