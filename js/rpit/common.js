@@ -375,6 +375,8 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			const e = judge(p);
 			if (e.f >= best.f - 1e-6) { visits = live; cs = moved; plan = p; best = e; changed = true; }
 		}
+		// The islands the weight stopped short, and what each asked.
+		const cut = best.run.log.filter(x => x.kind === 'station' && x.why === 'weight' && x.a < x.req).slice(0, 4).map(x => ({ at: x.at, in: x.in, req: x.req }));
 		// The attempts as made.
 		const done2 = new Map(best.run.log.filter(e => e.kind === 'station').map(e => [e.at, e.a]));
 		const next = visits.map(v => ({ at: v.at, a: done2.get(v.at) ?? 0 })).filter(v => v.a > 0);
@@ -383,6 +385,37 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			const e = judge(p);
 			if (e.f >= best.f - 1e-6) { visits = next; plan = p; best = e; changed = true; }
 		}
+		// An island the weight stopped short, fed by an island before it:
+		// that one an attempt fewer, the one cut asked a few more. What the
+		// first made past the count rode as weight and cut the second, and the
+		// attempts as made kept it so -- Kit to Teacup at three, Teacup to Lava
+		// at one, where two and three fill more (2026-12-02, a stock day at 116
+		// laid at 70). Every island cut is tried and the best kept: the first
+		// to gain a little saved a hundred silver of land and left untried the
+		// island that had lost five [Level 3]s. Only on a plan that already
+		// makes every top it must: one still short of them, made a little
+		// better, had its climb taken out as dead a step later and never laid
+		// back (three silver days).
+		let won = null;
+		const dealt = new Set(best.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at));
+		for (const c of best.f > -MISSED / 10 ? cut : []) {
+			const k = visits.findIndex(v => v.at === c.at);
+			if (k < 0) continue;
+			let j = -1;
+			for (let i = k - 1; i >= 0; i--) { const s = station.get(visits[i].at); if (s && s.out === c.in) { j = i; break; } }
+			if (j < 0 || !(visits[j].a > 1)) continue;
+			// A few more, not all it first asked: the goods for all of them
+			// would come aboard at the start. And every island that dealt still
+			// deals: a lighter climb is no gain that leaves another unsailed.
+			for (let more = 1; more <= 4 && visits[k].a + more <= c.req; more++) {
+				const trial = visits.map((v, i) => (i === j ? { ...v, a: v.a - 1 } : i === k ? { ...v, a: v.a + more } : v));
+				const p = build(trial, cs);
+				const e = judge(p);
+				const still = new Set(e.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at));
+				if ([...dealt].every(at => still.has(at)) && e.f > (won ? won.e.f : best.f) + 1e-6) won = { trial, p, e };
+			}
+		}
+		if (won) { visits = won.trial; plan = won.p; best = won.e; changed = true; }
 		if (!changed) break;
 	}
 	if (I.vehicle.rations) {

@@ -70,6 +70,19 @@ test('a thin ladder feeds the top and no more', () => {
 	assert.deepEqual(thinLadder(I, ['s1', 's2', 's3']), [4, 4, 4]);
 });
 
+test('an island the weight cut is given back what its feeder made past the count: fewer [Level 2]s, more [Level 3]s', () => {
+	// s2 pays two or three: weighed at three, the [Level 2]s it may have
+	// paid over the count ride on and stop s3. Nine of s2 left s3 at two;
+	// eight of s2 let it make six.
+	const I = hand();
+	I.vehicle = { ...I.vehicle, Wfree: 11000, Wdeal: 11000, Wmax: 11000 };
+	const laid = finish(I, [{ at: 's1', a: 10 }, { at: 's2', a: 10 }, { at: 's3', a: 10 }], 0, { must: ['s3'] });
+	const at = Object.fromEntries(robustEval(I, laid.plan).run.log.filter(x => x.kind === 'station').map(x => [x.at, x.a]));
+	assert.ok(at.s3 >= 6, `s3 made ${at.s3}`);
+	assert.ok(at.s2 <= 8);
+	assert.ok(laid.R >= 6 * 1000000 - 1000);
+});
+
 test('a thin ladder under a floor: the shortfall made before the rung above spends, so the climb is not starved', () => {
 	// Four [Level 3]s take eight [Level 2]s; a floor of five [Level 2]s
 	// with none owned is filled first: thirteen, seven attempts paying two.
