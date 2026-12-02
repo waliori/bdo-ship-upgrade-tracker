@@ -5,6 +5,49 @@ someone who has been away. The same notes are in the app itself, under
 **Menu → What's new** — this file is generated from them by
 `node tools/build-changelog.mjs`, so the two cannot drift apart.
 
+## 1.7.3 — Loads you trade, supplies in time
+
+*2026-12-01*
+
+One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.
+
+### Goods aboard are not loaded again
+
+![The same run with five Stolen Pirate Daggers ticked aboard: before, Hakoven and Lema trade twice in a full hold and the Daggers are loaded again at Iliya; after, both trade five times](docs/media/small/aboard-not-again.png)
+
+**Before:** Goods ticked aboard from an earlier list could be loaded a second time at a later call. The hold filled, and islands further on traded twice instead of five times: goods loaded, two traded, the rest brought back.
+
+- What is aboard comes off every load of the run, not only the first.
+- When more is aboard than the run starts with, the run is also laid again from the hold as it is, and the better of the two is kept.
+- Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,982 to 28, ticked climbs left short from 211 to 34.
+
+### Supplies delivered in time
+
+![Before: the Oquilla’s Eye and Tinberra supplies handed in with no pick-up on the way; after: picked up at Iliya and Velia shortly before, with the time they keep](docs/media/small/supplies-in-time.png)
+
+**Before:** Croix’s and Dario’s supplies keep an hour, Rovinia’s 23 minutes. A run took them as it set out and handed them in hours later, once they had spoiled.
+
+- They are picked up at the last call near the giver before the hand-in, and the pick-up says how long they keep.
+- Dario’s supplies for Oquilla’s Eye are picked up only once Croix’s are handed in to him, as the game gives them.
+- A run that cannot make the time leaves the quest out and says why.
+- On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.
+
+### Saw a Special Barter? Say so under sail
+
+![The Special Barter gauge in the cockpit, before and with the I saw one button](docs/media/small/special-seen.png)
+
+The gauge in the cockpit, at a glance, in full view and on the Map, has an *I saw one* button. Signed in, it reports the Special Barter; without an account, it starts the gauge again. The stops ticked so far count as its barters.
+
+### The barter reader
+
+- Each row is checked by its icon as well as its words: a clear icon settles a row the words were unsure of, and a row whose icon disagrees is left for you to pick.
+- An island with two exchanges that look alike, Crow Coins at 90–200 and at 360–440, lists both with what they pay, and the figure read or typed picks the right one.
+- The paid range is written beside the field instead of cut off inside it.
+
+### Fixes
+
+- The sail clock stayed on *Arrived* after a quest stop and stopped for the rest of the run: a tick looked its stop up in the run laid again on screen, not in the one being sailed.
+
 ## 1.7.2 — A gauge for the Special Barter
 
 *2026-11-27*

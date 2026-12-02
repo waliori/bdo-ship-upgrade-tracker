@@ -65,6 +65,58 @@ export const DATA = [
  */
 export const RELEASES = [
 	{
+		id: '1.7.3',
+		name: TT('Loads you trade, supplies in time'),
+		date: '2026-12-01',
+		sum: TT('Goods ticked aboard are not loaded a second time; supplies that spoil are picked up at the last call before their hand-in, in time; an <i>I saw one</i> button on the Special Barter gauge under sail; the barter reader weighs each row’s icon and tells look-alike Crow Coin exchanges apart; the sail clock after a quest stop.'),
+		blurb: TT('One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.'),
+		sections: [
+			{
+				title: TT('Goods aboard are not loaded again'),
+				media: 'docs/media/small/aboard-not-again.png',
+				alt: TT('The same run with five Stolen Pirate Daggers ticked aboard: before, Hakoven and Lema trade twice in a full hold and the Daggers are loaded again at Iliya; after, both trade five times'),
+				before: TT('Goods ticked aboard from an earlier list could be loaded a second time at a later call. The hold filled, and islands further on traded twice instead of five times: goods loaded, two traded, the rest brought back.'),
+				points: [
+					TT('What is aboard comes off every load of the run, not only the first.'),
+					TT('When more is aboard than the run starts with, the run is also laid again from the hold as it is, and the better of the two is kept.'),
+					TT('Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,982 to 28, ticked climbs left short from 211 to 34.')
+				]
+			},
+			{
+				title: TT('Supplies delivered in time'),
+				media: 'docs/media/small/supplies-in-time.png',
+				alt: TT('Before: the Oquilla’s Eye and Tinberra supplies handed in with no pick-up on the way; after: picked up at Iliya and Velia shortly before, with the time they keep'),
+				before: TT('Croix’s and Dario’s supplies keep an hour, Rovinia’s 23 minutes. A run took them as it set out and handed them in hours later, once they had spoiled.'),
+				points: [
+					TT('They are picked up at the last call near the giver before the hand-in, and the pick-up says how long they keep.'),
+					TT('Dario’s supplies for Oquilla’s Eye are picked up only once Croix’s are handed in to him, as the game gives them.'),
+					TT('A run that cannot make the time leaves the quest out and says why.'),
+					TT('On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.')
+				]
+			},
+			{
+				title: TT('Saw a Special Barter? Say so under sail'),
+				media: 'docs/media/small/special-seen.png',
+				alt: TT('The Special Barter gauge in the cockpit, before and with the I saw one button'),
+				text: TT('The gauge in the cockpit, at a glance, in full view and on the Map, has an <i>I saw one</i> button. Signed in, it reports the Special Barter; without an account, it starts the gauge again. The stops ticked so far count as its barters.')
+			},
+			{
+				title: TT('The barter reader'),
+				points: [
+					TT('Each row is checked by its icon as well as its words: a clear icon settles a row the words were unsure of, and a row whose icon disagrees is left for you to pick.'),
+					TT('An island with two exchanges that look alike, Crow Coins at 90–200 and at 360–440, lists both with what they pay, and the figure read or typed picks the right one.'),
+					TT('The paid range is written beside the field instead of cut off inside it.')
+				]
+			},
+			{
+				title: TT('Fixes'),
+				points: [
+					TT('The sail clock stayed on <i>Arrived</i> after a quest stop and stopped for the rest of the run: a tick looked its stop up in the run laid again on screen, not in the one being sailed.')
+				]
+			}
+		]
+	},
+	{
 		id: '1.7.2',
 		name: TT('A gauge for the Special Barter'),
 		date: '2026-11-27',
@@ -1458,6 +1510,17 @@ export const RELEASES = [
 export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
+	{
+		date: '2026-12-01',
+		title: TT('1.7.3: loads you trade, supplies in time'),
+		notes: [
+			TT('<b>Loads.</b> Goods ticked aboard are not loaded again at a later call; with more aboard than the run starts with, it is laid again from the hold too.'),
+			TT('<b>Quests.</b> Supplies that spoil are picked up at the last call before their hand-in, and only when the run makes the time; Dario’s after Croix’s.'),
+			TT('<b>Special Barter.</b> <i>I saw one</i> on the gauge under sail.'),
+			TT('<b>Reader.</b> Each row’s icon weighed with its words; look-alike Crow Coin exchanges told apart by what they pay.'),
+			TT('<b>Fixes.</b> The sail clock after a quest stop.')
+		]
+	},
 	{
 		date: '2026-11-27',
 		title: TT('1.7.2: a gauge for the Special Barter'),
