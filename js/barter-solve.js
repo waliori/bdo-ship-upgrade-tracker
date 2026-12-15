@@ -487,7 +487,10 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 			chainNow = k;
 			dealtAt.set(e.at, stops.length);
 			const row = rowOf.get(e.at);
-			stops.push({ ...row, times: e.a, parley: e.a * parley.perTrade, level: levelOf(row.give) || 0, weightAfter: e.W, chain: k });
+			// Each exchange at its own Parley, as the plan was laid: a Crow Coin
+			// trade costs more than a trade for goods.
+			const each = I.stations.find(s => s.id === e.at)?.c ?? parley.perTrade;
+			stops.push({ ...row, times: e.a, parley: e.a * each, level: levelOf(row.give) || 0, weightAfter: e.W, chain: k });
 			continue;
 		}
 		if (e.kind !== 'depot' && e.kind !== 'supply') continue;

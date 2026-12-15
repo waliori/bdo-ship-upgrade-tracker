@@ -241,3 +241,14 @@ test('the search weighs the quests the run takes in: none more left out, a short
 	const chain = solveRun({ ...base, byHand: true, quests: layer, orders: { ...base.orders, way: 'chain' } });
 	assert.deepEqual(isles(chain), isles(solveRun({ ...base, byHand: true, orders: { ...base.orders, way: 'chain' } })), 'the chain way is left as it is');
 });
+
+test('each stop costs its own exchange\'s Parley: a Crow Coin trade more than a trade for goods', () => {
+	const coin = chosen[0].rungs[0];
+	const dear = chosen.map(c => ({ ...c, rungs: c.rungs.map(r => (r === coin ? { ...r, parleyBase: 21650 } : r)) }));
+	const run = solveRun({ ...base, chosen: dear });
+	const rate = base.parley.perTrade / 14286;
+	const at = run.stops.find(s => s.npcId === coin.npcId && s.times > 0);
+	assert.ok(at, 'the dearer island is sailed');
+	assert.equal(at.parley, at.times * Math.floor(21650 * rate));
+	for (const s of run.stops.filter(x => x.npcId && x.times > 0 && x !== at)) assert.equal(s.parley, s.times * Math.floor((s.parleyBase || 14286) * rate));
+});
