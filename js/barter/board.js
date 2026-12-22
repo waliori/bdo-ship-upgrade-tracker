@@ -43,6 +43,11 @@ import { ico } from '../icons.js';
  * whole table until then. What was seen lapses with the barter day,
  * since the sea redraws every board at the refill.
  */
+const WEEK = 7 * 864e5;
+// Read, or taken from a run, a week or more before today; never while a
+// run is under way, whose board it is.
+const staleBoard = () => !V.sail && (Date.parse(barterKey()) - Date.parse(V.board.day) >= WEEK || (V.board.pinned && Date.now() - (V.board.pinnedAt || 0) >= WEEK));
+
 export function boardNow() {
 	if (!combos || !barterData) return { standing: [], combo: null, data: barterData };
 	if (V.board.day !== barterKey()) {
@@ -50,8 +55,11 @@ export function boardNow() {
 		// dropped here, and a sailor who stopped a run in the evening came
 		// back to an empty board and typed it all in again. It is kept now,
 		// with the attempts used on it, and the page asks: the sailor, who
-		// has the game open, says whether it changed.
-		V.board = { ...V.board, day: barterKey(), rolled: V.board.answers.length > 0 };
+		// has the game open, says whether it changed. A board a week old
+		// or more is not asked about: a sailor back after a while starts
+		// from the forty layouts, not from the board they left -- whose
+		// islands offered only what that layout had (Asteli, #14).
+		V.board = staleBoard() ? { day: barterKey(), answers: [], own: false, fresh: true, freshAt: Date.now() } : { ...V.board, day: barterKey(), rolled: V.board.answers.length > 0 };
 		persist();
 	}
 	// Nothing read on this board, and the board was not said to be
@@ -310,6 +318,7 @@ function boardFromHistory(since) {
 	const runs = (store.getProfile('runs', []) || []).filter(r => r.layout && (r.at || 0) > since).sort((a, b) => (a.at || 0) - (b.at || 0));
 	if (!runs.length) return null;
 	const last = runs[runs.length - 1];
+	if (Date.now() - (last.at || 0) >= WEEK) return null;
 	const idOf = x => {
 		if (x.id && npcById.has(Number(x.id))) return Number(x.id);
 		const n = npcs.find(m => m.name === x.w || gameName(m.name) === x.w);
