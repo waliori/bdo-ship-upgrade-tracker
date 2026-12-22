@@ -92,9 +92,16 @@ export function planPolicy(plan) {
 			const selling = out.sell === 'all' ? g => I.goods[g].p > 0 : g => !!(out.sell && out.sell[g]);
 			if (v.drop === 'spare') {
 				out.drop = {};
-				for (const [g] of state.h) {
+				// The weighed hold's goods too: one an island may have paid a
+				// unit more of than counted is put ashore with the spare, none
+				// of it counted, so long as the islands ahead are not counting
+				// on more of it than is aboard.
+				const allowed = I.rules.dropPolicy !== 'home_only' || v.at === I.rules.home;
+				for (const g of new Set([...state.h.keys(), ...state.hw.keys()])) {
 					if (!I.goods[g] || !I.goods[g].level || selling(g)) continue;
-					if (extra(g) > 1e-9) out.drop[g] = extra(g);
+					const x = extra(g);
+					if (x > 1e-9) out.drop[g] = x;
+					else if (allowed && x > -1e-9 && (state.hw.get(g) || 0) > (state.h.get(g) || 0) + 1e-9) out.drop[g] = 0;
 				}
 			}
 			return out;
@@ -147,7 +154,9 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 	const storages = Object.fromEntries(I.depots.map(d => [d.id, new Map(Object.entries(d.storage))]));
 	const floors = I.initial.floors || {};
 	const weight = () => hw.w;
-	const owned = g => (h.get(g) || 0) + Object.values(storages).reduce((a, s) => a + (s.get(g) || 0), 0);
+	// The bag's too: what the sailor carries is theirs, and a floor counted
+	// without it had the bag emptied into the hold to keep it (2026-12-01).
+	const owned = g => (h.get(g) || 0) + (bag.get(g) || 0) + Object.values(storages).reduce((a, s) => a + (s.get(g) || 0), 0);
 	const spendable = g => Math.max(0, owned(g) - (floors[g] || 0));
 	const phi = W => (W <= V.Wfree || V.Wmax <= V.Wfree ? 1 : 1 - Math.min(1, (W - V.Wfree) / (V.Wmax - V.Wfree)) * (1 - V.slowAtMax));
 	// The hold's slots, beside its weight: a good that stacks ([Level 1]
@@ -391,12 +400,14 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			for (const [g, req] of Object.entries(act.drop || {})) {
 				if (I.rules.dropPolicy === 'home_only' && act.at !== I.rules.home) { dev.refusedDrop++; continue; }
 				const n = Math.min(req, h.get(g) || 0);
-				if (n <= EPS) continue;
-				add(h, g, -n); add(storages[act.at], g, n);
+				if (n > EPS) { add(h, g, -n); add(storages[act.at], g, n); entry.dropped[g] = n; }
 				// What the weighed hold may be carrying of it beyond the count
-				// goes ashore with it: nothing is left aboard but the count.
+				// goes ashore with it: nothing is left aboard but the count. So
+				// too when none is left to count: an island that paid the top
+				// of its range left the sailor one to put ashore here, and a
+				// plan must not load one more only to have something to drop
+				// (Old Hourglass, two or three a Pagoda, 2026-12-01).
 				if (h.has(g)) hw.set(g, h.get(g)); else hw.delete(g);
-				entry.dropped[g] = n;
 			}
 			load(act.at, act.load, entry);
 			outOfBag(act.fromBag, entry);

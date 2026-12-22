@@ -143,7 +143,10 @@ cheaper, then the shorter.
 - Ticking goods aboard asks the tab for the run again with the goods moved
   from the storage to the hold; a found plan is matched on the goods its
   islands use, aboard and ashore counted together, so the packed run is the
-  proposed run. A later search of the same day does not replace it, and the
+  proposed run. Goods aboard come off the plan's loads, at the start and
+  at the later calls; goods aboard past what it loads at the start (ticked
+  from an earlier proposal) were not in its weights, so the run is laid
+  afresh from the hold as well, the better kept. A later search of the same day does not replace it, and the
   plan for the chains ticked is kept in this device's storage, so a reload
   while loading lays the same run.
 - An island the plan deals at whose climb stops short of the top is proposed

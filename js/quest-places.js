@@ -81,10 +81,14 @@ const dist = (a, b) => Math.sqrt(d2(a, b));
  * least) -- a quest in `forced` whatever the way round; else the quest goes to
  * `off` with why: 'far' and the distance, 'grounds' when no leg
  * passes them, 'short' with how many barters are still wanted after
- * this run. `legs` notes each hunt on the leg that passes its grounds
+ * this run, 'time' when a quest with a time limit (`limit`, minutes)
+ * cannot be fetched near enough before it is handed in -- `legSecs(px)`
+ * gives a leg's seconds; without it no limit is checked -- and 'after'
+ * when the quest it follows in the day's chain (`after`) is not handed
+ * in first. `legs` notes each hunt on the leg that passes its grounds
  * closest, by the index of the entry the leg ends at.
  */
-export function layQuests(quests, points, { near = 1200, detour = 8000, share = 0.15, trades = null, progress = () => 0, forced = new Set() } = {}) {
+export function layQuests(quests, points, { near = 1200, detour = 8000, share = 0.15, trades = null, progress = () => 0, forced = new Set(), legSecs = null } = {}) {
 	let route = points.map((p, i) => ({ x: p.x, y: p.y, fixed: true, i, steps: [] }));
 	// The stops put in may lengthen the run by `share` of it in all --
 	// a long leg would otherwise take a taker in cheaply, and the next,
@@ -160,8 +164,9 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 	// Handed in where the run already passes, if it passes late enough;
 	// else a stop of its own -- the cheapest first, so a taker close by
 	// is never crowded out by one further off taken in before it.
+	const follows = w => (w.q.after ? route.findIndex(e => e.steps.some(x => x.q.id === w.q.after)) : -1);
 	const place = w => {
-		const from = w.after ? route.indexOf(w.after) + 1 : 0;
+		const from = Math.max(w.after ? route.indexOf(w.after) + 1 : 0, follows(w) + 1);
 		const k = route.findIndex((e, idx) => idx >= from && !e.hunt && d2(e, w.step) <= near * near);
 		if (k >= 0) return { k, cost: 0 };
 		// A stop of its own goes after the entry it must follow -- the
@@ -170,7 +175,8 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 	};
 	while (wants.length) {
 		let pick = -1, at = null;
-		wants.forEach((w, i) => { const p = place(w); if (!at || p.cost < at.cost) { at = p; pick = i; } });
+		// One that follows another in the day's chain waits for it to be laid.
+		wants.forEach((w, i) => { if (wants.some(o => o.q.id === w.q.after)) return; const p = place(w); if (!at || p.cost < at.cost) { at = p; pick = i; } });
 		const [w] = wants.splice(pick, 1);
 		if (at.k >= 0) { route[at.k].steps.push({ q: w.q, step: w.step }); continue; }
 		// A taker asked for by name is taken in whatever the way round.
@@ -193,7 +199,7 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 	// place, waits for it: the quests go in together, one call not two.
 	for (let k = route.length - 1; k >= 0; k--) {
 		const e = route[k];
-		if (!e.quest || e.hunt) continue;
+		if (!e.quest || e.hunt || e.steps.some(x => quests.some(o => o.after === x.q.id))) continue;
 		const later = route.findIndex((x, j) => j > k && !x.hunt && d2(x, e) <= near * near);
 		if (later < 0) continue;
 		route[later].steps.push(...e.steps);
@@ -208,21 +214,53 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 	// grounds: kills made before it is accepted do not count.
 	// The quest needed soonest is fetched first, so its stop is one the
 	// later ones can share rather than a second call at the same giver.
+	// A quest with a time limit is fetched as late as the way allows -- the
+	// last call near the giver before the hand-in -- so it is carried no
+	// longer than it must; one whose limit the way cannot keep is left
+	// out ('time'). One that follows another in the day's chain is fetched
+	// only once that one is handed in.
 	const soonest = q => route.findIndex(e => e.steps.some(x => x.q === q));
+	const handedAt = id => route.findIndex(e => e.steps.some(x => x.q.id === id && handsIn(x)));
+	const secsOver = (from, to) => { if (!legSecs) return 0; let s = 0; for (let j = from + 1; j <= to; j++) s += legSecs(dist(route[j - 1], route[j])); return s; };
 	for (const q of [...quests].sort((a, b) => soonest(a) - soonest(b))) {
 		const steps = placesOf(q);
 		if (steps.length < 2 &&!(q.monster && steps.length && /take/.test(steps[0].what))) continue;
 		const first = route.findIndex(e => e.steps.some(x => x.q === q));
 		if (first < 0) continue;
 		const give = { ...steps[0], what: 'take' };
-		const k = route.findIndex((e, idx) => idx <= first && !e.hunt && d2(e, give) <= near * near);
-		if (k >= 0) { route[k].steps.unshift({ q, step: give }); continue; }
-		let best = Infinity, where = -1;
-		for (let j = 1; j <= first; j++) {
-			const cost = dist(route[j - 1], give) + dist(give, route[j]) - dist(route[j - 1], route[j]);
-			if (cost < best) { best = cost; where = j; }
+		const pre = q.after && quests.some(o => o.id === q.after) ? handedAt(q.after) : 0;
+		// ponytail: straight legs at the ship's pace, kept to 80 % of the limit for the sea's way round; the sea path per leg if that proves short.
+		const inTime = s => !q.limit || !legSecs || s <= q.limit * 60 * 0.8;
+		let pick = null;
+		if (pre >= 0) {
+			for (let k = pre; k <= first; k++) {
+				if (route[k].hunt || d2(route[k], give) > near * near || !inTime(secsOver(k, first))) continue;
+				pick = { k, cost: 0 };
+				if (!q.limit) break;   // untimed: the first call, which the giver's other quests share
+			}
+			if (!pick) {
+				for (let j = Math.max(1, pre + 1); j <= first; j++) {
+					const cost = dist(route[j - 1], give) + dist(give, route[j]) - dist(route[j - 1], route[j]);
+					if (!inTime((legSecs ? legSecs(dist(give, route[j])) : 0) + secsOver(j, first))) continue;
+					if (!pick || cost < pick.cost || (q.limit && cost === pick.cost)) pick = { where: j, cost };
+				}
+			}
 		}
-		if (where > 0) route = [...route.slice(0, where), { x: give.x, y: give.y, quest: true, place: give.place, who: give.who, steps: [{ q, step: give }] }, ...route.slice(where)];
+		if (!pick) {
+			// Not fetched in time, or before what it follows: the hand-in comes off.
+			if (first > 0) {
+				for (const e of route) e.steps = e.steps.filter(x => x.q !== q);
+				route = route.filter(e => !e.quest || e.hunt || e.steps.length);
+				skipped.push({ q, step: handIn(q), why: pre < 0 ? 'after' : 'time', limit: q.limit || 0 });
+			}
+			continue;
+		}
+		if (pick.where === undefined) {
+			const at = route[pick.k].steps, after = q.after ? at.findIndex(x => x.q.id === q.after) : -1;
+			at.splice(after + 1, 0, { q, step: give });
+			continue;
+		}
+		route = [...route.slice(0, pick.where), { x: give.x, y: give.y, quest: true, place: give.place, who: give.who, steps: [{ q, step: give }] }, ...route.slice(pick.where)];
 	}
 	return { route, off: skipped, legs: new Map([...legs].map(([end, list]) => [route.indexOf(end), list])) };
 }

@@ -561,7 +561,11 @@ export function markDone(on, k) {
 	on.done = [...on.done, k];
 	persist();
 	cheer();
-	const plan = V.shownPlan || planOfSail(on);
+	// The run being sailed, not the one on screen: `shownPlan` is laid
+	// again from the Inventory on every redraw, and a stop found in it
+	// sits elsewhere -- the clock went from stop 7 to stop 19 of 25, and
+	// waited at Velia from the quest stop on (2026-12-01).
+	const plan = planOfSail(on) || V.shownPlan;
 	noteProgress(on, plan);
 	if (!plan) return;
 	const at = plan.stops.findIndex((s, i) => stopKey(s, i, plan.stops) === k || stopKeysWas(s, i, plan.stops).includes(k));

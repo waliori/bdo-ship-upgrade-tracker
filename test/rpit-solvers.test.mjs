@@ -18,7 +18,7 @@ import * as exact from '../tools/rpit/solvers/exact.mjs';
 import { setupOf } from '../tools/rpit/setup.mjs';
 import { tinyOf } from '../tools/rpit/tiny.mjs';
 import { validatePlan } from '../tools/rpit/schema.mjs';
-import { roundQuests } from '../js/barter-solve.js';
+import { roundQuests, shorten, packedPlan } from '../js/barter-solve.js';
 import { simulate, planPolicy } from '../tools/rpit/simulate.mjs';
 
 // The simulator's hand-made board: land → L1 → L2 (two or three) → L3, sold.
@@ -68,6 +68,19 @@ test('a thin ladder feeds the top and no more', () => {
 	const I = hand();
 	I.stations[2].m = 4;
 	assert.deepEqual(thinLadder(I, ['s1', 's2', 's3']), [4, 4, 4]);
+});
+
+test('an island the weight cut is given back what its feeder made past the count: fewer [Level 2]s, more [Level 3]s', () => {
+	// s2 pays two or three: weighed at three, the [Level 2]s it may have
+	// paid over the count ride on and stop s3. Nine of s2 left s3 at two;
+	// eight of s2 let it make six.
+	const I = hand();
+	I.vehicle = { ...I.vehicle, Wfree: 11000, Wdeal: 11000, Wmax: 11000 };
+	const laid = finish(I, [{ at: 's1', a: 10 }, { at: 's2', a: 10 }, { at: 's3', a: 10 }], 0, { must: ['s3'] });
+	const at = Object.fromEntries(robustEval(I, laid.plan).run.log.filter(x => x.kind === 'station').map(x => [x.at, x.a]));
+	assert.ok(at.s3 >= 6, `s3 made ${at.s3}`);
+	assert.ok(at.s2 <= 8);
+	assert.ok(laid.R >= 6 * 1000000 - 1000);
 });
 
 test('a thin ladder under a floor: the shortfall made before the rung above spends, so the climb is not starved', () => {
@@ -250,4 +263,48 @@ test('with no quests, the islands are still moved at the end for a shorter way t
 	assert.deepEqual(out.seq.map(v => v.at), ['a', 'b', 'c']);
 	assert.ok(Math.abs((out.f + (out.cost || 0)) - (long.f + (long.cost || 0))) < 1e-6, 'the same earned');
 	assert.ok(out.T < long.T);
+});
+
+// Two islands side by side, far from the home wharf, each selling on there.
+const pair = (Wmax = 100000) => {
+	const I = hand();
+	I.goods = { A: { level: 1, w: 100, p: 0, b: 0, cap: null }, B: { level: 1, w: 100, p: 0, b: 0, cap: null }, L3: { level: 3, w: 900, p: 1000000, b: 0, cap: null } };
+	I.stations = [['a', 'A'], ['b', 'B']].map(([id, g]) => ({ id, in: g, q: 1, out: 'L3', ymin: 1, ymax: 1, p: 0.5, m: 2, c: 1 }));
+	I.depots = [{ id: 'H', storage: { A: 2, B: 2 } }];
+	I.travel = { points: ['start', 'H', 'a', 'b'], matrix: [[0, 100, 5000, 5000], [100, 0, 5000, 5000], [5000, 5000, 0, 200], [5000, 5000, 200, 0]] };
+	I.vehicle = { ...I.vehicle, Wfree: Wmax, Wdeal: Wmax, Wmax };
+	return I;
+};
+const twice = { visits: [{ at: 'H', sell: 'all', drop: 'spare', load: { A: 2 } }, { at: 'a', a: 2 }, { at: 'H', sell: 'all', drop: 'spare', load: { B: 2 } }, { at: 'b', a: 2 }, { at: 'H', sell: 'all', drop: 'spare' }] };
+
+test('two islands side by side are not sailed with a call home between them, and the goods go aboard at one call', () => {
+	const I = pair(), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
+	assert.deepEqual(plan.visits.map(v => v.at).join(' ').replace('b a', 'a b'), 'H a b H');
+	assert.deepEqual(plan.visits[0].load, { A: 2, B: 2 });
+	assert.equal(now.run.trades, was.run.trades);
+	assert.ok(now.f >= was.f - 1e-6 && now.run.T < was.run.T && !now.run.pointless.loadedBack);
+	assert.equal(twice.visits.length, 5, 'the plan given is left as it was');
+});
+
+test('the call home between them stays when the hold cannot take both', () => {
+	const I = pair(1900), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
+	assert.equal(was.run.trades, 4);
+	assert.equal(now.run.trades, 4);
+	assert.deepEqual(plan.visits.map(v => v.at), twice.visits.map(v => v.at));
+});
+
+// Edits by hand and goods ticked aboard are laid from the plan before it was
+// shortened (`long`): from the short one alone a search ended lower.
+test('goods aboard past the start load are laid from the plan before it was shortened too', () => {
+	const I = pair();
+	I.initial = { ...I.initial, hold: { A: 2, B: 1 } };
+	I.depots[0].storage = { B: 1 };
+	// No chains: the fresh lay is empty, so only the kept plans can win.
+	const chains = [];
+	// The short one has lost its second island: only `long` still has both.
+	const had = { plan: { visits: twice.visits.slice(0, 2), long: twice }, hold: {} };
+	const plan = packedPlan(I, had, chains, { effort: 2, seed: 1, session: 0, way: 'sea' }), now = robustEval(I, plan);
+	assert.equal(now.run.trades, 4);
+	assert.equal(now.run.pointless.loadedBack, 0);
+	assert.ok(!plan.long || !plan.long.long, 'one plan kept behind the short one, not a pile');
 });

@@ -113,3 +113,30 @@ test('a giver is called at once for every quest it gives, and a taker once for e
 		if (hunt >= 0) assert.ok(hunt < back, `${id} is hunted before it is handed in`);
 	}
 });
+
+test('supplies that spoil are picked up at the last call before they are handed in, Oquilla\'s only once Iliya\'s are in, and one the run cannot hand in in time is left out', () => {
+	// The sailor, 2026-12-01: the order quests are taken and handed in matters
+	// for the timed ones -- an hour from Croix to Dario, then an hour from
+	// Dario to Ravikel. Taken at Velia as the run sets out and handed in at
+	// Iliya three islands later, the supplies spoil on the way.
+	const port = name => ports.find(p => p.name === name);
+	const ids = ['supplies-iliya', 'supplies-oquilla'];
+	const oquilla = { x: 64378, y: 47067 };   // Ravikel's wharf
+	const points = [port('Velia'), isle('Baeza Island'), isle('Tinberra Island'), port('Velia'), port('Iliya Island'), oquilla];
+	const legSecs = px => px * 0.25 / 10;   // ten metres a second
+	const { route, off } = layQuests(ids.map(id => questById[id]), points, { legSecs, forced: new Set(ids) });
+	const at = (id, take) => route.findIndex(e => e.steps.some(x => x.q.id === id && (x.step.what === 'take') === take));
+	const trail = route.map(e => e.place || e.i).join(' > ');
+	assert.deepEqual(off, [], trail);
+	assert.ok(at('supplies-iliya', true) > 0 && route[at('supplies-iliya', true)].fixed && route[at('supplies-iliya', true)].i === 3, `Croix's supplies taken on the way back past Velia, not as the run sets out (${trail})`);
+	assert.ok(at('supplies-iliya', false) > at('supplies-iliya', true));
+	assert.ok(at('supplies-oquilla', true) >= at('supplies-iliya', false), `Dario's after Croix's are handed in (${trail})`);
+	const dario = route[at('supplies-iliya', false)].steps.map(x => `${x.q.id}:${x.step.what === 'take' ? 'take' : 'in'}`);
+	if (at('supplies-oquilla', true) === at('supplies-iliya', false)) assert.ok(dario.indexOf('supplies-iliya:in') < dario.indexOf('supplies-oquilla:take'), dario.join(', '));
+	assert.ok(at('supplies-oquilla', false) > at('supplies-oquilla', true));
+	// A ship this slow cannot reach Iliya from Velia within the hour: both come
+	// off, Oquilla's because Iliya's is not handed in first.
+	const slow = layQuests(ids.map(id => questById[id]), [port('Velia'), port('Iliya Island'), oquilla], { legSecs: px => px * 0.25 / 0.5, forced: new Set(ids) });
+	assert.deepEqual(slow.off.map(x => `${x.q.id}:${x.why}`).sort(), ['supplies-iliya:time', 'supplies-oquilla:after']);
+	assert.ok(!slow.route.some(e => e.steps.length), 'nothing of theirs left on the route');
+});

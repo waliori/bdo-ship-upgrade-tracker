@@ -151,7 +151,13 @@ export function instanceOf(opts) {
  * again once its goods were ticked aboard, came out at half the silver
  * (2026-10-07, real boards).
  */
-export function planFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } = {}) {
+export function planFor(I, chains, how = {}) {
+	return shortOf(I, findFor(I, chains, how), chains);
+}
+// The same before it is shortened, for a laying that has another to weigh it
+// against: the better is picked first and only that one shortened, or an edit
+// of a 56-stop run held the page 8 s.
+function findFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } = {}) {
 	let seq = [];
 	for (const c of chains) seq = withChain(I, seq, c.rungs);
 	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
@@ -166,9 +172,124 @@ export function planFor(I, chains, { effort = 2, seed = 1, session = 0, way = 's
 	// search that would thread them together.
 	const starts = way === 'chain' ? [serial(I, seq, chains), serial(I, seq, best1st)] : [reorder(I, seq, { effort: Math.min(effort, 2) }), serial(I, seq, chains), serial(I, seq, best1st)];
 	const tried = starts.map(s => finish(I, s, 0, { must })).sort((a, b) => b.f - a.f);
-	if (effort < 2 || way === 'chain') return trimLoads(I, tried[0].plan);
-	return trimLoads(I, roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool: chains, fixed: true, warm: { seq: tried[0].visits, calls: tried[0].calls } }), { pool: chains, fixed: true }).plan);
+	if (effort < 2 || way === 'chain') return { plan: trimLoads(I, tried[0].plan), asIs: true };
+	return roundOf(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool: chains, fixed: true, warm: { seq: tried[0].visits, calls: tried[0].calls } }), chains);
 }
+
+// How many ways `shorten` sails at most, counted and not timed, as WORK is.
+// A run ticked by hand is laid on the page's own thread: on the heaviest real
+// days (58 stops) a thousand keep it to 3 s and give up 2 % of the way that
+// four thousand find. A proposal is searched in the worker and has them all.
+const PAGE = 1000, WORKER = 4000;
+
+/**
+ * The plan as it will be sailed, its stops tried in every other place: one
+ * to three together, islands and wharf calls alike, either way round, and
+ * the shorter way kept while the run gives up nothing -- what it earns and
+ * fills, the trades, the quests, the cost, and no load brought back. The
+ * passes before it lay the calls afresh round every island they move, and so
+ * never see the plan's own calls in another order: of 1,513 plans laid on the
+ * real days, 681 had such a way, 8 min shorter at the middle (2026-12-02).
+ */
+export function shorten(I, plan0, must = [], most = PAGE) {
+	const { idx, dist } = indexOf(I);
+	const gap = (a, b) => (idx.has(a) && idx.has(b) ? dist(a, b) : 0);
+	// Judged in the order of what it costs to ask: the quests last, and only
+	// of a way that could still be the shorter one.
+	const look = (p, than) => {
+		const e = robustEval(I, p), dealt = new Set(e.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at)), cost = e.cost || 0;
+		const t = { earn: e.f + cost - (must.filter(id => !dealt.has(id)).length + (e.run.deviations.starved || 0)) * MISSED, cost, trades: e.run.trades, waste: e.run.pointless, dealt, off: 0, hours: e.T };
+		if (than && !(t.hours < than.hours - 1 / 120 && t.earn >= than.earn - 1e-6 && t.cost <= than.cost + 1e-6 && t.trades >= than.trades
+			&& Object.keys(than.waste).every(k => t.waste[k] <= than.waste[k]) && [...than.dealt].every(id => dealt.has(id)))) return null;
+		const q = questsOn(I, e.run);
+		if (q) { t.off = q.off; t.hours += q.hours; }
+		return than && !(t.off <= than.off && t.hours < than.hours - 1 / 120) ? null : t;
+	};
+	let plan = plan0, cur = look(plan0);
+	// What failed between the same two stops is not tried there again until
+	// nothing else is left, and then everything is, once more.
+	const failed = new Set();
+	let stale = false, looks = 0;
+	for (let guard = 0; guard < 80; guard++) {
+		const V = plan.visits, moves = [];
+		const way = vs => { let d = 0, from = 'start'; for (const v of vs) { d += gap(from, v.at); from = v.at; } return d; };
+		const now = way(V);
+		for (let len = 1; len <= 3; len++) for (let i = 0; i + len <= V.length; i++) {
+			const rest = [...V.slice(0, i), ...V.slice(i + len)], b = V.slice(i, i + len);
+			for (let j = 0; j <= rest.length; j++) for (const blk of len > 1 ? [b, b.slice().reverse()] : [b]) {
+				if (j === i && blk === b) continue;
+				const visits = oneStop(I, [...rest.slice(0, j), ...blk, ...rest.slice(j)]), d = way(visits);
+				if (d < now - 1) moves.push({ visits, d, key: `${V[i - 1] ? V[i - 1].at : ''}|${blk.map(v => v.at)}|${rest[j - 1] ? rest[j - 1].at : ''}|${rest[j] ? rest[j].at : ''}` });
+			}
+		}
+		moves.sort((a, b) => a.d - b.d);
+		let next = null;
+		for (const m of moves) {
+			if (failed.has(m.key)) continue;
+			if (looks++ >= most) return plan;
+			const p = { ...plan, visits: m.visits }, t = look(p, cur);
+			if (t) { next = { p, t }; break; }
+			failed.add(m.key);
+		}
+		if (!next) {
+			if (!stale) break;
+			failed.clear();
+			stale = false;
+			continue;
+		}
+		stale = true;
+		plan = next.p;
+		cur = next.t;
+	}
+	return plan;
+}
+// The plan found, shortened as it was and as laid round the quests, the better
+// kept: each way down ends where no one move helps, and the one laid round the
+// quests ended 13 km longer than the other with the same quests in.
+const roundOf = (I, found, chains) => {
+	const round = roundQuests(I, found, { pool: chains, fixed: true });
+	return { plan: trimLoads(I, round.plan), other: round.plan === found.plan ? null : found.plan };
+};
+const shortOf = (I, { plan, other, asIs }, chains) => {
+	if (asIs) return plan;
+	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
+	const a = laidShort(I, plan, must);
+	if (!other) return a;
+	const b = laidShort(I, other, must);
+	return better(rankOf(I, b, must), rankOf(I, a, must)) ? { ...b, long: longOf(a) } : a;
+};
+// Two calls running at one wharf are one, loading what both did: two units
+// waiting at Iliya had a run sail home between two islands beside each other,
+// 17 min of 72, for want of taking them the call before.
+const oneStop = (I, visits) => {
+	const { station } = indexOf(I), out = [];
+	const sum = (a, b) => { const o = { ...a }; for (const [g, n] of Object.entries(b)) o[g] = (o[g] || 0) + n; return o; };
+	for (const v of visits) {
+		const was = out[out.length - 1];
+		if (!was || was.at !== v.at || station.has(v.at)) { out.push(v); continue; }
+		const one = { ...was, ...v };
+		for (const k of ['load', 'fromBag']) if (was[k] && v[k]) one[k] = sum(was[k], v[k]);
+		out[out.length - 1] = one;
+	}
+	return out;
+};
+// Trimmed and shortened in turn until neither finds more: a load cut can free
+// a shorter way, and the other way about. `long` is the plan before it was
+// shortened: what a later laying starts from. Started from the short one, the
+// search ended lower on 127 of 1,179 edits by hand (2026-12-02), and a hold
+// with more aboard than planned had goods carried to the storage twice.
+const longOf = plan => plan.long || plan;
+const laidShort = (I, plan0, must, most) => {
+	const { long: _, ...bare } = plan0;
+	const first = trimLoads(I, bare);
+	let plan = first;
+	for (let k = 0; k < 4; k++) {
+		const q = shorten(I, plan, must, most);
+		if (q === plan) break;
+		plan = trimLoads(I, q);
+	}
+	return plan === first ? plan : { ...plan, long: first };
+};
 
 /**
  * The plan found, its islands laid round the quests the run takes in. The
@@ -188,9 +309,66 @@ export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}
 	if (!found.plan) return found;
 	const chains = pool || chainsOf(I), must = fixed ? chains.map(c => c.rungs[c.rungs.length - 1]) : [];
 	const out = I.quests && I.quests.list && I.quests.list.length ? relocate(I, found, chains, must) : found;
-	return wide ? relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 }) : out;
+	if (!wide) return whileThere(I, out, chains, must);
+	// Twice, the calls going with their islands and the calls free to stay,
+	// the better kept: each takes the first move that ranks higher, and the
+	// second's moves led some days to a longer way the first never took.
+	const go = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12 });
+	const stay = relocate(I, out, chains, must, { rounds: 8, short: 48, tries: 12, stay: true });
+	return whileThere(I, go.rank && stay.rank && better(stay.rank, go.rank) ? stay : go, chains, must);
 }
 
+/**
+ * An island at a wharf the run calls at anyway, dealt at that call when its
+ * goods are aboard by then, not on a sail back later: Priko is 71 m from the
+ * Iliya wharf, and the run carried its five Teas past two calls there, out to
+ * Haemo and back, to sell five [Level 7]s at one more call where the first
+ * would have sold ten (2026-12-01). On the chart the two ways are the same to
+ * a metre, so no move that has to shorten the way ever tries it. Kept when
+ * the run earns, quests and costs no less and is not a minute longer.
+ */
+const NEAR = 500;
+function whileThere(J, found, chains, must) {
+	if (!found.plan || !found.seq || !(found.calls || []).length) return found;
+	const { station } = indexOf(J);
+	const P = J.travel.points, M = J.travel.matrix, ix = new Map(P.map((p, i) => [p, i]));
+	const gap = (a, b) => (ix.has(a) && ix.has(b) ? M[ix.get(a)][ix.get(b)] : Infinity);
+	const climbsOf = id => chains.filter(c => c.rungs.includes(id));
+	let cur = { ...found, rank: found.rank || rankOf(J, found.plan, must) };
+	const fits = (r, c) => r.hours <= c.hours + 1 / 60 && r.earn >= c.earn - 1e-6 && r.off <= c.off && r.cost <= c.cost + 1e-6;
+	for (let guard = 0; guard < 8; guard++) {
+		const seq = cur.seq, calls = cur.calls || [];
+		let moved = false;
+		for (let k = seq.length - 1; k > 0 && !moved; k--) {
+			if (!station.has(seq[k].at)) continue;
+			for (const c of calls) {
+				const p = seq.findIndex(v => v.at === c.before);
+				if (p < 0 || p >= k || gap(seq[k].at, c.at) > NEAR) continue;
+				// The rungs below it dealt before the call, the rungs above after it.
+				const order = [...seq.slice(0, p), seq[k], ...seq.slice(p, k), ...seq.slice(k + 1)];
+				const pos = new Map(order.map((v, i) => [v.at, i]));
+				if (!climbsOf(seq[k].at).every(ch => ch.rungs.every((r, j, rs) => !j || !pos.has(r) || !pos.has(rs[j - 1]) || pos.get(rs[j - 1]) < pos.get(r)))) continue;
+				const out = finish(J, order, 0, { calls, must });
+				const rank = rankOf(J, out.plan, must);
+				if (!fits(rank, cur.rank)) continue;
+				cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, cost: out.cost, rank };
+				moved = true;
+				break;
+			}
+		}
+		if (!moved) break;
+	}
+	return cur;
+}
+
+// Two calls at one wharf before one island are one call, loading what both did.
+const oneCall = (xs, c) => {
+	const k = xs.findIndex(x => x.at === c.at && x.before === c.before);
+	if (k < 0) return [...xs, c];
+	const sum = (a, b) => { if (!a && !b) return undefined; const o = { ...(a || {}) }; for (const [g, n] of Object.entries(b || {})) o[g] = (o[g] || 0) + n; return o; };
+	const was = xs[k], load = sum(was.load, c.load), fromBag = sum(was.fromBag, c.fromBag);
+	return xs.map((x, i) => (i === k ? { ...was, ...(load ? { load } : {}), ...(fromBag ? { fromBag } : {}) } : x));
+};
 /**
  * The islands moved, a block of one to three at a time, where the quest
  * stops make the way shorter or take more quests in. The search puts an
@@ -201,13 +379,13 @@ export function roundQuests(I, found, { pool, fixed = false, wide = false } = {}
  * are laid with them, and only the best of those for real: laid on every
  * move, a run with a dozen hunts took fifty seconds (2026-11-22).
  */
-function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } = {}) {
+function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6, stay: free = false } = {}) {
 	const Q = J.quests && J.quests.list && J.quests.list.length ? J.quests : null;
 	if (found.seq.length < 3) return found;
 	const { station } = indexOf(J);
 	const wharf = new Map([...J.depots, ...(J.supplies || [])].map(d => [d.id, d]));
 	const pointOf = at => station.get(at) || wharf.get(at);
-	const lay = Q && { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 };
+	const lay = Q && { detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0, legSecs: px => px * Q.mPerPx / J.vehicle.speed + (J.service.leg || 0) + (J.service.depot || 0) };
 	const lead = (Q && Q.lead) || [];
 	const len = xs => xs.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - xs[k].x, p.y - xs[k].y), 0);
 	// The route a move makes with the calls where they stood, before it is
@@ -239,12 +417,23 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 			for (let i = 0; i + size <= n; i++) {
 				const rest = [...Array(n).keys()].filter(k => k < i || k >= i + size);
 				const block = [...Array(size).keys()].map(k => i + k);
+				// A call goes with the island it stands before, or stays where it
+				// was, before the island after the block: Starry Midnight Port
+				// moved beside Grándiha took its Iliya call along, and the way
+				// out to it and back to Iliya stayed (2026-12-01).
+				const inBlock = new Set(block.map(k => seq[k].at)), after = i + size < n ? seq[i + size].at : null;
+				const stay = free && after && calls.some(c => inBlock.has(c.before))
+					? calls.map(c => (inBlock.has(c.before) ? { ...c, before: after } : c)).reduce(oneCall, [])
+					: null;
 				for (let j = 0; j <= rest.length; j++) {
 					if (j === i) continue;
 					const idx = [...rest.slice(0, j), ...block, ...rest.slice(j)];
 					if (!keeps(idx)) continue;
-					const order = idx.map(k => seq[k]), r = route(order, calls);
-					if (r) moves.push({ order, r, plain: len(r.pts) });
+					const order = idx.map(k => seq[k]);
+					for (const cs of stay ? [calls, stay] : [calls]) {
+						const r = route(order, cs);
+						if (r) moves.push({ order, calls: cs, r, plain: len(r.pts) });
+					}
 				}
 			}
 		}
@@ -252,7 +441,7 @@ function relocate(J, found, chains, must, { rounds = 4, short = 48, tries = 6 } 
 		const hopeful = moves.slice(0, short).map(m => ({ ...m, cost: look(m.r) })).filter(m => m.cost < now - 1).sort((a, b) => a.cost - b.cost).slice(0, tries);
 		let moved = false;
 		for (const m of hopeful) {
-			const out = finish(J, m.order, 0, { calls, must });
+			const out = finish(J, m.order, 0, { calls: m.calls, must });
 			const rank = rankOf(J, out.plan, must);
 			if (!better(rank, cur.rank)) continue;
 			cur = { seq: out.visits, calls: out.calls, plan: out.plan, f: out.f, R: out.R, T: out.T, cost: out.cost, rank };
@@ -298,7 +487,10 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 			chainNow = k;
 			dealtAt.set(e.at, stops.length);
 			const row = rowOf.get(e.at);
-			stops.push({ ...row, times: e.a, parley: e.a * parley.perTrade, level: levelOf(row.give) || 0, weightAfter: e.W, chain: k });
+			// Each exchange at its own Parley, as the plan was laid: a Crow Coin
+			// trade costs more than a trade for goods.
+			const each = I.stations.find(s => s.id === e.at)?.c ?? parley.perTrade;
+			stops.push({ ...row, times: e.a, parley: e.a * each, level: levelOf(row.give) || 0, weightAfter: e.W, chain: k });
 			continue;
 		}
 		if (e.kind !== 'depot' && e.kind !== 'supply') continue;
@@ -448,8 +640,9 @@ export function solveRun(opts0 = {}) {
 	const had = [found.get(ids), opts.byHand && byHand.get(ids)].find(m => m && m.day === day);
 	const laying = { effort: opts.effort ?? 2, seed: opts.seed ?? 1, session: opts.session || 0, way: (opts.orders || PLAIN_ORDERS).way };
 	let plan;
-	if (had) plan = asPacked(had.plan, had.hold, I);
-	else if (opts.byHand) {
+	if (had) {
+		plan = packedPlan(I, had, chains, laying);
+	} else if (opts.byHand) {
 		plan = handPlan(I, chains, laying);
 		keep(ids, { ids, plan, day, hold, hand: true });
 	} else plan = planFor(I, chains, laying);
@@ -552,19 +745,19 @@ const keep = (ids, x) => { const shelf = x.hand ? byHand : found; shelf.delete(i
  * worse than the fresh lay, so neither stands in for the other.
  */
 function handPlan(I, chains, how) {
-	const fresh = planFor(I, chains, how);
-	if (how.effort < 2 || how.way === 'chain') return fresh;
+	const fresh = findFor(I, chains, how);
+	if (fresh.asIs) return fresh.plan;
 	const on = new Set(I.stations.map(s => s.id));
-	const shared = m => m.plan.visits.filter(v => on.has(v.at));
+	const shared = m => longOf(m.plan).visits.filter(v => on.has(v.at));
 	// The latest of the plans closest to these chains: after a second edit, the first.
 	const from = [...found.values(), ...byHand.values()].reduce((a, m) => (shared(m).length && (!a || shared(m).length >= shared(a).length) ? m : a), null);
-	if (!from) return fresh;
+	if (!from) return shortOf(I, fresh, chains);
 	let seq = shared(from).map(v => ({ at: v.at, a: v.a }));
 	for (const c of chains) seq = withChain(I, seq, c.rungs);
 	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
 	const start = finish(I, seq, 0, { calls: from.calls || [], must });
-	const kept = trimLoads(I, roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed: how.seed, pool: chains, fixed: true, warm: { seq: start.visits, calls: start.calls } }), { pool: chains, fixed: true }).plan);
-	return better(rankOf(I, kept, must), rankOf(I, fresh, must)) ? kept : fresh;
+	const kept = roundOf(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed: how.seed, pool: chains, fixed: true, warm: { seq: start.visits, calls: start.calls } }), chains);
+	return shortOf(I, better(rankOf(I, kept.plan, must), rankOf(I, fresh.plan, must)) ? kept : fresh, chains);
 }
 // The day it was found for -- the board, the hold, the rations, everything
 // but the chains -- with the goods aboard and the goods in the home
@@ -586,15 +779,51 @@ const goodsOf = I => {
 const sortedKeys = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.m]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), goodsOf(I), I.initial.floors, I.depots.filter(d => d !== homeOf(I)).map(d => d.storage), I.vehicle, I.budgets, I.rules, I.quests || null], sortedKeys);
 // The found plan for the day as it is now: what was to be loaded at the
-// start and is aboard already is not loaded again.
+// start and is aboard already is not loaded again, nor at a later call.
+// `extra` says goods went aboard past the start's load: the plan was not
+// laid with them riding from the start (2026-12-01: five Daggers ticked
+// aboard from an earlier proposal, loaded again at Iliya, and the weight
+// cut two climbs to two trades each).
+/** The found plan `had` packed onto the hold as it stands: goods aboard
+ *  come off its loads; goods aboard past its start load were not in its
+ *  weights, so the run is laid afresh from the hold too, the better kept. */
+export function packedPlan(I, had, chains, laying) {
+	const packed = asPacked(had.plan, had.hold, I);
+	if (!packed.extra) return packed.plan;
+	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
+	const fresh = findFor(I, chains, laying);
+	// Trimmed again: heavier from the start, an exchange early in the run deals
+	// fewer than the plan loaded for, and the rest went back ashore (seven of
+	// nine Stalactite Fragments, ten Supply Boxes ticked aboard, 2026-12-01).
+	const [a, b] = [packed.plan, asPacked(longOf(had.plan), had.hold, I).plan].map(p => trimLoads(I, p));
+	const from = better(rankOf(I, b, must), rankOf(I, a, must)) ? b : a;
+	return shortOf(I, better(rankOf(I, fresh.plan, must), rankOf(I, from, must)) ? fresh : { plan: from, asIs: laying.way === 'chain' }, chains);
+}
+
 const asPacked = (plan, was, I) => {
-	if (!plan.load) return plan;
-	const load = {};
-	for (const [g, n] of Object.entries(plan.load)) {
+	const left = {};
+	for (const g of new Set([...Object.keys(I.initial.hold), ...Object.keys(was)])) {
 		const moved = (I.initial.hold[g] || 0) - (was[g] || 0);
-		if (n - moved > 1e-9) load[g] = n - moved;
+		if (moved) left[g] = moved;
 	}
-	return { ...plan, load };
+	const take = loads => {
+		const out = {};
+		for (const [g, n] of Object.entries(loads)) {
+			const off = Math.max(0, Math.min(n, left[g] || 0));
+			left[g] = (left[g] || 0) - off;
+			if (n - off > 1e-9) out[g] = n - off;
+		}
+		return out;
+	};
+	const load = {};
+	for (const [g, n] of Object.entries(plan.load || {})) {
+		const moved = left[g] || 0;
+		if (n - moved > 1e-9) load[g] = n - moved;
+		left[g] = Math.max(0, moved - n);
+	}
+	const extra = Object.values(left).some(n => n > 1e-9);
+	const visits = plan.visits.map(v => (v.load ? { ...v, load: take(v.load) } : v));
+	return { plan: { ...plan, load, visits }, extra };
 };
 
 /**
@@ -686,7 +915,7 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		const kept = (opts.orders || PLAIN_ORDERS).way === 'chain'
 			? { plan: planFor(lay, instanceOf({ ...opts, chosen: picked }).chains, { seed, session, way: 'chain' }) }
 			: finish(lay, best.seq.filter(v => on.has(v.at)), 0, { calls: (best.calls || []).filter(c => on.has(c.before)) });
-		kept.plan = trimLoads(lay, kept.plan);
+		kept.plan = (opts.orders || PLAIN_ORDERS).way === 'chain' ? trimLoads(lay, kept.plan) : laidShort(lay, kept.plan, [], WORKER);
 		const memo = { ids: picked.map(c => c.id).sort().join('|'), plan: kept.plan, calls: kept.calls || [], day: dayOf(atPick), hold: { ...atPick.initial.hold } };
 		keep(memo.ids, memo);
 		const run = solveRun({ ...opts, chosen: picked });
@@ -698,7 +927,10 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		// the page's solveRun that has to know it, to lay the run proposed.
 		// With it the study: the instance whole, so any planner can be run on
 		// the same day again, and the trace of how this one found its plan.
-		const study = { planner: 'new', seed, session, hours: I.rules.hours, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)), chains: pool.length, trace, plan, f: best.f, R: best.R, T: best.T, mu: rate.mu, ids: proposal.ids, value, hours_: hours, ms: performance.now() - t0 };
+		// `skip`: the islands taken off the route, which `ids` still name -- the
+		// climbs laid stop before them (a replay that read the ids alone laid
+		// Orchio and Karpu, gone from the day, and threw, 2026-12-01).
+		const study = { planner: 'new', seed, session, hours: I.rules.hours, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)), chains: pool.length, skip: opts0.skipIsles || [], trace, plan, f: best.f, R: best.R, T: best.T, mu: rate.mu, ids: proposal.ids, value, hours_: hours, ms: performance.now() - t0 };
 		return { proposals: [proposal], best: proposal, partial: false, kept: memo, study };
 	} catch (err) {
 		err.study = { planner: 'new', failed: String((err && err.stack) || err).slice(0, 4000), seed, session, orders: opts.orders || PLAIN_ORDERS, instance: JSON.parse(JSON.stringify(I)) };

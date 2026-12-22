@@ -3600,3 +3600,29 @@ test('a phone on its side is a phone: the thumb bar and the menu, and the hover 
 	assert.deepEqual(desk.errors, []);
 	await desk.context.close();
 });
+
+test('a board read two months ago is not today\'s: it starts from the forty layouts; one read two days ago is kept and asked about', async () => {
+	const { page, context, errors } = await open('#barter');
+	await page.waitForSelector('.barter-screen', { timeout: 15000 }); await wait(600);
+	const boardAfter = async ago => {
+		await page.evaluate(async ago => {
+			const { barterKey } = await import('/js/clock.js');
+			const store = await import('/js/state.js');
+			const day = barterKey(Date.now() - ago * 864e5);
+			// Layout 20's Eveto, as the board was left (Asteli, #14).
+			store.setView('barter', { goal: 'silver', port: 1002, planSec: 'all', board: { day, answers: [{ npcId: 58927, give: 'Tough Hide', recv: '[Level 1] Naval Ration' }] } });
+			store.flush();
+		}, ago);
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		await page.waitForSelector('.barter-screen', { timeout: 15000 }); await wait(1500);
+		return page.evaluate(async () => (await import('/js/state.js')).getView('barter').board);
+	};
+	const old = await boardAfter(60);
+	assert.equal(old.answers.length, 0, 'the old board is put down');
+	assert.equal(old.fresh, true);
+	const recent = await boardAfter(2);
+	assert.equal(recent.answers.length, 1, 'a board of two days ago is kept');
+	assert.equal(recent.rolled, true, 'and the sailor is asked whether it changed');
+	assert.deepEqual(errors, []);
+	await context.close();
+});

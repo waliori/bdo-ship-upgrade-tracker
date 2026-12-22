@@ -5,6 +5,67 @@ someone who has been away. The same notes are in the app itself, under
 **Menu → What's new** — this file is generated from them by
 `node tools/build-changelog.mjs`, so the two cannot drift apart.
 
+## 1.7.3 — Loads you trade, supplies in time
+
+*2026-12-22*
+
+One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.
+
+### Asked for by you
+
+Three players: one caught the Parley going wrong, one a board the app kept too long, one a run that kept sailing home.
+
+- **ShakeNBake** — *“I've been doing crow coin run and ending up w/less parley than the tracker would suggest after the margoria barters”* Saw more Parley left in the app than in game after the Margoria Crow Coin islands, and asked to set the hold right during a run. Each stop costs its own exchange now, and the hold opens from the cockpit.
+- **Asteli** — *“The app does not have resplendent obsidian as an option for Eveto Island”* Came back after two months to an app still on the board of their last run, so Eveto offered only that layout’s exchange. A board a week old is put down now.
+- **LightYagami** — *“why is it always letting me go back to port epheria”* Asked why their runs kept sailing back to Port Epheria. Routes are now tried stop by stop before you get them: on their day, eleven calls there became six, with a sale at Iliya on the way.
+
+### Goods aboard are not loaded again
+
+![The same run with five Stolen Pirate Daggers ticked aboard: before, Hakoven and Lema trade twice in a full hold and the Daggers are loaded again at Iliya; after, both trade five times](docs/media/small/aboard-not-again.png)
+
+**Before:** Goods ticked aboard from an earlier list could be loaded a second time at a later call. The hold filled, and islands further on traded twice instead of five times: goods loaded, two traded, the rest brought back.
+
+- What is aboard comes off every load of the run, not only the first.
+- When more is aboard than the run starts with, the run is also laid again from the hold as it is, and the better of the two is kept.
+- Replayed on 318 real days with goods ticked aboard early: units loaded and brought back went from 1,988 to none, ticked climbs left short from 213 to 32.
+
+### Supplies delivered in time
+
+![Before: the Oquilla’s Eye and Tinberra supplies handed in with no pick-up on the way; after: picked up at Iliya and Velia shortly before, with the time they keep](docs/media/small/supplies-in-time.png)
+
+**Before:** Croix’s and Dario’s supplies keep an hour, Rovinia’s 23 minutes. A run took them as it set out and handed them in hours later, once they had spoiled.
+
+- They are picked up at the last call near the giver before the hand-in, and the pick-up says how long they keep.
+- Dario’s supplies for Oquilla’s Eye are picked up only once Croix’s are handed in to him, as the game gives them.
+- A run that cannot make the time leaves the quest out and says why.
+- On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.
+
+### Shorter routes
+
+- Before a run is handed to you, each stop, and two or three together, is tried in every other place, wharf calls too; two calls in a row at one wharf become one.
+- An island beside a wharf the run calls at anyway is traded at that call: Priko, next to the Iliya wharf, no longer waits for a later trip.
+- A run edited by hand, or with goods aboard, is laid from the whole plan as well, and never earns less for the shorter way.
+- Replayed on 1,513 plans from real days: 2,878 hours of sailing became 2,598, none got longer, and the plans with more than ten minutes to save went from 264 to one.
+
+### Saw a Special Barter? Say so under sail
+
+![The Special Barter gauge in the cockpit, before and with the I saw one button](docs/media/small/special-seen.png)
+
+The gauge in the cockpit, at a glance, in full view and on the Map, has an *I saw one* button. Signed in, it reports the Special Barter; without an account, it starts the gauge again. The stops ticked so far count as its barters.
+
+### The barter reader
+
+- Each row is checked by its icon as well as its words: a clear icon settles a row the words were unsure of, and a row whose icon disagrees is left for you to pick.
+- An island with two exchanges that look alike, Crow Coins at 90–200 and at 360–440, lists both with what they pay, and the figure read or typed picks the right one.
+- The paid range is written beside the field instead of cut off inside it.
+
+### Fixes
+
+- Crow Coin trades were charged the Parley of a trade for goods, about a third short, so more Parley showed left than the game had. Each stop costs its own exchange now.
+- Under sail, *In the hold* opens the hold: a good loaded short or left ashore is set right from the stop.
+- A board read a week ago or more, or taken from a run that old, is no longer taken for today’s: every layout is open again, and each island offers all it can show.
+- The sail clock stayed on *Arrived* after a quest stop and stopped for the rest of the run: a tick looked its stop up in the run laid again on screen, not in the one being sailed.
+
 ## 1.7.2 — A gauge for the Special Barter
 
 *2026-11-27*
@@ -160,7 +221,7 @@ A month of questions, reports and wishes on the server and in the box: each of t
 - **Simple maid** — Showed a run that loaded goods only to drop them a few stops later: a plan no longer loads what it brings back unused, and keeps itself while you tick the load list.
 - **Aku** — Could not set the barter count or the level on a phone: an invisible touch zone lay over both fields. A tap reaches them again.
 - **Final** — Put Kemeren’s question about Crow Coin trades in one line, *at least X crow coins per trade as a setting*: it is one now, on a coin day.
-- **kemeren** — Pasted thirteen pages of the barter window and found what the readers dropped: the second picture, the doubled island, a wreck cut to *Shipwrecked*, and three storage materials in two lights.
+- **Kemeren** — Pasted thirteen pages of the barter window and found what the readers dropped: the second picture, the doubled island, a wreck cut to *Shipwrecked*, and three storage materials in two lights.
 - **Nerlion** — Asked for a stock filled from the end: the high targets met first, and the low stock what is left below once they are.
 
 The box is under **Menu → Feedback**. It reaches whoever runs the site.
@@ -275,10 +336,10 @@ The classic planner built a run chain by chain, each climb judged on its own, an
 
 The routes you questioned on the server are what the new planner was built against.
 
-- **nescapo** — Found a run that loaded less than the hold could take: a [Level 7] left aboard from the last run, which the wharf call that sells it now says, with the tick to hand.
-- **.cnt** — Showed a run carrying goods one stop past where they could have been dropped, and a page refreshed on the Map that forgot its run; the planner weighs what it carries at every leg, and the chart keeps the run.
-- **grieflz** — Three runs that sailed past the island on the way, took goods out of storage only to put them back, or climbed to Hakoven with two things aboard: the rules every run is now judged by.
-- **kemeren** — Asked why a run went to Hakoven, back to Iliya and west to Padix to bring five [Level 5] to Arehaza, and whether the tool could keep a stockpile: a run is now judged whole, as sailed, and the floor you keep is what a climb makes first.
+- **Nescapo** — Found a run that loaded less than the hold could take: a [Level 7] left aboard from the last run, which the wharf call that sells it now says, with the tick to hand.
+- **Count** — Showed a run carrying goods one stop past where they could have been dropped, and a page refreshed on the Map that forgot its run; the planner weighs what it carries at every leg, and the chart keeps the run.
+- **GriefLZ** — Three runs that sailed past the island on the way, took goods out of storage only to put them back, or climbed to Hakoven with two things aboard: the rules every run is now judged by.
+- **Kemeren** — Asked why a run went to Hakoven, back to Iliya and west to Padix to bring five [Level 5] to Arehaza, and whether the tool could keep a stockpile: a run is now judged whole, as sailed, and the floor you keep is what a climb makes first.
 - **Asteli** — Reported the otter weekly’s reward shown as 31 Seaweed Stalk where the game gives 45: To Get says the reward as given, with the part the plan needs beside it.
 - **ledrain** — A coin day’s short trip wrote off the second island taking his Solidified Lava as having nothing to hand over, beside forty-nine in storage; and asked for the Panokseon’s skin, which the app said did not exist.
 

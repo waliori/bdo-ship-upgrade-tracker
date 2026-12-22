@@ -78,3 +78,30 @@ test('what an island paid past the run’s count is left at the next storage cal
 	// Not said and not sailed yet: the run's own counts.
 	assert.equal(left(planOfSail(sail(0, {})), 2)['[Level 2] Pirate Ship Mast'], 3);
 });
+
+test('a stop ticked moves the clock to the next stop of the run being sailed, not of the run laid again on screen', async () => {
+	const { markDone, runMarks } = await import('../js/barter/sail.js');
+	const { V } = await import('../js/barter/state.js');
+	const { legsOf } = await import('../js/barter/route.js');
+	const { startTimer, timerNow, stopTimer } = await import('../js/sail-timer.js');
+	const isle = (npcId, give, item) => ({ npcId, npc: 'X', give, giveN: 1, item, recv: 1, recvMin: 1, recvMax: 1, times: 5, parley: 0, weightAfter: 0, level: 5, chain: 0, quests: [] });
+	const rameda = isle(58905, '[Level 4] Green Salt Lump', '[Level 5] Portrait of the Ancient');
+	const narvo = isle(58922, '[Level 4] Stolen Pirate Dagger', '[Level 5] Elixir of Youth');
+	const baremi = { quest: true, place: { name: 'Baremi Island', who: 'Serapu', x: 74000, y: 61000 }, weightAfter: 0, chain: -1, quests: [] };
+	const stops = [rameda, baremi, narvo];
+	const on = { stops, done: [stopKey(rameda, 0, stops)], loaded: [] };
+	const sailed = planOfSail(on);
+	startTimer(0, 'run', runMarks(sailed, legsOf(sailed.stops)), stops.length);
+	// The page lays the run again from the Inventory on every redraw: the
+	// same islands, in another order (2026-12-01: the clock at Velia, stop
+	// 27 of 27, with the cockpit at a quest stop, stop 6).
+	const was = V.shownPlan;
+	V.shownPlan = { ...sailed, stops: [narvo, rameda, baremi] };
+	try {
+		markDone(on, stopKey(baremi, 1, stops));
+		assert.equal(timerNow().done, 1, 'Baremi passed, on the way to Narvo');
+	} finally {
+		V.shownPlan = was;
+		stopTimer();
+	}
+});

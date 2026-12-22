@@ -145,7 +145,7 @@ export function questsOn(I, r) {
 		if (!p || !Number.isFinite(p.x)) { if (e.kind === 'station' && !(e.a > 0)) continue; return null; }
 		pts.push(p); trades.push(e.kind === 'station' ? e.a || 0 : 0);
 	}
-	const laid = layQuests(Q.list, pts, { trades, detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0 });
+	const laid = layQuests(Q.list, pts, { trades, detour: Q.detour, forced: new Set(Q.forced || []), progress: q => (Q.progress || {})[q.id] || 0, legSecs: px => px * Q.mPerPx / I.vehicle.speed + (I.service.leg || 0) + (I.service.depot || 0) });
 	const len = xs => xs.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - xs[k].x, p.y - xs[k].y), 0);
 	const stops = laid.route.filter(e => e.quest).length;
 	const secs = (len(laid.route) - len(pts)) * Q.mPerPx / I.vehicle.speed + stops * ((I.service.depot || 0) + (I.service.leg || 0));
@@ -375,6 +375,8 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			const e = judge(p);
 			if (e.f >= best.f - 1e-6) { visits = live; cs = moved; plan = p; best = e; changed = true; }
 		}
+		// The islands the weight stopped short, and what each asked.
+		const cut = best.run.log.filter(x => x.kind === 'station' && x.why === 'weight' && x.a < x.req).slice(0, 4).map(x => ({ at: x.at, in: x.in, req: x.req }));
 		// The attempts as made.
 		const done2 = new Map(best.run.log.filter(e => e.kind === 'station').map(e => [e.at, e.a]));
 		const next = visits.map(v => ({ at: v.at, a: done2.get(v.at) ?? 0 })).filter(v => v.a > 0);
@@ -383,6 +385,37 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			const e = judge(p);
 			if (e.f >= best.f - 1e-6) { visits = next; plan = p; best = e; changed = true; }
 		}
+		// An island the weight stopped short, fed by an island before it:
+		// that one an attempt fewer, the one cut asked a few more. What the
+		// first made past the count rode as weight and cut the second, and the
+		// attempts as made kept it so -- Kit to Teacup at three, Teacup to Lava
+		// at one, where two and three fill more (2026-12-02, a stock day at 116
+		// laid at 70). Every island cut is tried and the best kept: the first
+		// to gain a little saved a hundred silver of land and left untried the
+		// island that had lost five [Level 3]s. Only on a plan that already
+		// makes every top it must: one still short of them, made a little
+		// better, had its climb taken out as dead a step later and never laid
+		// back (three silver days).
+		let won = null;
+		const dealt = new Set(best.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at));
+		for (const c of best.f > -MISSED / 10 ? cut : []) {
+			const k = visits.findIndex(v => v.at === c.at);
+			if (k < 0) continue;
+			let j = -1;
+			for (let i = k - 1; i >= 0; i--) { const s = station.get(visits[i].at); if (s && s.out === c.in) { j = i; break; } }
+			if (j < 0 || !(visits[j].a > 1)) continue;
+			// A few more, not all it first asked: the goods for all of them
+			// would come aboard at the start. And every island that dealt still
+			// deals: a lighter climb is no gain that leaves another unsailed.
+			for (let more = 1; more <= 4 && visits[k].a + more <= c.req; more++) {
+				const trial = visits.map((v, i) => (i === j ? { ...v, a: v.a - 1 } : i === k ? { ...v, a: v.a + more } : v));
+				const p = build(trial, cs);
+				const e = judge(p);
+				const still = new Set(e.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at));
+				if ([...dealt].every(at => still.has(at)) && e.f > (won ? won.e.f : best.f) + 1e-6) won = { trial, p, e };
+			}
+		}
+		if (won) { visits = won.trial; plan = won.p; best = won.e; changed = true; }
 		if (!changed) break;
 	}
 	if (I.vehicle.rations) {
@@ -406,7 +439,8 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
  * the run gives up nothing for it. Done once on the search's answer and not on
  * every trial: a rule for the search to avoid the waste gave up whole climbs
  * (2026-11-03, 137 real days: 4 to 8 % of the stock), and trimming as it
- * searched sent it elsewhere for no gain.
+ * searched sent it elsewhere for no gain. As many trades in all is not
+ * enough: an island may not be left with none while another makes more.
  */
 export function trimLoads(I, plan0) {
 	return loadLate(I, trimmed(I, plan0));
@@ -414,20 +448,26 @@ export function trimLoads(I, plan0) {
 function trimmed(I, plan0) {
 	let best = robustEval(I, plan0);
 	if (!(best.run.pointless.loadedBack > 0)) return plan0;
-	const plan = { ...plan0, ...(plan0.load ? { load: { ...plan0.load } } : {}), visits: plan0.visits.map(v => (v.load ? { ...v, load: { ...v.load } } : v)) };
+	// What a wharf loads, and what the sailor's bag gives up at one: nine
+	// Lopters Fishnets out of the bag for the one the island lacked came
+	// back ashore (2026-12-01).
+	const KEYS = ['load', 'fromBag'];
+	const copy = h => { const c = { ...h }; for (const k of KEYS) if (h[k]) c[k] = { ...h[k] }; return c; };
+	const plan = { ...copy(plan0), visits: plan0.visits.map(v => (KEYS.some(k => v[k]) ? copy(v) : v)) };
 	// The biggest cut first: taking one of five can leave a call's spare storing
 	// the good twice where taking all five does not.
-	const cut = (holder, g, was) => {
+	const cut = (m, g, was) => {
 		for (let n = 0; n < was; n++) {
-			holder.load[g] = n;
+			m[g] = n;
 			const e = robustEval(I, plan);
-			if (e.run.pointless.loadedBack < best.run.pointless.loadedBack && e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved) { best = e; return true; }
+			if (e.run.pointless.loadedBack < best.run.pointless.loadedBack && e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.pointless.emptyVisits <= best.run.pointless.emptyVisits && e.run.deviations.starved <= best.run.deviations.starved) { best = e; return true; }
 		}
-		holder.load[g] = was;
+		m[g] = was;
 		return false;
 	};
-	for (const holder of [plan, ...plan.visits]) {
-		for (const g of Object.keys(holder.load || {})) {
+	for (const holder of [plan, ...plan.visits]) for (const key of KEYS) {
+		const m = holder[key];
+		for (const g of Object.keys(m || {})) {
 			if (!(best.run.pointless.loadedBack > 0)) break;
 			// First with the islands taking it held to the attempts they made: one
 			// the weight stopped at five of ten would deal a sixth once the hold is
@@ -435,11 +475,11 @@ function trimmed(I, plan0) {
 			const asked = plan.visits;
 			const made = new Map(best.run.log.filter(e => e.kind === 'station' && e.in === g && e.a > 0).map(e => [e.at, e.a]));
 			plan.visits = asked.map(v => (made.has(v.at) ? { ...v, a: made.get(v.at) } : v));
-			if (!cut(holder, g, holder.load[g])) {
+			if (!cut(m, g, m[g])) {
 				plan.visits = asked;
-				cut(holder, g, holder.load[g]);
+				cut(m, g, m[g]);
 			}
-			if (!(holder.load[g] > 0)) delete holder.load[g];
+			if (!(m[g] > 0)) delete m[g];
 		}
 	}
 	return plan;
@@ -457,7 +497,7 @@ function loadLate(I, plan0) {
 	const home = I.rules.home;
 	if (!plan0.visits.some(v => v.at === home)) return plan0;
 	const { station, dist } = indexOf(I);
-	const ok = (e, best) => e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved && e.run.pointless.loadedBack <= best.run.pointless.loadedBack;
+	const ok = (e, best) => e.f >= best.f - 1e-6 && e.run.trades >= best.run.trades && e.run.deviations.starved <= best.run.deviations.starved && e.run.pointless.loadedBack <= best.run.pointless.loadedBack && e.run.pointless.emptyVisits <= best.run.pointless.emptyVisits;
 	let plan = plan0, best = robustEval(I, plan0);
 	// Each holder in turn -- the start, then the calls home -- and each good it
 	// loads: moved to the last call home before the first island taking it.
