@@ -84,7 +84,7 @@ export const RELEASES = [
 					did: TT('Came back after two months to an app still on the board of their last run, so Eveto offered only that layout’s exchange. A board a week old is put down now.')
 				},
 				{
-					name: 'abo_s3ed',
+					name: 'LightYagami',
 					said: 'why is it always letting me go back to port epheria',
 					did: TT('Asked why their runs kept sailing back to Port Epheria. Routes are now tried stop by stop before you get them: on their day, eleven calls there became six, with a sale at Iliya on the way.')
 				}
@@ -345,7 +345,7 @@ export const RELEASES = [
 					did: TT('Put Kemeren’s question about Crow Coin trades in one line, <i>at least X crow coins per trade as a setting</i>: it is one now, on a coin day.')
 				},
 				{
-					name: 'kemeren',
+					name: 'Kemeren',
 					did: TT('Pasted thirteen pages of the barter window and found what the readers dropped: the second picture, the doubled island, a wreck cut to <i>Shipwrecked</i>, and three storage materials in two lights.')
 				},
 				{
@@ -466,19 +466,19 @@ export const RELEASES = [
 			text: TT('The routes you questioned on the server are what the new planner was built against.'),
 			who: [
 				{
-					name: 'nescapo',
+					name: 'Nescapo',
 					did: TT('Found a run that loaded less than the hold could take: a [Level 7] left aboard from the last run, which the wharf call that sells it now says, with the tick to hand.')
 				},
 				{
-					name: '.cnt',
+					name: 'Count',
 					did: TT('Showed a run carrying goods one stop past where they could have been dropped, and a page refreshed on the Map that forgot its run; the planner weighs what it carries at every leg, and the chart keeps the run.')
 				},
 				{
-					name: 'grieflz',
+					name: 'GriefLZ',
 					did: TT('Three runs that sailed past the island on the way, took goods out of storage only to put them back, or climbed to Hakoven with two things aboard: the rules every run is now judged by.')
 				},
 				{
-					name: 'kemeren',
+					name: 'Kemeren',
 					did: TT('Asked why a run went to Hakoven, back to Iliya and west to Padix to bring five [Level 5] to Arehaza, and whether the tool could keep a stockpile: a run is now judged whole, as sailed, and the floor you keep is what a climb makes first.')
 				},
 				{
