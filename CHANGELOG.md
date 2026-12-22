@@ -7,7 +7,7 @@ someone who has been away. The same notes are in the app itself, under
 
 ## 1.7.3 — Loads you trade, supplies in time
 
-*2026-12-01*
+*2026-12-22*
 
 One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.
 

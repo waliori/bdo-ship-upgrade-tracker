@@ -67,7 +67,7 @@ export const RELEASES = [
 	{
 		id: '1.7.3',
 		name: TT('Loads you trade, supplies in time'),
-		date: '2026-12-01',
+		date: '2026-12-22',
 		sum: TT('Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.'),
 		blurb: TT('One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.'),
 		thanks: {
@@ -1543,7 +1543,7 @@ export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
 	{
-		date: '2026-12-01',
+		date: '2026-12-22',
 		title: TT('1.7.3: loads you trade, supplies in time'),
 		notes: [
 			TT('<b>Loads.</b> Goods ticked aboard are not loaded again at a later call; with more aboard than the run starts with, it is laid again from the hold too.'),
