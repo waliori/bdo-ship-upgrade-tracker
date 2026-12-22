@@ -11,6 +11,14 @@ someone who has been away. The same notes are in the app itself, under
 
 One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.
 
+### Asked for by you
+
+Three players: one caught the Parley going wrong, one a board the app kept too long, one a run that kept sailing home.
+
+- **ShakeNBake** — *“I've been doing crow coin run and ending up w/less parley than the tracker would suggest after the margoria barters”* Saw more Parley left in the app than in game after the Margoria Crow Coin islands, and asked to set the hold right during a run. Each stop costs its own exchange now, and the hold opens from the cockpit.
+- **Asteli** — *“The app does not have resplendent obsidian as an option for Eveto Island”* Came back after two months to an app still on the board of their last run, so Eveto offered only that layout’s exchange. A board a week old is put down now.
+- **abo_s3ed** — *“why is it always letting me go back to port epheria”* Asked why their runs kept sailing back to Port Epheria. Routes are now tried stop by stop before you get them: on their day, eleven calls there became six, with a sale at Iliya on the way.
+
 ### Goods aboard are not loaded again
 
 ![The same run with five Stolen Pirate Daggers ticked aboard: before, Hakoven and Lema trade twice in a full hold and the Daggers are loaded again at Iliya; after, both trade five times](docs/media/small/aboard-not-again.png)
@@ -32,6 +40,13 @@ One sailed run showed it all: goods loaded twice and islands cut to two trades, 
 - A run that cannot make the time leaves the quest out and says why.
 - On 134 real days with quests on, 74 of 171 supply pick-ups would have spoiled; none does now.
 
+### Shorter routes
+
+- Before a run is handed to you, each stop, and two or three together, is tried in every other place, wharf calls too; two calls in a row at one wharf become one.
+- An island beside a wharf the run calls at anyway is traded at that call: Priko, next to the Iliya wharf, no longer waits for a later trip.
+- A run edited by hand, or with goods aboard, is laid from the whole plan as well, and never earns less for the shorter way.
+- Replayed on 1,513 plans from real days: 2,878 hours of sailing became 2,598, none got longer, and the plans with more than ten minutes to save went from 264 to one.
+
 ### Saw a Special Barter? Say so under sail
 
 ![The Special Barter gauge in the cockpit, before and with the I saw one button](docs/media/small/special-seen.png)
@@ -46,6 +61,9 @@ The gauge in the cockpit, at a glance, in full view and on the Map, has an *I sa
 
 ### Fixes
 
+- Crow Coin trades were charged the Parley of a trade for goods, about a third short, so more Parley showed left than the game had. Each stop costs its own exchange now.
+- Under sail, *In the hold* opens the hold: a good loaded short or left ashore is set right from the stop.
+- A board read a week ago or more, or taken from a run that old, is no longer taken for today’s: every layout is open again, and each island offers all it can show.
 - The sail clock stayed on *Arrived* after a quest stop and stopped for the rest of the run: a tick looked its stop up in the run laid again on screen, not in the one being sailed.
 
 ## 1.7.2 — A gauge for the Special Barter

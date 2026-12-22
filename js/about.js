@@ -68,8 +68,28 @@ export const RELEASES = [
 		id: '1.7.3',
 		name: TT('Loads you trade, supplies in time'),
 		date: '2026-12-01',
-		sum: TT('Goods ticked aboard are not loaded a second time; supplies that spoil are picked up at the last call before their hand-in, in time; an <i>I saw one</i> button on the Special Barter gauge under sail; the barter reader weighs each row’s icon and tells look-alike Crow Coin exchanges apart; the sail clock after a quest stop.'),
+		sum: TT('Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.'),
 		blurb: TT('One sailed run showed it all: goods loaded twice and islands cut to two trades, supplies picked up hours before their hand-in, a sail clock stuck at a quest stop. Each fix was replayed on the runs sailors sent the server since mid-November.'),
+		thanks: {
+			text: TT('Three players: one caught the Parley going wrong, one a board the app kept too long, one a run that kept sailing home.'),
+			who: [
+				{
+					name: 'ShakeNBake',
+					said: 'I\'ve been doing crow coin run and ending up w/less parley than the tracker would suggest after the margoria barters',
+					did: TT('Saw more Parley left in the app than in game after the Margoria Crow Coin islands, and asked to set the hold right during a run. Each stop costs its own exchange now, and the hold opens from the cockpit.')
+				},
+				{
+					name: 'Asteli',
+					said: 'The app does not have resplendent obsidian as an option for Eveto Island',
+					did: TT('Came back after two months to an app still on the board of their last run, so Eveto offered only that layout’s exchange. A board a week old is put down now.')
+				},
+				{
+					name: 'abo_s3ed',
+					said: 'why is it always letting me go back to port epheria',
+					did: TT('Asked why their runs kept sailing back to Port Epheria. Routes are now tried stop by stop before you get them: on their day, eleven calls there became six, with a sale at Iliya on the way.')
+				}
+			]
+		},
 		sections: [
 			{
 				title: TT('Goods aboard are not loaded again'),
@@ -95,6 +115,15 @@ export const RELEASES = [
 				]
 			},
 			{
+				title: TT('Shorter routes'),
+				points: [
+					TT('Before a run is handed to you, each stop, and two or three together, is tried in every other place, wharf calls too; two calls in a row at one wharf become one.'),
+					TT('An island beside a wharf the run calls at anyway is traded at that call: Priko, next to the Iliya wharf, no longer waits for a later trip.'),
+					TT('A run edited by hand, or with goods aboard, is laid from the whole plan as well, and never earns less for the shorter way.'),
+					TT('Replayed on 1,513 plans from real days: 2,878 hours of sailing became 2,598, none got longer, and the plans with more than ten minutes to save went from 264 to one.')
+				]
+			},
+			{
 				title: TT('Saw a Special Barter? Say so under sail'),
 				media: 'docs/media/small/special-seen.png',
 				alt: TT('The Special Barter gauge in the cockpit, before and with the I saw one button'),
@@ -111,6 +140,9 @@ export const RELEASES = [
 			{
 				title: TT('Fixes'),
 				points: [
+					TT('Crow Coin trades were charged the Parley of a trade for goods, about a third short, so more Parley showed left than the game had. Each stop costs its own exchange now.'),
+					TT('Under sail, <i>In the hold</i> opens the hold: a good loaded short or left ashore is set right from the stop.'),
+					TT('A board read a week ago or more, or taken from a run that old, is no longer taken for today’s: every layout is open again, and each island offers all it can show.'),
 					TT('The sail clock stayed on <i>Arrived</i> after a quest stop and stopped for the rest of the run: a tick looked its stop up in the run laid again on screen, not in the one being sailed.')
 				]
 			}
@@ -1515,10 +1547,11 @@ export const CHANGES = [
 		title: TT('1.7.3: loads you trade, supplies in time'),
 		notes: [
 			TT('<b>Loads.</b> Goods ticked aboard are not loaded again at a later call; with more aboard than the run starts with, it is laid again from the hold too.'),
+			TT('<b>Routes.</b> Every stop tried in every other place before the run is handed over; an island beside a wharf call traded at that call.'),
 			TT('<b>Quests.</b> Supplies that spoil are picked up at the last call before their hand-in, and only when the run makes the time; Dario’s after Croix’s.'),
 			TT('<b>Special Barter.</b> <i>I saw one</i> on the gauge under sail.'),
 			TT('<b>Reader.</b> Each row’s icon weighed with its words; look-alike Crow Coin exchanges told apart by what they pay.'),
-			TT('<b>Fixes.</b> The sail clock after a quest stop.')
+			TT('<b>Fixes.</b> Crow Coin trades’ own Parley; the hold opened under sail; a board weeks old put down; the sail clock after a quest stop.')
 		]
 	},
 	{
