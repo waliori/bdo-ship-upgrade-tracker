@@ -546,6 +546,8 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 	// Why a climb stopped short of its top: the first rung of it the run did
 	// not deal, and what the simulator said stopped it there.
 	const why = new Map(r.log.filter(e => e.kind === 'station').map(e => [e.at, e]));
+	const heldAll = g => (I.initial.hold[g] || 0) + I.depots.reduce((a, d) => a + ((d.storage || {})[g] || 0), 0);
+	const floorKeeps = g => (I.initial.floors[g] || 0) > 0 && heldAll(g) <= I.initial.floors[g];
 	const cut = [];
 	order.forEach((c, i) => {
 		const top = c.rungs[c.rungs.length - 1];
@@ -560,6 +562,9 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		else if (e && e.why === 'parley') cut.push({ ...base, why: 'parley' });
 		else if (e && e.why === 'floor') cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: I.initial.floors[at.give] || 0, owned: 0, want: at.giveN });
 		else if (land && G[at.give] && G[at.give].cap !== null && !fromPile) cut.push({ ...base, why: 'market', good: at.give, want: at.giveN, listed: G[at.give].cap, held: land ? 0 : 0 });
+		// A floor that keeps every one held: the run never sails to the
+		// island, so the simulator logs no visit to say so (ccjmne, #18).
+		else if (!land && floorKeeps(at.give)) cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: I.initial.floors[at.give], owned: heldAll(at.give), want: at.giveN });
 		else cut.push({ ...base, why: 'nothing' });
 	});
 
