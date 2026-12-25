@@ -85,7 +85,7 @@ const matRead = () => matBoardNow().answers.filter(a => a.took !== 'book');
 
 /** Which layout today's material list is, as far as can be told. */
 export function matFitNow() {
-	const fit = matFitOf(matRead(), matBookNow().pages);
+	const fit = matFitOf(matRead(), matBookNow().pages, bartersNow());
 	// what the layout would add is what is not on today's list at all,
 	// read or already taken
 	const have = new Set(matBoardNow().answers.map(a => a.npcId));
@@ -128,10 +128,14 @@ export function takeMatOffers(offers, took) {
 	return n;
 }
 
+/** The sailor's barter count, or no limit where it was never given. */
+const bartersNow = () => { const n = Number(barterProfile().barterCount); return Number.isFinite(n) ? n : Infinity; };
+
 /** The book, opened from the material bar. */
 export function openMatBook(then) {
 	openMaterialBook({
 		pages: matBookNow().pages,
+		barters: bartersNow(),
 		answers: matRead(),
 		ticked: matBoardNow().answers.map(a => a.npcId),
 		onTake: page => {

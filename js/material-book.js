@@ -105,7 +105,7 @@ function tallyOf(offers) {
  * When several stand, `splitter` is the island that tells them apart
  * best, so the sailor knows which row of the window to read next.
  */
-export function fitOf(answers, pages) {
+export function fitOf(answers, pages, barters = Infinity) {
 	const mine = offersOf(answers);
 	if (!mine.size || !pages.length) return { standing: [], best: null, sure: false, fill: [], splitter: null, answered: mine.size };
 	const weighed = pages.map(page => {
@@ -125,16 +125,24 @@ export function fitOf(answers, pages) {
 	const fill = best ? [...best.page.offers].filter(([npcId, o]) => !mine.has(npcId) && certain(o)).map(([npcId, o]) => ({ npcId, ...o })) : [];
 	let splitter = null;
 	if (!sure && fit.length > 1) {
-		const at = new Map();
+		// Only an island on every page still standing, and open to the
+		// sailor's barter count on each: Narvo's offer opens at 1,000, and a
+		// sailor at 114 was asked to read it again and again (ccjmne, #17).
+		// With a count given, an island some page leaves off is not asked
+		// for either: its row may not be there to read.
+		const at = new Map(), on = new Map(), shut = new Set();
 		for (const w of fit) {
 			for (const [npcId, o] of w.page.offers) {
 				if (mine.has(npcId)) continue;
+				if ((o.gate || 0) > barters) shut.add(npcId);
 				if (!at.has(npcId)) at.set(npcId, new Set());
 				at.get(npcId).add(idOf(o));
+				on.set(npcId, (on.get(npcId) || 0) + 1);
 			}
 		}
+		const readable = npcId => !shut.has(npcId) && (barters === Infinity || on.get(npcId) === fit.length);
 		let most = 1;
-		for (const [npcId, ids] of at) if (ids.size > most) { most = ids.size; splitter = npcId; }
+		for (const [npcId, ids] of at) if (readable(npcId) && ids.size > most) { most = ids.size; splitter = npcId; }
 	}
 	return { standing, best, sure, fill, splitter, answered: mine.size };
 }
