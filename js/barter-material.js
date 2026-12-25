@@ -116,12 +116,23 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 				for (const h of harbours.values()) if (h.goods.get(give) > 0) out.push({ src: h.town, n: h.goods.get(give) });
 			} else {
 				if (bags[give] > 0) out.push({ src: 'bags', n: Number(bags[give]) });
-				if (buy && isLandGood(give)) out.push({ src: 'shop', n: Infinity });
+				// Only what the Market lists: a land good it has never sold
+				// was bought by the hundred (ccjmne, #16).
+				const p = prices[give];
+				const listed = p && p.how === 'market' && Number.isFinite(p.stock) ? Math.max(0, p.stock) : Infinity;
+				if (buy && isLandGood(give) && listed > 0) out.push({ src: 'shop', n: listed });
 			}
 			// The shortfall, got first: into the start harbour's storage,
 			// or aboard, or the bags, whichever the give would be in.
 			if (assume) out.push({ src: isGood(give) ? (home ? home.town : 'aboard') : 'bags', n: Infinity, assumed: true });
-			supply.set(give, out);
+			// A give that is itself wanted is never bought or assumed to be
+			// handed over, and only what is held past its want goes: Rock
+			// Salt traded for Plywood and Plywood for Rock Salt, both bought,
+			// came home as a hundred of each and nothing gained (ccjmne, #16).
+			let keep = wantOf.get(give) || 0;
+			const own = keep > 0 ? out.filter(x => x.src !== 'shop' && !x.assumed) : out;
+			for (const x of own) { const k = Math.min(keep, x.n); x.n -= k; keep -= k; }
+			supply.set(give, own.filter(x => x.n > 0));
 		}
 		return supply.get(give);
 	};
