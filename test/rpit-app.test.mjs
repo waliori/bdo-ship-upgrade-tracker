@@ -215,6 +215,22 @@ test('a run loaded at one port finishes at the storage asked for', () => {
 	assert.notEqual(base.start.name, 'Velia', 'and it is not where the run set out from');
 });
 
+test('a storage chosen to finish at is the only one called at besides home (ccjmne, #15)', () => {
+	// He keeps everything at Iliya; the run dropped at Velia on the way.
+	// Layout 1, four climbs from land goods to [Level 5] and up: left
+	// alone it calls at Oquilla's Eye and Velia too.
+	const iliya = stashes.find(w => w.at === 'Iliya Island');
+	const d1 = boardData(combos.find(c => c.id === '1'), barterData, npcById);
+	const land = chains(d1, {}, {}).filter(x => x.from === 'land' && x.top >= 5).slice(0, 4);
+	const run = { chosen: land, stock: {}, dock: {}, hold: { free: 18000, deal: 25000, max: 30000 }, parley: { bar: 900000, perTrade: 10512 }, npcById, start: ports.find(p => p.name === 'Iliya Island'), stashes, pace: 'full', orders: { ...PLAIN_ORDERS, way: 'sea', sell: 5 } };
+	const free = solveRun(run), pinned = solveRun({ ...run, prefer: iliya });
+	const callsAt = r => r.stops.filter(s => s.wharf).map(s => s.wharf.at);
+	assert.ok(callsAt(free).some(a => a !== 'Iliya Island'), `left alone the run calls elsewhere: ${callsAt(free)}`);
+	assert.ok(callsAt(pinned).length >= 1);
+	assert.deepEqual([...new Set(callsAt(pinned))], ['Iliya Island'], 'every call at the storage asked for');
+	assert.ok(isles(pinned).length >= isles(free).length - 1, 'the run still sails its climbs');
+});
+
 test('the search weighs the quests the run takes in: none more left out, a shorter way with them, as much earned', async () => {
 	// Liara, 2026-11-22: the quest stops went in after the islands were laid,
 	// and her run went out to Nineshark early, back south, and to Candidum and

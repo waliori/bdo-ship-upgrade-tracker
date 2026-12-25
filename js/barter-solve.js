@@ -103,12 +103,18 @@ export function instanceOf(opts) {
 	// Home: the start harbour's storage when it has one, else the storage
 	// nearest it. The dock goods are the start harbour's, loaded at the start.
 	const home = stashes.find(w => w.at === start.name) || stashes.reduce((a, w) => (!a || seaDist(start, w) < seaDist(start, a) ? w : a), null);
-	const depots = stashes.map(w => ({ id: w.at, x: w.x, y: w.y, storage: w === home ? { ...dock } : {} }));
+	// A storage chosen to finish at is the only one the run calls at
+	// besides home, as chainRun always had it: the new planner called
+	// wherever was nearest, and a sailor who keeps everything at Iliya
+	// was sent to drop at Velia (ccjmne, #15).
+	const calls = prefer ? stashes.filter(w => w.at === prefer.at || w === home) : stashes;
+	const depots = calls.map(w => ({ id: w.at, x: w.x, y: w.y, storage: w === home ? { ...dock } : {} }));
 	// The wharves that fill the ration pool and trade nothing: every
-	// supply wharf that is not a storage's (opts.supplies, barter/route.js).
-	const supplyWharfs = opts.rations ? (opts.supplies || []).filter(w => !stashes.some(x => x.at === w.at)) : [];
-	const objs = [start, ...stashes, ...supplyWharfs, ...rows.map(r => npcById.get(r.npcId))];
-	const points = ['start', ...stashes.map(w => w.at), ...supplyWharfs.map(w => supplyId(supplyWharfs, w)), ...rows.map(r => String(r.npcId))];
+	// supply wharf that is not a storage the run calls at (opts.supplies,
+	// barter/route.js) -- the storages left out still sell rations.
+	const supplyWharfs = opts.rations ? (opts.supplies || []).filter(w => !calls.some(x => x.at === w.at)) : [];
+	const objs = [start, ...calls, ...supplyWharfs, ...rows.map(r => npcById.get(r.npcId))];
+	const points = ['start', ...calls.map(w => w.at), ...supplyWharfs.map(w => supplyId(supplyWharfs, w)), ...rows.map(r => String(r.npcId))];
 	const matrix = objs.map(a => objs.map(b => (a === b ? 0 : seaDist(a, b) * METRES_PER_PX)));
 	// Leg by leg as the app sails and times them: straight from one stop to
 	// the next, never by way of a third (the bench's instances take the
