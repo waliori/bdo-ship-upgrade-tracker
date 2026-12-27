@@ -2093,6 +2093,9 @@ function reload() {
 export function init() {
 	lastText = diskText();
 	state = normalise(readRaw());
+	// A save that notes more of a good ashore than there is of it (written
+	// before a tick took it off both, 2026-12-27) is put right as it is read.
+	state.profile = pruneStash(state.profile, state.stock);
 	written = { targets: JSON.stringify(state.targets), strategy: JSON.stringify(state.strategy) };
 	pending = [];
 

@@ -58,9 +58,18 @@ function aboardFit(item, n) {
 
 /** A click on the tab. Returns true when it was one of ours, with the
  *  screen to be redrawn by the caller. */
+// What the day is for and how it is sailed: any of these changed, the run
+// worth sailing is another run. The chains ticked for the last one, when
+// the search ticked them, go back to the search (retickIfAuto) -- only a
+// few of these did it, and a goal changed from a stock to silver kept two
+// of the stock's nine chains ticked beside a proposal of 2.7 billion, and
+// that is what was sailed (GodSpeedGT's save, 2026-12-27).
+const REPLANS = new Set(['barter-goal', 'barter-rung', 'barter-fate', 'barter-side', 'barter-saved', 'barter-aim', 'barter-fill-from', 'barter-sail-preset', 'barter-pace', 'barter-pace-set', 'barter-port', 'barter-port-set', 'barter-way', 'barter-buy', 'barter-land-from', 'barter-vouchers', 'barter-hours', 'barter-stash', 'barter-min-coins', 'barter-pause', 'barter-floor', 'barter-floor-clear', 'barter-stock-coins', 'barter-target']);
+
 export function barterAction(act, el, redraw) {
 	restore();
 	V.lastRoute = null;
+	if (REPLANS.has(act) && !V.sail) retickIfAuto();
 	if (act.startsWith('barter-timer-')) return timerAction(act, el, redraw);
 	switch (act) {
 		// A choice made on the day card shuts its cell: the card says what
@@ -188,7 +197,7 @@ export function barterAction(act, el, redraw) {
 		// them: what the ladder set stays exactly as the ladder left it.
 		case 'barter-sail-preset': {
 			const p = SAIL_PRESETS.find(x => x.id === el.dataset.id);
-			if (p) { V.ownWay = false; retickIfAuto(); setOrders({ ...p.orders }); persist(); }
+			if (p) { V.ownWay = false; setOrders({ ...p.orders }); persist(); }
 			return false;
 		}
 		case 'barter-homemade': {
@@ -849,12 +858,12 @@ export function barterChange(el, parseAmount) {
 			store.addStock(el.dataset.item, to - have, T('{item}: {before} → {after} aboard', { item: el.dataset.item, before: F(have), after: F(to) }), false);
 			return true;
 		}
-		case 'barter-pace': retickIfAuto(); setOrders({ pace: el.value === 'full' ? 'full' : el.value === 'steady' ? 'steady' : 'fast' }); return true;
+		case 'barter-pace': setOrders({ pace: el.value === 'full' ? 'full' : el.value === 'steady' ? 'steady' : 'fast' }); return true;
 		case 'barter-way': setOrders({ way: el.value === 'chain' ? 'chain' : 'sea' }); return true;
 		case 'barter-sail-all-pick': V.sailAll[el.dataset.id === 'quests' ? 'quests' : 'stops'] = !!el.checked; return false;
 		case 'barter-quests': setOrders({ quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }); return true;
 		case 'barter-mat-quests': V.matOrders = { ...V.matOrders, quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }; persist(); return true;
-		case 'barter-buy': retickIfAuto(); setOrders({ buy: el.value !== 'no', landFrom: el.value === 'stock' ? 'stock' : 'buy' }); return true;
+		case 'barter-buy': setOrders({ buy: el.value !== 'no', landFrom: el.value === 'stock' ? 'stock' : 'buy' }); return true;
 		case 'barter-land-from': setOrders({ buy: true, landFrom: el.dataset.id === 'stock' ? 'stock' : 'buy' }); return true;
 		case 'barter-vouchers': setOrders({ vouchers: el.value === 'keep' ? 'keep' : 'use' }); return true;
 		case 'barter-breezy': store.setProfile('breezy', el.value === 'on'); return true;

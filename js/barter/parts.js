@@ -269,7 +269,7 @@ export function silverParts(me, b) {
 			V.proposed = { ...V.proposed, ...result, working: false };
 			if (V.routesAuto === V.routes.key) {
 				V.routesAuto = '';
-				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
 				persist();
 			}
 			redrawSoon();
@@ -324,7 +324,7 @@ export function silverParts(me, b) {
 	// already in hand.
 	if (!short && !V.proposed.working && V.routesAuto && V.routesAuto === V.routes.key) {
 		V.routesAuto = '';
-		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
 		persist();
 	}
 	const solos = V.proposed.solos;
@@ -333,7 +333,7 @@ export function silverParts(me, b) {
 	// being found nothing is ticked, and the answer ticks it. A short
 	// trip starts from nothing: the trade to go for is the sailor's.
 	if (V.routes.key !== key) {
-		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : [] };
 		V.routesAuto = !short && V.proposed.working ? key : '';
 	}
 	// Sent here from To Get: the chains that end at a material the builds
