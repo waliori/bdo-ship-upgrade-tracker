@@ -658,7 +658,7 @@ export function rationsLine(stops) {
 	const calls = stops.filter(s => s.refill).length;
 	const short = stops.some(s => s.pool && s.pool.short);
 	const tick = T('a tick every 7 s: {hull} the hull{guess} + {crew} the crew', { hull: F(d.hull), guess: d.measured ? '' : T(' (a guess — not read for this ship yet)'), crew: F(d.crew) });
-	return `<p class="run-rations-line${short ? ' warn' : ''}">${ico('bread')} ${T('The run eats about {n} rations of {full} — an estimate', { n: esc(fmtRations(eaten)), full: esc(fmtRations(me.rations)) })} · ${calls ? (calls === 1 ? T('{n} call for supplies put in', { n: calls }) : T('{n} calls for supplies put in', { n: calls })) : T('no call for supplies needed')} · <span class="faint">${tick}${d.breezy ? ` · ${T('BreezySail every {s} s', { s: d.breezy })}` : ''}</span></p>`;
+	return `<p class="run-rations-line${short ? ' warn' : ''}">${ico('bread')} ${T('The run eats about {n} rations of {full} — an estimate', { n: esc(fmtRations(eaten)), full: esc(fmtRations(me.rations)) })} · ${calls ? (calls === 1 ? T('{n} call for supplies put in', { n: calls }) : T('{n} calls for supplies put in', { n: calls })) : eaten > me.rations ? T('the wharf calls on the way fill it again') : T('no call for supplies needed')} · <span class="faint">${tick}${d.breezy ? ` · ${T('BreezySail every {s} s', { s: d.breezy })}` : ''}</span></p>`;
 }
 
 export function routeEditBar(plan) {
@@ -674,7 +674,7 @@ export function routeEditBar(plan) {
  *  the wharf's Load Cargo. */
 function bagMovesHTML(s) {
 	const line = (k, list) => (list && list.length ? `<div class="run-leave bag"><span class="run-leave-k">${k}</span>${list.map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}<b>${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
-	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag);
+	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), s.shed);
 }
 
 /**
@@ -956,7 +956,7 @@ export function chartData(stops, pick) {
 		if (s.quest) { calls.push(s.hunt ? [n, s.place.name, 'hunting grounds', s.place.x, s.place.y, [], 0, 0, questsAt(s)] : [n, s.place.who, s.place.name, s.place.x, s.place.y, [], 0, 0, questsAt(s), ...(fetchOnly(s) ? ['fetch'] : [])]); continue; }
 		// A call put in for supplies goes on the chart though it moves no
 		// goods: the Map marks it as its own rations call.
-		if (!s.wharf || (!s.refill && !s.dropped.length && !s.sale && !(s.loads && s.loads.length) && !(s.toBag && s.toBag.length) && !(s.fromBag && s.fromBag.length) && !questsAt(s).length)) continue;
+		if (!s.wharf || (!s.refill && !s.dropped.length && !s.sale && !(s.loads && s.loads.length) && !(s.toBag && s.toBag.length) && !(s.fromBag && s.fromBag.length) && !(s.shed && s.shed.length) && !questsAt(s).length)) continue;
 		calls.push([n, s.wharf.name, s.wharf.at, s.wharf.x, s.wharf.y,
 			(s.dropped || []).map(d => [d.item, Math.round(d.n * 10) / 10]),
 			s.sale ? Math.round(s.sale.n * 10) / 10 : 0,

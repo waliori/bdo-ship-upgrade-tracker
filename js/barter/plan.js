@@ -141,7 +141,10 @@ export const stashAt = () => stashes.find(w => w.at === V.stash) || null;
  * are theirs and stay.
  */
 export function retickIfAuto() {
-	const mine = V.proposed.best && V.proposed.best.ids.length === V.routes.ids.length && V.proposed.best.ids.every(id => V.routes.ids.includes(id));
+	// Nothing ticked is the search's to tick too: the card said it ticks the
+	// chains, and a day whose first way sailed nothing left the next card's
+	// run unticked until the sailor came back to it (the audit, 2026-12-27).
+	const mine = !V.routes.ids.length || (V.proposed.best && V.proposed.best.ids.length === V.routes.ids.length && V.proposed.best.ids.every(id => V.routes.ids.includes(id)));
 	if (mine && V.routes.key) V.routesAuto = V.routes.key;
 }
 
@@ -552,6 +555,9 @@ export const keepFrom = lv => SELL_LINES.find(v => v > lv) || NOTHING;
 
 /** The levels a wharf sells under these orders, among those reached. */
 const soldLevelsOf = (o, top) => [3, 4, 5, 6, 7].filter(lv => lv <= top && lv >= o.sell);
+
+/** A silver day whose climb stops below every level a wharf buys. */
+export const sellsNothing = o => V.goal !== 'stock' && V.goal !== 'coin' && !soldLevelsOf(o, topNow()).length;
 
 /** The day in a sentence: where the climb ends and what becomes of it. */
 export function goalLine(o) {

@@ -353,3 +353,23 @@ test('the bag: filled from the home storage before casting off, weighing nothing
 	const small = simulate(tiny({ vehicle: { bag: { free: 1000, slots: 2 } } }), planPolicy(plan), { mode: 'robust' });
 	assert.deepEqual(small.log[0].bagged, { L2: 2 });
 });
+
+test('the bag both ways: what the hold is in the way of goes into it at a wharf, and a storage wharf sells out of it', () => {
+	// A hold of 1,000 LT, five [Level 2]s aboard: two make a [Level 3] at s3
+	// (a ship over its limit is refused there), so the three the island
+	// does not take go into the bag, and H buys the [Level 3] and stores the
+	// [Level 2]s straight out of it (ccjmne, 2026-12-27).
+	const I = tiny({ vehicle: { Wfree: 1000, Wdeal: 1000, Wmax: 2000, bag: { free: 5000, slots: 4 } }, initial: { hold: { L2: 5 }, floors: {} } });
+	const plan = { buy: {}, load: {}, visits: [{ at: 'D' }, { at: 's3', a: 1 }, { at: 'H', sell: 'spare', drop: 'spare' }] };
+	const r = simulate(I, planPolicy(plan), { mode: 'robust' });
+	const at = id => r.log.find(e => e.at === id);
+	// Into the bag at the harbour already: the ship would sail over its limit.
+	assert.ok(r.log[0].parked && r.log[0].parked.L2 >= 3, JSON.stringify(r.log[0]));
+	assert.equal(at('s3').a, 1);
+	assert.equal(at('H').sold.L3, 1);
+	assert.equal((at('H').unbagged || {}).L2 + (at('H').dropped.L2 || 0) >= 3, true);
+	assert.deepEqual(r.bag, {});
+	// Without a bag the same plan cannot deal: the hold is over the bar.
+	const none = simulate(tiny({ vehicle: { Wfree: 1000, Wdeal: 1000, Wmax: 2000 }, initial: { hold: { L2: 5 }, floors: {} } }), planPolicy(plan), { mode: 'robust' });
+	assert.equal(none.log.find(e => e.at === 's3').a, 0);
+});

@@ -24,7 +24,7 @@ import { narrow, lvTag } from './cockpit.js';
 import { aboardStock, everythingHeld, floorsShut, cashFloorNow, dockStock } from './hold.js';
 import { heldOf } from './material.js';
 import { packedNow, sparesOf, packingOf, packingLT, packingSlots, packingCount, tripsOf, stagedRun, tripsHTML, leaveHomeHTML, packingHTML, afterShelfHTML } from './packing.js';
-import { chartButton, parleyGuessed, parleyOf, stashAt, ordersNow, levelFull, payRangeHTML, perUnitText, perHourText, stockGains, aheadHTML, goalLine, ladderHTML, howLine, howHTML, parleyLine, parleyHTML, marketDead, chainRow, soloRun } from './plan.js';
+import { chartButton, parleyGuessed, parleyOf, stashAt, ordersNow, levelFull, payRangeHTML, perUnitText, perHourText, stockGains, aheadHTML, goalLine, sellsNothing, ladderHTML, howLine, howHTML, parleyLine, parleyHTML, marketDead, chainRow, soloRun } from './plan.js';
 import { docks, supplies, bagNow, stashes, withWaits, withRations, rationsLine, legsOf, preLegHours, questPlan, questLayer, questsLine, questsPanels, n1, TIER, ledgerOf, runTime, routeEditBar, castOffRow, stopRows, cutsHTML } from './route.js';
 import { sailing, planSeen, castOffCaps, castOffLand, digest } from './sail.js';
 import { SEARCH_BUDGET_MS, presetSearch, proposeAsync, searching, redrawSoon, expectedBest } from './search.js';
@@ -332,6 +332,11 @@ export function silverParts(me, b) {
 		const asked = newPlanner() && !unsupported({ ...w, chosen: list }).length ? { planner: 'new', opts: w, chains: list, session: w.session } : { chains: list, opts: oopts, ship, timeCap: afterPreLeg(oo.hours), aim };
 		return { id: p.id, args: asked };
 	}));
+	// Ticks from another part of the day -- a short trip's pick -- tick
+	// nothing on the whole board, and the card that says it ticks its
+	// chains left the list empty: the board is left to the search, as when
+	// nothing is ticked (the audit, 2026-12-27).
+	if (!short && V.routes.ids.length && !V.routes.ids.some(id => all.some(c => c.id === cutOf(id).base))) { V.routes = { key: V.routes.key, ids: [] }; V.routesAuto = V.routes.key; }
 	// Ticks left to the search -- a new board, or a way of sailing just
 	// changed under ticks that were the search's own -- take its answer
 	// as soon as there is one, whether it came from the worker or was
@@ -721,7 +726,7 @@ export function silverParts(me, b) {
 		const own = p.id === sailPresetOf(o) && !V.proposed.working;
 		const ready = V.presetState.res.has(p.id) || own;
 		const best = V.presetState.res.has(p.id) ? V.presetState.res.get(p.id) : V.proposed.best;
-		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: T('nothing sails this way today') };
+		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: sellsNothing(o) ? T('nothing sails this way: your climb stops below the level a wharf buys') : shutByFloor.length && !stocking ? T('nothing sails this way: your floors keep back all you hold of a level') : T('nothing sails this way today') };
 		if (handPicked) {
 			// Laid once for these inputs and kept: a press on the way --
 			// Arrived, Traded -- draws the tab again, and laying the run

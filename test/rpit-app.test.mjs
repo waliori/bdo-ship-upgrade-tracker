@@ -97,8 +97,26 @@ test('the bag is tried where a run goes home for a later trip\'s goods, and kept
 	const plain = solveRun(base);
 	const bagged = solveRun({ ...base, bag: { free: 20000, slots: 10 } });
 	assert.ok(bagged.net >= plain.net - 1e-6 && bagged.hours <= plain.hours + 1e-6);
-	const inBag = Object.fromEntries(bagged.bagLoaded.map(l => [l.item, l.n]));
-	for (const s of bagged.stops) for (const l of s.fromBag || []) assert.ok((inBag[l.item] || 0) >= l.n - 1e-9, `${l.item} out of the bag but never put in`);
+	// Followed stop by stop: nothing comes out of the bag that was not put in,
+	// at the harbour or at an earlier wharf.
+	const inBag = new Map();
+	for (const l of [...bagged.bagLoaded, ...bagged.bagFromHold]) inBag.set(l.item, (inBag.get(l.item) || 0) + l.n);
+	for (const s of bagged.stops) {
+		for (const l of s.toBag || []) inBag.set(l.item, (inBag.get(l.item) || 0) + l.n);
+		for (const l of s.fromBag || []) { assert.ok((inBag.get(l.item) || 0) >= l.n - 1e-9, `${l.item} out of the bag but never put in`); inBag.set(l.item, inBag.get(l.item) - l.n); }
+	}
+});
+
+test('the bag carries a later trip so the ship does not sail home for it (ccjmne, 2026-12-27)', () => {
+	// The same board: three trips home to load without the bag; with it the
+	// planner moved goods hold <-> bag at no wharf at all.
+	const plain = solveRun(base);
+	const bagged = solveRun({ ...base, bag: { free: 20000, slots: 10 } });
+	assert.ok(bagged.stops.some(s => (s.toBag || []).length || (s.fromBag || []).length), 'the bag is used at a wharf');
+	assert.ok(bagged.bagPeak > 0 && !bagged.bagNote);
+	assert.ok(bagged.net >= plain.net - 1e-6 && bagged.hours < plain.hours - 0.25, `${bagged.hours} h with the bag, ${plain.hours} h without`);
+	const home = r => r.stops.filter(s => s.wharf && s.wharf.at === 'Iliya Island' && (s.loads || []).length).length;
+	assert.ok(home(bagged) < home(plain));
 });
 
 test('the worker answers for the new planner, and the plan it found, remembered on the page, is the run laid', async () => {
@@ -267,4 +285,33 @@ test('each stop costs its own exchange\'s Parley: a Crow Coin trade more than a 
 	assert.ok(at, 'the dearer island is sailed');
 	assert.equal(at.parley, at.times * Math.floor(21650 * rate));
 	for (const s of run.stops.filter(x => x.npcId && x.times > 0 && x !== at)) assert.equal(s.parley, s.times * Math.floor((s.parleyBase || 14286) * rate));
+});
+
+test('a run ticked on another board does not seed this one: the same ticks lay the same run (the audit, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	// A page of its own, that has laid nothing before.
+	const { solveRun: alone } = await import('../js/barter-solve.js?alone');
+	const tick = (id, lay = solveRun) => {
+		const S = setupOf({ layout: id, start: 'Iliya Island', home: 'Iliya Island', hold: 4894, pace: 'fast', storage: 'auto', rations: false });
+		const picked = S.app.chainsAll.filter(c => c.from === 'dock' && c.rungs.length >= 2).slice(0, 2);
+		return lay({ ...S.app.opts, chosen: picked, bag: null, byHand: true });
+	};
+	const first = tick('13', alone);
+	// Layout 16's two stored climbs, ticked first, laid layout 13's at 300M
+	// where a page that had ticked nothing laid them at 200M.
+	tick('16');
+	const after = tick('13');
+	assert.equal(after.net, first.net);
+	assert.deepEqual(isles(after), isles(first));
+});
+
+test('a climb the hold\'s slots shut out says so, not "nothing to hand over" (the audit, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const { levelOf } = await import('../js/barter.js');
+	const S = setupOf({ layout: '25', start: 'Velia', home: 'Velia', hold: 20000, pace: 'full', storage: 'auto', rations: false });
+	// A stored [Level 4] to [Level 5] and up: each unit made takes a slot.
+	const c = S.app.chainsAll.find(x => x.from === 'dock' && levelOf(x.rungs[0].give) === 4 && x.rungs.length >= 2);
+	const run = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 1 }, chosen: [c] });
+	assert.equal(run.cut.length, 1);
+	assert.equal(run.cut[0].why, 'slots');
 });

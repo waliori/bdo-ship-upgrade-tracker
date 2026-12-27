@@ -28,7 +28,7 @@ import { METRES_PER_PX, speedMs, BAND_MEASURED } from './sailing.js';
 // mean of the quick end and the slow, a shade slower than the speed itself.
 const MID_PACE = (1 / (1 + BAND_MEASURED) + 1 / (1 - BAND_MEASURED)) / 2;
 import { simulate, planPolicy } from './rpit/simulate.js';
-import { finish, indexOf, chainsOf, fillOfRun, trimLoads, robustEval, questsOn, MISSED } from './rpit/common.js';
+import { finish, indexOf, chainsOf, fillOfRun, trimLoads, robustEval, questsOn, MISSED, startOf } from './rpit/common.js';
 import { withChain, reorder, serial } from './rpit/insert.js';
 import { maximiseRate } from './rpit/ratio.js';
 import { search } from './rpit/alns.js';
@@ -503,8 +503,13 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		const wharf = wharfOf.get(e.at);
 		// A call that only fills the ration pool is the tab's own refill
 		// stop, laid by the planner and kept as laid (`fixed`).
-		const fetched = Object.entries(e.fetched || {}).map(([item, n]) => ({ item, n }));
-		if (!fetched.length && (e.kind === 'supply' || (!Object.keys(e.sold).length && !Object.keys(e.dropped).length && !Object.keys(e.loaded).length && e.refilled > 0))) {
+		// The bag: what comes out of it for the islands, or to be sold or
+		// left here, and what goes into it.
+		const fetched = Object.entries({ ...(e.unbagged || {}), ...(e.fetched || {}) }).map(([item]) => ({ item, n: ((e.unbagged || {})[item] || 0) + ((e.fetched || {})[item] || 0) }));
+		const parked = Object.entries(e.parked || {}).map(([item, n]) => ({ item, n }));
+		// What may be aboard past the count: any more than `n` left here.
+		const shed = Object.entries(e.shed || {}).map(([item, n]) => ({ item, n }));
+		if (!fetched.length && !parked.length && !shed.length && (e.kind === 'supply' || (!Object.keys(e.sold).length && !Object.keys(e.dropped).length && !Object.keys(e.loaded).length && e.refilled > 0))) {
 			stops.push({ wharf: { name: wharf.name, at: wharf.at, x: wharf.x, y: wharf.y }, dropped: [], loads: [], weightAfter: e.W, chain: chainNow, refill: true, fixed: true });
 			continue;
 		}
@@ -523,7 +528,9 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		// Out of the sailor's bag at this wharf: a later trip's goods, as
 		// chainRun's `fromBag` -- the trip starts here, not at home.
 		if (fetched.length) stop.fromBag = fetched;
-		if (loads.length || fetched.length) lotStarts.push(stops.length);
+		if (parked.length) stop.toBag = parked;
+		if (shed.length) stop.shed = shed;
+		if (loads.length || Object.keys(e.fetched || {}).length) lotStarts.push(stops.length);
 		stops.push(stop);
 	}
 
@@ -560,10 +567,24 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		const done = c.rungs.filter(x => stops.some(s => s.npcId && String(s.npcId) === String(x.npcId) && s.chain === i)).length;
 		if (stops.some(s => s.npcId && String(s.npcId) === String(top.npcId))) return;
 		const at = c.rungs.find(x => !stops.some(s => s.npcId && String(s.npcId) === String(x.npcId))) || top;
-		const e = why.get(String(at.npcId));
+		// An island the run never sails to logs nothing to say why: it is
+		// sailed to alone, from the start, and asked (a hold of one slot was
+		// "nothing to hand over", the audit 2026-12-27).
+		const probe = () => {
+			const id = String(at.npcId), s = I.stations.find(x => x.id === id);
+			if (!s || done > 0) return undefined;
+			const vs = [{ at: id, a: s.m }, { at: I.rules.end, sell: 'spare', drop: 'spare' }];
+			const q = simulate(I, planPolicy({ ...startOf(I, vs), visits: vs }), { mode: 'robust' });
+			const x = q.log.find(y => y.kind === 'station');
+			return x && x.why && x.why !== 'goods' ? x : undefined;
+		};
+		const e = why.get(String(at.npcId)) || probe();
 		const base = { chain: i, npc: at.npc, npcId: at.npcId, give: at.give, item: c.item, done, of: c.rungs.length, top };
 		const land = levelOf(at.give) === null;
 		if (e && e.why === 'weight') cut.push({ ...base, why: 'hold', need: Math.max(0, Math.round(at.recvMax * weightOf(at.item) - at.giveN * weightOf(at.give))), free: Math.max(0, Math.round((I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree) - (e.W || 0))) });
+		// The hold's slots, not its weight: said as such, not as nothing to
+		// hand over (the audit, 2026-12-27).
+		else if (e && e.why === 'slots') cut.push({ ...base, why: 'slots', used: e.slotsUsed ?? I.vehicle.slots, slots: I.vehicle.slots, need: 1 });
 		else if (e && e.why === 'over') cut.push({ ...base, why: 'over', over: Math.round((e.W || 0) - I.vehicle.Wfree) });
 		else if (e && e.why === 'parley') cut.push({ ...base, why: 'parley' });
 		else if (e && e.why === 'floor') cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: I.initial.floors[at.give] || 0, owned: 0, want: at.giveN });
@@ -593,10 +614,13 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		order, lots, stops, sold, kept, stashed,
 		loaded: Object.entries(start.loaded || {}).map(([item, n]) => ({ item, n })),
 		// The bag as chainRun reports it: what goes into it before casting off.
-		bagLoaded: Object.entries(start.bagged || {}).map(([item, n]) => ({ item, n })), bagFromHold: [], bagShort: false,
+		bagLoaded: Object.entries(start.bagged || {}).map(([item, n]) => ({ item, n })), bagFromHold: Object.entries(start.parked || {}).map(([item, n]) => ({ item, n })), bagShort: false,
 		bag: I.vehicle.bag ? { free: I.vehicle.bag.free, slots: Number.isFinite(I.vehicle.bag.slots) ? I.vehicle.bag.slots : null } : null,
+		// The bag at its fullest, and, set up and never used, said so -- as
+		// chainRun says it (parts.js), not left to look forgotten.
+		...(I.vehicle.bag && !r.log.some(e => e.bagW > 1e-9) ? { bagNote: { why: 'unneeded' } } : {}),
 		landLoaded: Object.entries(start.bought || {}).map(([item, n]) => ({ item, n: n - ((start.stored || {})[item] || 0) })).filter(l => l.n > 1e-9),
-		bagPeak: 0,
+		bagPeak: r.log.reduce((a, e) => Math.max(a, e.bagW || 0), 0),
 		cut, skippedWhole: [],
 		bought: boughtRows, taken: takenRows,
 		cost, net: silver - cost, silver,
@@ -760,8 +784,12 @@ function handPlan(I, chains, how) {
 	if (fresh.asIs) return fresh.plan;
 	const on = new Set(I.stations.map(s => s.id));
 	const shared = m => longOf(m.plan).visits.filter(v => on.has(v.at));
-	// The latest of the plans closest to these chains: after a second edit, the first.
-	const from = [...found.values(), ...byHand.values()].reduce((a, m) => (shared(m).length && (!a || shared(m).length >= shared(a).length) ? m : a), null);
+	// The latest of the plans closest to these chains: after a second edit, the
+	// first. Of this day only: a plan ticked on another board seeded this one,
+	// and the same ticks laid two runs, 200M or 300M, by what the page had
+	// seen before (the audit, 2026-12-27).
+	const day = dayOf(I);
+	const from = [...found.values(), ...byHand.values()].filter(m => m.day === day).reduce((a, m) => (shared(m).length && (!a || shared(m).length >= shared(a).length) ? m : a), null);
 	if (!from) return shortOf(I, fresh, chains);
 	let seq = shared(from).map(v => ({ at: v.at, a: v.a }));
 	for (const c of chains) seq = withChain(I, seq, c.rungs);
