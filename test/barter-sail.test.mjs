@@ -141,3 +141,13 @@ test('fewer trades than planned, or an island passed by: the stops ahead trade, 
 	assert.deepEqual(none[2].toBag, []);
 	V.skipped = new Set();
 });
+
+test('a shore good bagged at a wharf leaves the ship\'s hold for the bag, and comes back to it', async () => {
+	const store = await import('../js/state.js');
+	const wharf = (at, over) => ({ wharf: { name: at, at, x: 0, y: 0 }, dropped: [], loads: [], ...over });
+	const stops = [wharf('Iliya Island', { toBag: [{ item: 'Wool', n: 60 }] }), wharf('Velia', { fromBag: [{ item: 'Wool', n: 60 }] })];
+	const keys = stops.map((s, k) => stopKey(s, k, stops));
+	const moves = done => tripOf({ stops }, { done }, null).moves;
+	assert.deepEqual(moves([keys[0]]), [{ item: 'Wool', from: store.ABOARD, to: store.BAG, n: 60 }]);
+	assert.deepEqual(moves(keys)[1], { item: 'Wool', from: store.BAG, to: store.ABOARD, n: 60 });
+});

@@ -288,6 +288,9 @@ export function tripOf(plan, on, from) {
 		return out;
 	};
 	let silver = 0, trades = 0, spent = 0;
+	// A shore good aboard is noted on the ship; a trade good aboard is the
+	// count no place claims.
+	const hold = item => (levelOf(item) !== null ? '' : store.ABOARD);
 	// A give handed over. A trade good, or a shore good the sailor keeps,
 	// comes off the Inventory. A shore good they do not keep was bought
 	// for the run -- and the silver that bought it has to come off too.
@@ -313,8 +316,8 @@ export function tripOf(plan, on, from) {
 			for (const d of s.dropped || []) for (const [name, n] of parts(owed, d.item, d.n)) moves.push({ item: name, from: '', to: storeOf(s.wharf.at), n: Math.round(n) });
 			for (const l of s.loads || []) moves.push({ item: l.item, from: storeOf(s.wharf.at), to: '', n: Math.round(l.n) });
 			// Load Cargo at this wharf: goods between the hold and the bag.
-			for (const b of s.toBag || []) for (const [name, n] of parts(owed, b.item, b.n)) { moves.push({ item: name, from: '', to: store.BAG, n: Math.round(n) }); if (name !== b.item) owe(bagOwed, b.item, name, n); }
-			for (const b of s.fromBag || []) for (const [name, n] of parts(bagOwed, b.item, b.n)) { moves.push({ item: name, from: store.BAG, to: '', n: Math.round(n) }); if (name !== b.item) owe(owed, b.item, name, n); }
+			for (const b of s.toBag || []) for (const [name, n] of parts(owed, b.item, b.n)) { moves.push({ item: name, from: hold(name), to: store.BAG, n: Math.round(n) }); if (name !== b.item) owe(bagOwed, b.item, name, n); }
+			for (const b of s.fromBag || []) for (const [name, n] of parts(bagOwed, b.item, b.n)) { moves.push({ item: name, from: store.BAG, to: hold(name), n: Math.round(n) }); if (name !== b.item) owe(owed, b.item, name, n); }
 			continue;
 		}
 		const paid = paidAt(s, on);
@@ -338,7 +341,7 @@ export function tripOf(plan, on, from) {
 		for (const l of plan.loaded || []) moves.push({ item: l.item, from: from.name, to: '', n: Math.round(l.n) });
 		for (const l of plan.bagLoaded || []) moves.push({ item: l.item, from: from.name, to: store.BAG, n: Math.round(l.n) });
 	}
-	if (on.done.length) for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: '', to: store.BAG, n: Math.round(l.n) });
+	if (on.done.length) for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: hold(l.item), to: store.BAG, n: Math.round(l.n) });
 	if (silver - spent) add(SILVER, silver - Math.round(spent));
 	for (const [item, n] of Object.entries(delta)) {
 		const r = halfEven(n);
