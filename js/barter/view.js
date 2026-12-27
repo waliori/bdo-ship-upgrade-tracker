@@ -107,7 +107,7 @@ export function restore() {
 			// run that outlived its page -- a phone gone to sleep, a tab
 			// reloaded an hour in, which is most runs -- was recorded as if
 			// its shore goods had cost nothing.
-			for (const k of ['loaded', 'bagLoaded', 'bagFromHold', 'bought', 'parleyUsed', 'cost', 'silver', 'net', 'trades', 'questsHome', 'chains', 'goal', 'item', 'time', 'port', 'drawnAt', 'lastTick', 'lastAt', 'weightStart', 'appliedN', 'cal', 'study', 'layout', 'boardOf']) if (s.sail[k] !== undefined) keep[k] = s.sail[k];
+			for (const k of ['loaded', 'bagLoaded', 'bagFromHold', 'bought', 'parleyUsed', 'cost', 'silver', 'net', 'trades', 'questsHome', 'chains', 'goal', 'item', 'time', 'port', 'drawnAt', 'lastTick', 'lastAt', 'weightStart', 'appliedN', 'cal', 'study', 'layout', 'boardOf', 'matOf']) if (s.sail[k] !== undefined) keep[k] = s.sail[k];
 			if (s.sail.applied) keep.applied = cleanApplied(s.sail.applied);
 			if (s.sail.packLog) keep.packLog = cleanApplied(s.sail.packLog);
 			if (Array.isArray(s.sail.known)) keep.known = s.sail.known.map(String);
@@ -152,6 +152,7 @@ export function restore() {
 			else delete V.matBoard.used;   // kept before attempts were: read back from today's runs
 			// The rolled islands were asked about once this list: not again.
 			if (s.matBoard.asked === true) V.matBoard.asked = true;
+			if (Number(s.matBoard.freshAt) > 0) V.matBoard.freshAt = Number(s.matBoard.freshAt);
 		}
 		if (s.board && Array.isArray(s.board.answers)) {
 			V.board = {

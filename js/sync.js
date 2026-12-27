@@ -277,6 +277,20 @@ export async function setShare(share) {
  * are spelled out: whichever side is empty loses, and when both have
  * something the user is asked rather than guessed at.
  */
+/** The account behind this session was deleted -- from another device,
+ *  since this one still thinks it is signed in. Sign out here too; the
+ *  local copy stays, as it does for any sign-out. Learnt by a push or by
+ *  either pull: the first pull took it for a server out of reach and
+ *  tried again for ever (2026-12-27). */
+function deleted() {
+	account = null;
+	forgetWas();
+	setRev(0);
+	lastPushed = null;
+	say('out');
+	if (hooks.toast) hooks.toast(T('That account was deleted, so nothing is saved online any more. Your inventory is still here.'));
+}
+
 async function firstPull() {
 	if (!account || resolving) return;
 
@@ -290,6 +304,7 @@ async function firstPull() {
 		got = { ok: false };
 	}
 	if (got.status === 401) return lapse();
+	if (got.status === 410) return deleted();
 	if (!got.ok) {
 		// This is the one pull that decides everything -- without it the
 		// revision is unknown and every later push is a guess. So it does
@@ -415,18 +430,7 @@ async function push(force = false) {
 			}
 			return askWhichCopy(res.body, T('Another device saved while you were working.'));
 		}
-		// The account behind this session was deleted -- from another
-		// device, since this one still thinks it is signed in. Sign out
-		// here too; the local copy stays, as it does for any sign-out.
-		if (res.status === 410) {
-			account = null;
-			forgetWas();
-			setRev(0);
-			lastPushed = null;
-			say('out');
-			if (hooks.toast) hooks.toast(T('That account was deleted, so nothing is saved online any more. Your inventory is still here.'));
-			return;
-		}
+		if (res.status === 410) return deleted();
 		if (res.status === 401) return lapse();
 		// Too fast, not wrong. The save is fine and will go through; it
 		// just has to wait, which is what the backoff already does.
@@ -479,6 +483,7 @@ async function pull() {
 		return;
 	}
 	if (got.status === 401) return lapse();
+	if (got.status === 410) return deleted();
 	if (!got.ok || !got.body) return;
 	const remote = got.body;
 	// Only ever move forwards. A server that lost an unflushed revision --

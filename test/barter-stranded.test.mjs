@@ -18,6 +18,7 @@ import { V } from '../js/barter/state.js';
 import { boardNow, boardSig } from '../js/barter/board.js';
 import { recordTrip, sailKey, stopKey, planOfSail } from '../js/barter/sail.js';
 import { barterAction } from '../js/barter/actions.js';
+import { matSig, noteMatUsed } from '../js/barter/material.js';
 
 // The record's toast and its study, without a page or a server.
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
@@ -47,4 +48,20 @@ test('a run stranded by "Refreshed in game" is recorded on the board it sailed, 
 	const runs = store.getProfile('runs', []);
 	assert.equal(runs[runs.length - 1].layout, String(A.id), 'logged under the layout it sailed');
 	assert.deepEqual(V.board.used || {}, {}, 'the new board keeps every attempt');
+});
+
+test('a material list cleared under a run does not take that run\'s attempts', () => {
+	const said = { npcId: 58958, give: 'Pine Plywood', recv: 'Sea Crystal' };
+	V.sail = null;
+	V.matBoard = { day: barterKey(), answers: [said], on: [], used: {} };
+	const stop = { npcId: 58958, give: said.give, item: said.recv, times: 2 };
+	const on = { done: [stopKey(stop, 0, [stop])], matOf: matSig() };
+	noteMatUsed({ stops: [stop] }, on);
+	assert.deepEqual(V.matBoard.used, { 58958: 2 }, 'on its own list they count');
+	V.sail = { goal: 'material', done: [], stops: [] };
+	barterAction('barter-mat-clear', { dataset: {} }, () => {});
+	V.matBoard.answers = [said];
+	V.sail = null;
+	noteMatUsed({ stops: [stop] }, on);
+	assert.deepEqual(V.matBoard.used, {}, 'the new list keeps every attempt');
 });

@@ -217,3 +217,12 @@ test('a pull that brings back what is already here asks nothing', async () => {
 	await sleep(20);
 	assert.equal(asked.length, 0, 'two identical copies are no choice');
 });
+
+test('an account deleted elsewhere is said at the first pull, not retried as a server out of reach', async () => {
+	store.setStock('Pine Plywood', 3);
+	const { seen, toasts } = await signIn(() => json(410, { error: 'gone' }), 'gone-first');
+	assert.ok(toasts.some(t => /deleted/.test(t)), JSON.stringify(toasts));
+	const n = seen.length;
+	await sleep(3500);
+	assert.equal(seen.length, n, 'and nothing more is asked of the server');
+});

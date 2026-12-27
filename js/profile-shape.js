@@ -256,6 +256,24 @@ export function readProfile(raw) {
 		}
 		if (Object.keys(pace).length) out.shipPace = pace;
 	}
+	// Set by hand or watched: the pace, the ration drain by hull, the reset
+	// times (state.js MEASURED). A null is kept: cleared here is cleared
+	// everywhere, not this browser's old figure back again.
+	if (isProfile(raw.measured)) {
+		const m = {}, src = raw.measured;
+		if ('sailCal' in src) m.sailCal = Number(src.sailCal) > 0 && Number(src.sailCal) < 1000 ? Number(src.sailCal) : null;
+		if ('rationCal' in src) {
+			const all = isProfile(src.rationCal) ? Object.fromEntries(Object.entries(src.rationCal).filter(([k, v]) => k.length <= 80 && Number(v) >= 0 && Number(v) < 1e7).slice(0, 30).map(([k, v]) => [k, Math.round(Number(v))])) : {};
+			m.rationCal = Object.keys(all).length ? all : null;
+		}
+		if ('resetTimes' in src) {
+			const r = src.resetTimes, hour = v => Number.isInteger(v) && v >= 0 && v < 24;
+			m.resetTimes = isProfile(r) && hour(r.daily) && hour(r.barter)
+				? { ...(typeof r.zone === 'string' && r.zone.length <= 40 ? { zone: r.zone } : {}), daily: r.daily, barter: r.barter, ...(isProfile(r.weekly) && Number.isInteger(r.weekly.day) && r.weekly.day >= 0 && r.weekly.day < 7 && hour(r.weekly.hour) ? { weekly: { day: r.weekly.day, hour: r.weekly.hour } } : {}) }
+				: null;
+		}
+		if (Object.keys(m).length) out.measured = m;
+	}
 	if (raw.timeLegs === true) out.timeLegs = true;
 	if (raw.sailingLog && ['loggia', 'srulk', 'manos'].includes(raw.sailingLog.kind)) out.sailingLog = { kind: raw.sailingLog.kind, lv: Math.max(0, Math.min(20, Math.floor(Number(raw.sailingLog.lv) || 0))) };
 	// The Bos'n Jacks out at the moment, by tier, and whether one of

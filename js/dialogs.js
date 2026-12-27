@@ -120,16 +120,32 @@ export function holdScreen() {
 		if (done) return;
 		done = true;
 		claims = Math.max(0, claims - 1);
-		if (claims) return;
-		for (const fn of waiting.splice(0)) {
-			try { fn(); } catch { /* one waiter's fault is not another's */ }
-		}
+		settle();
 	};
 }
 
-/** Run this now, or as soon as nothing is holding the screen. */
+// A waiter's turn comes when nothing holds the screen and no dialog is
+// up -- and only once the code that closed the last one has finished:
+// closing one dialog to open the next let the waiting question in
+// between the two, and the next wrote over it (2026-12-27). One at a
+// time, since the first may well open a dialog of its own.
+const dialogUp = () => {
+	const host = typeof document === 'undefined' ? null : document.getElementById('dialog');
+	return !!host && !host.hidden;
+};
+function settle() {
+	if (!waiting.length) return;
+	queueMicrotask(() => {
+		if (claims || !waiting.length || dialogUp()) return;
+		const fn = waiting.shift();
+		try { fn(); } catch { /* one waiter's fault is not another's */ }
+		settle();
+	});
+}
+
+/** Run this now, or as soon as nothing is holding the screen or up on it. */
 export function whenScreenFree(fn) {
-	if (!claims) return fn();
+	if (!claims && !waiting.length && !dialogUp()) return fn();
 	waiting.push(fn);
 	return undefined;
 }
@@ -204,6 +220,7 @@ export function closeDialog() {
 	if (back) back.focus();
 	dialogOpener = null;
 	if (gone) gone();
+	settle();
 }
 
 /** Close without an answer: the backdrop, a Close button, or Escape. */

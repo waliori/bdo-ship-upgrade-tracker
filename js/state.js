@@ -981,7 +981,14 @@ export function migrateView(ns, legacyKey, pick = x => x) {
 	return getView(ns);
 }
 
+// What the sailor measured or set by hand and would have to do again on
+// the next device: the pace, the ration drain, the reset times. Kept in
+// the profile, so they are synced and exported; the preference beside
+// them is this browser's copy, and what a save from before still has.
+const MEASURED = ['sailCal', 'rationCal', 'resetTimes'];
+
 export function getSetting(key, fallback = null) {
+	if (MEASURED.includes(key) && state.profile.measured && key in state.profile.measured) return state.profile.measured[key] ?? fallback;
 	return key in state.settings ? state.settings[key] : fallback;
 }
 
@@ -1546,6 +1553,7 @@ export function setStrategy(item, mode) {
 /** A preference. `silent` skips the listeners, for a caller that is
  *  about to redraw anyway and would otherwise draw twice. */
 export function setSetting(key, value, silent = false) {
+	if (MEASURED.includes(key)) setProfileQuiet('measured', { ...(state.profile.measured || {}), [key]: value });
 	state.settings = { ...state.settings, [key]: value };
 	queue({ settings: { [key]: value } });
 	persist();

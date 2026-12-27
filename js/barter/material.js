@@ -70,6 +70,9 @@ export function matBoardNow() {
 	return V.matBoard;
 }
 
+/** Which material list this is: its day, and when it was last cleared. */
+export const matSig = () => `${matBoardNow().day}|${V.matBoard.freshAt || 0}`;
+
 /* ------------------------------------------------------------------ *
  * the material book: the game's own layouts of the material list
  * ------------------------------------------------------------------ */
@@ -929,6 +932,8 @@ function pickOf(a) {
  */
 export function noteMatUsed(plan, on) {
 	const mb = matBoardNow();
+	// Not onto a list read since the run cast off, as noteUsed.
+	if (on.matOf !== undefined && on.matOf !== matSig()) return;
 	const used = { ...(mb.used || {}) };
 	plan.stops.forEach((s, k) => {
 		if (!s.npcId || !ticked(on.done, s, k, plan.stops)) return;

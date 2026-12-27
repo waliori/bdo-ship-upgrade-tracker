@@ -31,7 +31,7 @@ import { bringUp, patchPaid, restFind, sailLocked } from './cockpit.js';
 import { castOffFx } from './setsail.js';
 import { aboardStock, unloadTo, held, openSheet, shoreAboard } from './hold.js';
 import { fitAboard, refusedSaid, inHoldAt } from '../hold-room.js';
-import { matBoardNow, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
+import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
 import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
@@ -300,7 +300,7 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-mat-clear':
-			V.matBoard = { day: barterKey(), answers: [], on: matBoardNow().on, used: {} };
+			V.matBoard = { day: barterKey(), answers: [], on: matBoardNow().on, used: {}, freshAt: Date.now() };
 			// A refresh deals both lists anew: the trade board goes too.
 			if (!el.dataset.keepParley && !V.sail) V.board = { day: barterKey(), answers: [], own: false, fresh: true, freshAt: Date.now() };
 			// A refresh in game fills the Parley bar again; clearing the
@@ -469,7 +469,7 @@ export function barterAction(act, el, redraw) {
 			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: V.packLog, told: toldOf(V.shownPlan, fromPort()) };
 			// The board it is sailed on, for the record: a board refreshed
 			// before the run is recorded is another board (2026-12-27).
-			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); }
+			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); V.sail.matOf = matSig(); }
 			// The study of the plan cast off, for the run's outcome to go under.
 			// A run laid other than as proposed goes as a study of its own.
 			{ const of = studyOf(V.routes.ids), b = boardNow(); const study = noteLaid(V.shownPlan.laid, of, { layout: b.combo ? b.combo.id : null, day: V.board.day, port: V.port }) || of; if (study) { V.sail.study = study; noteProgress(V.sail, V.shownPlan); } }
