@@ -66,17 +66,17 @@ export const DATA = [
 export const RELEASES = [
 	{
 		id: '1.7.4',
-		name: TT('The storage you pick, a run across the refill'),
+		name: TT('Your bag, and a full check'),
 		date: '2026-12-27',
-		sum: TT('The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.'),
-		blurb: TT('Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.'),
+		sum: TT('Runs use your character’s bag: goods move between the hold and the bag at any wharf, so a later trip rides along instead of a sail home. And everything a full check of the app found is fixed.'),
+		blurb: TT('A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, code and screens, on that player’s own save; every problem found was reproduced before it was fixed.'),
 		thanks: {
 			text: TT('Two players: one sent four reports in a day, one came back to a run the app would not go on with.'),
 			who: [
 				{
 					name: 'ccjmne',
 					said: 'it seems it\'s intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage',
-					did: TT('Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.')
+					did: TT('Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, saw <i>nothing to hand over</i> beside five chests in storage, and found the bag never used. All of it is fixed.')
 				},
 				{
 					name: 'lutta2',
@@ -87,8 +87,22 @@ export const RELEASES = [
 		},
 		sections: [
 			{
+				title: TT('Your bag'),
+				points: [
+					TT('With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.')
+				]
+			},
+			{
 				title: TT('Fixes'),
 				points: [
+					TT('Goods loaded at cast-off and then traded are no longer taken from storage twice and left in the hold as goods you do not have.'),
+					TT('A session in use is renewed instead of ending after 30 days without a word; a sign-out shows in red until you sign in again; a profile other than <i>Main</i> says it is not synced.'),
+					TT('Sync no longer stops after <i>Show me around</i> or on a save the server cannot read, and no longer asks which copy to keep when both are the same.'),
+					TT('To Get no longer sends you to the Central Market for goods no one lists and no one ever sold.'),
+					TT('The material run under way, the rolls count and the Special Barter gauge keep going across the refill and past 60 runs; Undo is no longer stuck on <i>Changed your profile</i>; a run recorded after a new board is read stays on its own board.'),
+					TT('The same ticks lay the same run whatever was ticked before; a climb the hold’s slots shut out says so; a hold too heavy to sail leaves its heaviest goods at the harbour first; a call that is there for an extra unit says what to leave.'),
+					TT('Choosing a way of sailing ticks its chains when none are ticked; a Silver card that sails nothing says your floors keep everything back.'),
+					TT('Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.'),
 					TT('The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.'),
 					TT('A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.'),
 					TT('A material run buys only what the Market lists, and never trades one material you want for another.'),
@@ -1578,9 +1592,10 @@ export const RELEASE = RELEASES[0].id;
 export const CHANGES = [
 	{
 		date: '2026-12-27',
-		title: TT('1.7.4: the storage you pick, a run across the refill'),
+		title: TT('1.7.4: your bag, and a full check'),
 		notes: [
-			TT('<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.')
+			TT('<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.'),
+			TT('<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.')
 		]
 	},
 	{
