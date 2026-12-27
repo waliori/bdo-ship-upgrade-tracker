@@ -3202,7 +3202,7 @@
 	"The hire list wears its figures — the level-10 averages on every row — and a row of chips narrows it to one race or ranks it by a stat; a picker row now wraps instead of trailing off in an ellipsis, so a sailor’s appetite, cargo and ports all read.": "고용 목록이 수치를 입습니다 — 모든 줄에 레벨 10 평균 — 그리고 칩 한 줄이 목록을 한 종족으로 좁히거나 한 수치로 정렬합니다. 선택창의 줄이 이제 말줄임표로 끊기는 대신 줄바꿈되므로, 선원의 식성·화물·항구가 모두 읽힙니다.",
 	"The hire picker names each race once, the pool sorted under four headings instead of fifteen.": "고용 선택창이 각 종족을 한 번씩만 표시하고, 후보를 열다섯이 아니라 네 개 제목 아래로 정렬합니다.",
 	"The hold": "적재량",
-	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo takes the whole run back.": "선창은 이미 체크한 정박지마다 반영됩니다. 기록하면 교섭력, 총 교환 횟수, 퀘스트, 기록이 더해지고, 되돌리기로 항해 전체가 돌아갑니다.",
+	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo brings the run back, its stops ticked.": "선창은 이미 체크한 정박지마다 반영됩니다. 기록하면 교섭력, 총 교환 횟수, 퀘스트, 기록이 더해지고, 되돌리면 체크한 정박지 그대로 항해가 돌아옵니다.",
 	"The hold bar is <b>two columns</b> — what the hull carries, what there is to spend — with a real way into the hold.": "적재량 바는 <b>두 열</b>입니다 — 선체가 나르는 것, 쓸 수 있는 것 — 그리고 적재칸으로 들어가는 진짜 길이 있습니다.",
 	"The hold counted only its weight, so a run could plan more [Level 5] goods than the hull has slots for.": "화물칸은 무게만 셌기 때문에, 항해가 선체의 슬롯보다 많은 [5단계] 교역품을 계획할 수 있었습니다.",
 	"The hold counts its slots": "화물칸이 슬롯을 셉니다",

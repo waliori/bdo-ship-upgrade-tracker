@@ -13,7 +13,7 @@ import { fromPort } from './board.js';
 import { lvTag, parleySpentOf, stopAt, stopNames, parleyNotes } from './cockpit.js';
 import { parleyGuessed, parleyOf } from './plan.js';
 import { legsOf, n1, TIER, ledgerOf } from './route.js';
-import { sailing, ticked, owesCount, unsaid, tripOf, sailedPlan, stopKey } from './sail.js';
+import { sailing, ticked, owesCount, unsaid, tripAsSailed, sailedPlan, stopKey } from './sail.js';
 import { todayHTML, weekHTML } from './today.js';
 import { VOUCHER } from './view.js';
 
@@ -120,7 +120,10 @@ export function resultsHTML() {
 	}
 	const stops = plan.stops;
 	const from = ports.find(p => p.id === on.port) || fromPort();
-	const trip = tripOf(plan, on, from);
+	// Read as the record reads it, against the hold as it cast off: the
+	// shore goods bought at the wharf are out of the Inventory by now, and
+	// were counted as bought a second time.
+	const trip = tripAsSailed(plan, on, from);
 	const prof = barterProfile();
 	const doneN = stops.filter((s, k) => ticked(on.done, s, k, stops)).length;
 	const complete = doneN === stops.length;
@@ -140,7 +143,11 @@ export function resultsHTML() {
 	// The shore goods bought for the run and handed over are given too,
 	// though the Inventory never held them; the silver tile says what
 	// they cost, these say what they were.
-	for (const [k, s] of stops.entries()) if (s.npcId && levelOf(s.give) === null && ticked(on.done, s, k, stops)) gave[s.give] = (gave[s.give] || 0) + Math.round(s.times * s.giveN);
+	// Counted once, as the record counts them: those bought at the wharf
+	// are in the change already.
+	const shore = {};
+	for (const [k, s] of stops.entries()) if (s.npcId && levelOf(s.give) === null && ticked(on.done, s, k, stops)) shore[s.give] = (shore[s.give] || 0) + Math.round(s.times * s.giveN);
+	for (const [g, n] of Object.entries(shore)) gave[g] = Math.max(gave[g] || 0, n);
 	const gained = Object.values(got).reduce((a, n) => a + n, 0);
 	const stocking = (on.goal || V.goal) === 'stock', coining = (on.goal || V.goal) === 'coin', materialing = (on.goal || V.goal) === 'material';
 	const tile = (k, v, sub, cls = '') => `<div><div class="summary-k">${k}</div><div class="summary-v${cls ? ` ${cls}` : ''}">${v}</div><div class="summary-sub">${sub}</div></div>`;
@@ -173,7 +180,7 @@ export function resultsHTML() {
 	// goods cost, said as such, and nothing when none was bought.
 	const receipt = `${materialing && !net ? '' : `<div class="receipt-net"><span>${materialing ? T('Silver spent ashore') : T('Silver, net')}</span><b class="${net < 0 ? 'warn' : 'gold'}">${net ? `${net > 0 ? '+' : '−'}${FC(Math.abs(net))}` : '—'}</b></div>`}
 	${owed || unsoldNote ? `<ul class="receipt-owed">${owed ? `<li><b class="amber">${owed === 1 ? T('{n} island still waits for its count.', { n: owed }) : T('{n} islands still wait for their count.', { n: owed })}</b></li>` : ''}${unsoldNote}</ul>` : ''}
-	<div class="receipt-acts"><span class="panel-sub">${T('The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo takes the whole run back.')}</span><button class="linky danger" data-act="barter-sail-drop" title="${T('Drop the checklist; nothing is recorded')}">${T('Abandon')}</button><button class="act" data-act="barter-record" ${doneN ? '' : 'disabled'} title="${T('The stops done go into the Inventory as one change')}">${T('Record the trip')}</button></div>`;
+	<div class="receipt-acts"><span class="panel-sub">${T('The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo brings the run back, its stops ticked.')}</span><button class="linky danger" data-act="barter-sail-drop" title="${T('Drop the checklist; nothing is recorded')}">${T('Abandon')}</button><button class="act" data-act="barter-record" ${doneN ? '' : 'disabled'} title="${T('The stops done go into the Inventory as one change')}">${T('Record the trip')}</button></div>`;
 	return `<section class="panel"><div class="panel-head"><h2 class="panel-title">${complete ? T('The run, complete') : T('The run so far')}</h2><span class="panel-sub">${timer ? `${T('under way')} ⏱ ${esc(spanText(timer.ran))}` : ''}</span><span class="panel-spacer"></span><button class="linky" data-act="barter-step" data-id="sail">${T('Back to the run')}</button></div><div class="panel-body">${tiles}</div></section>
 		<section class="panel"><div class="panel-head"><h2 class="panel-title">${T('The exchange')}</h2><span class="panel-sub">${complete ? T('what recording will change') : T('so far — only ticked stops count')}</span></div><div class="panel-body">${exchangeHTML(gave, got, { spent: trip.spent, silver: trip.silver, coins, parley: spent, vouchers: drawnSoFar, guessedCoins })}${receipt}</div></section>
 		<section class="panel log-panel"><div class="panel-head"><h2 class="panel-title">${T('Stop by stop')}</h2><span class="panel-sub">${complete ? T('complete') : T('{n} still to go', { n: stops.length - doneN })}</span></div>${log}</section>

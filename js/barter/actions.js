@@ -35,7 +35,7 @@ import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRoll
 import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
-import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, unsyncHold, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, sailedPlan, recordTrip } from './sail.js';
+import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, sailedPlan, recordTrip } from './sail.js';
 import { proposeAsync, redrawSoon } from './search.js';
 import { studyOf, noteLaid } from './study.js';
 import { setStep, restore, persist, persistNamed, flushView } from './view.js';
@@ -545,9 +545,6 @@ export function barterAction(act, el, redraw) {
 			// would land after the Undo and mark the islands traded again.
 			flushView();
 			const label = store.undo();
-			// The stops written into the hold as they were ticked go back
-			// with the rest of the run.
-			if (label && V.lastTrip && V.lastTrip.applied) unsyncHold({ applied: V.lastTrip.applied });
 			V.lastTrip = null;
 			toast(label ? T('Reverted: {what}', { what: label }) : T('Nothing to undo'));
 			return true;

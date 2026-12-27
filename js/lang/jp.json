@@ -3202,7 +3202,7 @@
 	"The hire list wears its figures — the level-10 averages on every row — and a row of chips narrows it to one race or ranks it by a stat; a picker row now wraps instead of trailing off in an ellipsis, so a sailor’s appetite, cargo and ports all read.": "雇用一覧は数値をまとい — 各行にレベル10の平均値が出ます — チップの列で1つの種族に絞ったり、ステータスで並べ替えたりできます。選択行は省略記号で途切れず折り返すようになったので、船員の食欲、積載、寄港地がすべて読めます。",
 	"The hire picker names each race once, the pool sorted under four headings instead of fifteen.": "雇用画面は各種族を1度だけ挙げ、候補は15ではなく4つの見出しの下に並びます。",
 	"The hold": "船倉",
-	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo takes the whole run back.": "船倉はチェックした停泊地ごとにすでに反映されています。記録で交渉力、累積交換回数、クエスト、ログが加わり、元に戻すと航海全体が戻ります。",
+	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo brings the run back, its stops ticked.": "船倉はチェックした停泊地ごとにすでに反映されています。記録で交渉力、累積交換回数、クエスト、ログが加わり、元に戻すと、チェック済みの停泊地のまま航海が戻ります。",
 	"The hold bar is <b>two columns</b> — what the hull carries, what there is to spend — with a real way into the hold.": "船倉バーは<b>2列</b>になりました — 船体が積んでいるもの、使えるもの — そして船倉への本当の入口が付きました。",
 	"The hold counted only its weight, so a run could plan more [Level 5] goods than the hull has slots for.": "船倉は重量しか数えていなかったので、航海が船体のスロット数を超える[5段階]の交易品を計画することがありました。",
 	"The hold counts its slots": "船倉がスロットを数える",

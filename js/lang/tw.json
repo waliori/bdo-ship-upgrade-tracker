@@ -3202,7 +3202,7 @@
 	"The hire list wears its figures — the level-10 averages on every row — and a row of chips narrows it to one race or ranks it by a stat; a picker row now wraps instead of trailing off in an ellipsis, so a sailor’s appetite, cargo and ports all read.": "雇傭列表穿著它的數字 — 每一行都有 10 級平均值 — 而一排標籤可以把它收窄到某一個種族，或按某項屬性排序；選擇器的一行現在會換行，而不是以省略號收尾，所以船員的食性、貨物和港口都讀得到。",
 	"The hire picker names each race once, the pool sorted under four headings instead of fifteen.": "雇傭選擇器為每個種族只命名一次，候選按四個標題而不是十五個來排列。",
 	"The hold": "船艙",
-	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo takes the whole run back.": "船艙已隨每個勾選的停靠點變化。記錄會加上交涉力值、以物易物總數、任務和日誌；復原會收回整趟航程。",
+	"The hold already follows every ticked stop. Recording adds the Parley, Total Barters, the quests and the log; its Undo brings the run back, its stops ticked.": "船艙已隨每個勾選的停靠點變化。記錄會加上交涉力值、以物易物總數、任務和日誌；復原會讓這趟航程回來，停靠點仍是勾選的。",
 	"The hold bar is <b>two columns</b> — what the hull carries, what there is to spend — with a real way into the hold.": "船艙欄是<b>兩列</b> — 船體載什麼、有什麼可花 — 並有一條真正進入船艙的路。",
 	"The hold counted only its weight, so a run could plan more [Level 5] goods than the hull has slots for.": "船艙以前只算重量，所以航次可能規劃出比船體格數還多的 [5階段] 貨物。",
 	"The hold counts its slots": "船艙會計算格數",

@@ -423,7 +423,7 @@ function holdDiff(want, was = NO_HOLD) {
 const intoHold = (item, d) => (levelOf(item) !== null ? (d < 0 ? store.ABOARD : false) : weightOf(item) > 0 ? store.ABOARD : false);
 const holdEmpty = d => !Object.keys(d.delta).length && !d.moves.length;
 /** The trip the ticks come to, read against the hold as it cast off. */
-function tripAsSailed(plan, on, from) {
+export function tripAsSailed(plan, on, from) {
 	return store.readingAsWas(on.applied, () => tripOf(plan, on, from));
 }
 export function syncHold() {
@@ -1016,14 +1016,16 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	// Not onto a board read since: its islands' attempts are their own.
 	if (on.boardOf === undefined || on.boardOf === boardSig()) noteUsed(plan, on);
 	noteMatUsed(plan, on);
-	// Abandoned, the run goes out in the same change as its record, as
-	// abandonRun's does: one Undo brings both back, the run where it
-	// stood. (Recorded, the run is done with; its Undo, on the results
-	// strip, takes the ticks back too.)
+	// The run goes out in the same change as its record, as abandonRun's
+	// does: one Undo -- the results strip's, the toast's or the page's --
+	// brings the run back where it stood, every stop ticked and the hold
+	// with it. Recorded, it used to be gone for good: a Record undone put
+	// the goods back as at cast-off, with no run and nothing to redo
+	// (played on ccjmne's save, 2026-12-27).
 	if (V.writeTimer) { clearTimeout(V.writeTimer); V.writeTimer = null; }
-	if (abandoned) V.sail = null;
+	V.sail = null;
 	const views = { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } };
-	const viewKeys = { [VIEW_NS]: abandoned ? ['sail', 'board', 'matBoard'] : ['board', 'matBoard'] };
+	const viewKeys = { [VIEW_NS]: ['sail', 'board', 'matBoard'] };
 	V.writing = true;
 	let entry;
 	try {
