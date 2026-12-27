@@ -235,6 +235,10 @@ export function silverParts(me, b) {
 	const drain = rationDrain(me);
 	const pkey = JSON.stringify([V.minCoins, V.board.day, b.combo.id, V.board.answers, stock, dock, owned, [...land], o, V.port, V.setOut, V.stash, opts.bag, Object.values(prices).map(x => x.each), me.hold, ship, opts.parley, opts.seen, V.reach, prof.barterCount, aim, ceiling, b.shut, b.rolled || [], V.board.usedFor === b.combo.id ? V.board.used || {} : {}, drain.cal, drain.breezy, opts.quests]);
 	const search = { chains: all, opts, ship, timeCap: afterPreLeg(o.hours), aim };
+	// Nothing worth sailing found: a new sailor, with an empty storage, still
+	// sees a run laid, the first chain's. Not where no chain could be one --
+	// a climb that stops below what a wharf buys, or no Parley for a trade.
+	const standIn = () => (all.length && !sellsNothing(o) && opts.parley.bar >= opts.parley.perTrade ? [all[0].id] : []);
 	// The search goes to the worker and the page draws meanwhile; asked
 	// again when the inputs change, or when an answer is owed and no
 	// request is out for it -- a fill superseded it, or the worker went.
@@ -266,7 +270,7 @@ export function silverParts(me, b) {
 			V.proposed = { ...V.proposed, ...result, working: false };
 			if (V.routesAuto === V.routes.key && !V.sail) {
 				V.routesAuto = '';
-				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
+				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : standIn() };
 				persist();
 			}
 			redrawSoon();
@@ -323,7 +327,7 @@ export function silverParts(me, b) {
 	if (V.sail) V.routesAuto = '';
 	if (!short && !V.proposed.working && V.routesAuto && V.routesAuto === V.routes.key) {
 		V.routesAuto = '';
-		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
+		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : standIn() };
 		persist();
 	}
 	// What each chain pays sailed on its own, for the cards of the Plan step:
@@ -341,7 +345,7 @@ export function silverParts(me, b) {
 	// being found nothing is ticked, and the answer ticks it. A short
 	// trip starts from nothing: the trade to go for is the sailor's.
 	if (V.routes.key !== key) {
-		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : [] };
+		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : standIn() };
 		V.routesAuto = !short && V.proposed.working ? key : '';
 	}
 	// Sent here from To Get: the chains that end at a material the builds
