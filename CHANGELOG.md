@@ -5,6 +5,27 @@ someone who has been away. The same notes are in the app itself, under
 **Menu → What's new** — this file is generated from them by
 `node tools/build-changelog.mjs`, so the two cannot drift apart.
 
+## 1.7.4 — The storage you pick, a run across the refill
+
+*2026-12-27*
+
+Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.
+
+### Asked for by you
+
+Two players: one sent four reports in a day, one came back to a run the app would not go on with.
+
+- **ccjmne** — *“it seems it's intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage”* Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw *nothing to hand over* beside five chests in storage. All four are fixed.
+- **lutta2** — *“running into this screen when restarting the app, any idea how to resume this?”* Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.
+
+### Fixes
+
+- The storage you pick under *Finish the run at* is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.
+- A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.
+- A material run buys only what the Market lists, and never trades one material you want for another.
+- The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.
+- A trade whose goods your stock target keeps says *your floor keeps them*, not *nothing to hand over*.
+
 ## 1.7.3 — Loads you trade, supplies in time
 
 *2026-12-22*

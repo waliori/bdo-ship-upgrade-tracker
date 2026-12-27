@@ -6423,5 +6423,18 @@
 	"★ mate": "★ ผู้ช่วยกัปตัน",
 	"☐ Select": "☐ เลือก",
 	"⚑ Put it on the game's map": "⚑ วางมันบนแผนที่ของเกม",
-	"✓ Selecting": "✓ กำลังเลือก"
+	"✓ Selecting": "✓ กำลังเลือก",
+	"1.7.4: the storage you pick, a run across the refill": "1.7.4: โกดังที่คุณเลือก เที่ยวเรือที่ข้ามการเติม",
+	"<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.": "<b>การแก้ไข</b> แวะเฉพาะโกดังใน <i>จบเที่ยวที่</i>; เที่ยวเรือยังอยู่หลังการเติมรายวัน; การออกเรือหาวัสดุซื้อเฉพาะที่ตลาดวางขายและไม่เอาวัสดุที่ต้องการไปแลกอีกชนิด; รายการวัสดุถามเฉพาะเกาะที่จำนวนการแลกของคุณเปิดแล้ว; การแลกที่พื้นของคุณเก็บไว้จะบอกตามนั้น",
+	"A material run buys only what the Market lists, and never trades one material you want for another.": "การออกเรือหาวัสดุซื้อเฉพาะสิ่งที่ตลาดวางขาย และไม่เอาวัสดุที่คุณต้องการไปแลกกับอีกชนิดเลย",
+	"A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.": "เที่ยวเรือที่กำลังแล่นอยู่ตอนการเติมรายวันยังเป็นเที่ยวเรือบนหน้าจอ ตราบใดที่ยังเก็บกระดานไว้ เมื่อก่อนมันถูกเสนอให้บันทึกได้อย่างเดียว",
+	"A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.": "การแลกที่พื้นของคุณเก็บสินค้าไว้จะบอกว่า <i>พื้นของคุณเก็บไว้</i> ไม่ใช่ <i>ไม่มีอะไรให้ส่งมอบ</i>",
+	"Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.": "ขอให้เก็บทุกอย่างไว้ที่อิลียา ถูกบอกให้ซื้อของที่ตลาดไม่ได้ขาย ถูกถามถึงนาร์โวก่อนจะปลดล็อก และเห็น <i>ไม่มีอะไรให้ส่งมอบ</i> ข้างหีบห้าใบในโกดัง แก้ครบทั้งสี่ข้อแล้ว",
+	"Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.": "ห้ารายงานจากผู้เล่นสองคน ทุกข้อถูกทำซ้ำในแอปก่อนแก้ สี่ข้อในนั้นทำบนเซฟของผู้เล่นเอง",
+	"Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.": "เปิดแอปใหม่แล้วเจอเที่ยวเรือที่แอปไม่ถือว่ากำลังแล่นอยู่แล้ว มีแต่ให้บันทึก ตอนนี้เที่ยวเรือแล่นต่อหลังการเติมรายวันได้ถ้ายังเก็บกระดานไว้",
+	"The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.": "รายการวัสดุถามเฉพาะเกาะที่จำนวนการแลกของคุณเปิดแล้ว บนทุกกระดานที่ยังเป็นไปได้: ไม่มีนาร์โวก่อนแลกครบ 1,000 ครั้ง",
+	"The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.": "โกดังใน <i>จบเที่ยวที่</i> เป็นจุดแวะเดียวนอกจากท่าที่ขนของ; เที่ยวเรือที่แล่นอยู่ตอนการเติมรายวันแล่นต่อ; การออกเรือหาวัสดุซื้อเฉพาะที่ตลาดวางขาย; รายการวัสดุถามเฉพาะเกาะที่จำนวนการแลกเปิดแล้ว; การแลกที่พื้นของคุณเก็บไว้จะบอกตามนั้น",
+	"The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.": "โกดังที่คุณเลือกใน <i>จบเที่ยวที่</i> เป็นโกดังเดียวที่เที่ยวเรือแวะ นอกจากที่ที่ขนของ เที่ยวเรือที่ยึดตามนี้ยาวขึ้นราว 2 % เพื่อเงินเท่าเดิม",
+	"The storage you pick, a run across the refill": "โกดังที่คุณเลือก เที่ยวเรือที่ข้ามการเติม",
+	"Two players: one sent four reports in a day, one came back to a run the app would not go on with.": "ผู้เล่นสองคน: คนหนึ่งส่งรายงานสี่ข้อในวันเดียว อีกคนกลับมาเจอเที่ยวเรือที่แอปไม่ยอมให้แล่นต่อ"
 }

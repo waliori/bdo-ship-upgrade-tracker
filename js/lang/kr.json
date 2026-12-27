@@ -6423,5 +6423,18 @@
 	"★ mate": "★ 부선장",
 	"☐ Select": "☐ 선택",
 	"⚑ Put it on the game's map": "⚑ 게임의 지도에 넣기",
-	"✓ Selecting": "✓ 선택 중"
+	"✓ Selecting": "✓ 선택 중",
+	"1.7.4: the storage you pick, a run across the refill": "1.7.4: 고른 창고, 충전을 넘기는 항해",
+	"<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.": "<b>수정.</b> <i>항해 종료 위치</i>의 창고에만 들릅니다. 일일 충전이 지나도 항해가 유지됩니다. 재료 항해는 거래소에 올라온 것만 사고, 원하는 재료를 다른 재료와 바꾸지 않습니다. 재료 목록은 교환 횟수로 열린 섬만 묻습니다. 하한이 보관하는 교환은 그렇게 표시합니다.",
+	"A material run buys only what the Market lists, and never trades one material you want for another.": "재료 항해는 거래소에 올라온 것만 사고, 원하는 재료를 다른 재료와 바꾸는 일이 없습니다.",
+	"A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.": "일일 충전 때 진행 중이던 항해는 보드를 유지하는 한 화면의 항해로 남습니다. 예전에는 기록하는 것만 가능했습니다.",
+	"A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.": "하한이 물품을 보관하는 교환은 <i>건넬 것 없음</i>이 아니라 <i>하한이 보관</i>이라고 표시합니다.",
+	"Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.": "모든 것을 일리야에 두고 싶다고 했고, 거래소에서 팔지 않는 물품을 사라는 안내를 받았고, 열리지도 않은 나르보를 확인하라는 요청을 받았고, 창고에 상자 다섯 개가 있는데 <i>건넬 것 없음</i>을 봤습니다. 네 가지 모두 수정했습니다.",
+	"Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.": "두 플레이어가 보낸 다섯 건의 보고. 모두 고치기 전에 앱에서 재현했고, 그중 네 건은 본인의 저장 데이터로 확인했습니다.",
+	"Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.": "앱을 다시 열었더니 항해가 진행 중이 아니라 기록할 항해로만 남아 있었습니다. 이제 보드를 유지하면 일일 충전 뒤에도 항해가 이어집니다.",
+	"The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.": "재료 목록은 아직 가능한 모든 보드에서 교환 횟수로 열린 섬만 묻습니다. 교환 1,000회 전에는 나르보가 나오지 않습니다.",
+	"The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.": "<i>항해 종료 위치</i>의 창고가 적재 항구 외에 유일한 기항지가 됩니다. 일일 충전 때 진행 중인 항해는 계속됩니다. 재료 항해는 거래소에 올라온 것만 삽니다. 재료 목록은 교환 횟수로 열린 섬만 묻습니다. 하한이 보관하는 교환은 그렇게 표시합니다.",
+	"The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.": "<i>항해 종료 위치</i>에서 고른 창고가 적재하는 곳을 빼면 항해가 들르는 유일한 창고입니다. 이를 지키는 항해는 같은 은화에 약 2 % 더 깁니다.",
+	"The storage you pick, a run across the refill": "고른 창고, 충전을 넘기는 항해",
+	"Two players: one sent four reports in a day, one came back to a run the app would not go on with.": "두 플레이어: 한 명은 하루에 보고 네 건을 보냈고, 다른 한 명은 앱이 이어 가지 않으려던 항해로 돌아왔습니다."
 }

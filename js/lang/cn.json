@@ -6423,5 +6423,18 @@
 	"★ mate": "★ 副船长",
 	"☐ Select": "☐ 选择",
 	"⚑ Put it on the game's map": "⚑ 把它放到游戏的地图上",
-	"✓ Selecting": "✓ 正在选择"
+	"✓ Selecting": "✓ 正在选择",
+	"1.7.4: the storage you pick, a run across the refill": "1.7.4：你选的仓库，跨过补充的航线",
+	"<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.": "<b>修复。</b>只停靠<i>航线终点</i>选定的仓库；航线跨过每日补充仍然保留；材料航次只买交易所在售的东西，不拿想要的材料去换另一种；材料清单只询问你的交换次数已开放的岛；被下限留住的交换会直接说明。",
+	"A material run buys only what the Market lists, and never trades one material you want for another.": "材料航次只买交易所在售的东西，绝不拿你想要的材料去换另一种。",
+	"A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.": "每日补充时正在进行的航线，只要版面保留，就仍是屏幕上的那条航线。以前它只能被记录下来。",
+	"A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.": "货物被你的下限留住的交换会显示<i>你的下限留住了它们</i>，而不是<i>没有要交出的</i>。",
+	"Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.": "想把东西都放在伊利亚，却被告知去买交易所不卖的东西，还没解锁纳勒柏就被要求去看它，仓库里有五个宝箱却看到<i>没有要交出的</i>。四个问题都已修复。",
+	"Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.": "两位玩家的五份报告。每一份都在修复前于应用中重现，其中四份用的是玩家本人的存档。",
+	"Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.": "重新打开应用时，航线不再算作进行中，只能被记录。现在只要版面保留，航线跨过每日补充也能继续。",
+	"The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.": "材料清单只询问你的交换次数已开放的岛，在每个仍可能的版面上都是如此：交换 1,000 次之前不会再问纳勒柏。",
+	"The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.": "<i>航线终点</i>的仓库是装货港之外唯一的停靠点；每日补充时进行中的航线继续；材料航次只买交易所在售的东西；材料清单只问交换次数已开放的岛；被下限留住的交换会说明。",
+	"The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.": "在<i>航线终点</i>选定的仓库，是航线除装货地之外唯一停靠的仓库。遵守它的航线，为同样的银币大约多花 2 % 的时间。",
+	"The storage you pick, a run across the refill": "你选的仓库，跨过补充的航线",
+	"Two players: one sent four reports in a day, one came back to a run the app would not go on with.": "两位玩家：一位一天内发来四份报告，另一位回来时发现应用不肯继续一条航线。"
 }

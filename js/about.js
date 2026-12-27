@@ -65,6 +65,40 @@ export const DATA = [
  */
 export const RELEASES = [
 	{
+		id: '1.7.4',
+		name: TT('The storage you pick, a run across the refill'),
+		date: '2026-12-27',
+		sum: TT('The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.'),
+		blurb: TT('Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.'),
+		thanks: {
+			text: TT('Two players: one sent four reports in a day, one came back to a run the app would not go on with.'),
+			who: [
+				{
+					name: 'ccjmne',
+					said: 'it seems it\'s intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage',
+					did: TT('Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.')
+				},
+				{
+					name: 'lutta2',
+					said: 'running into this screen when restarting the app, any idea how to resume this?',
+					did: TT('Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.')
+				}
+			]
+		},
+		sections: [
+			{
+				title: TT('Fixes'),
+				points: [
+					TT('The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.'),
+					TT('A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.'),
+					TT('A material run buys only what the Market lists, and never trades one material you want for another.'),
+					TT('The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.'),
+					TT('A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.')
+				]
+			}
+		]
+	},
+	{
 		id: '1.7.3',
 		name: TT('Loads you trade, supplies in time'),
 		date: '2026-12-22',
@@ -1542,6 +1576,13 @@ export const RELEASES = [
 export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
+	{
+		date: '2026-12-27',
+		title: TT('1.7.4: the storage you pick, a run across the refill'),
+		notes: [
+			TT('<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.')
+		]
+	},
 	{
 		date: '2026-12-22',
 		title: TT('1.7.3: loads you trade, supplies in time'),

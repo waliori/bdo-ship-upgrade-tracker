@@ -6423,5 +6423,18 @@
 	"★ mate": "★ 副船長",
 	"☐ Select": "☐ 選択",
 	"⚑ Put it on the game's map": "⚑ ゲームの地図に載せる",
-	"✓ Selecting": "✓ 選択中"
+	"✓ Selecting": "✓ 選択中",
+	"1.7.4: the storage you pick, a run across the refill": "1.7.4：選んだ倉庫、補充をまたぐ航海",
+	"<b>Fixes.</b> Only the storage under <i>Finish the run at</i> is called at; a run kept across the daily refill; a material run buys only what the Market lists and spends no wanted material on another; the material list asks only for islands your barter count opens; a stock target’s trades say it keeps them.": "<b>修正。</b>寄港する倉庫は<i>航海の終点</i>で選んだものだけ。日次の補充をまたいでも航海が続く。素材の航海は取引所に出品されているものだけを買い、欲しい素材を別の素材に替えない。素材リストは交換回数で開いている島だけを尋ねる。下限で保管される交換はそう表示する。",
+	"A material run buys only what the Market lists, and never trades one material you want for another.": "素材の航海は取引所に出品されているものだけを買い、欲しい素材を別の素材に替えることはありません。",
+	"A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.": "日次の補充のときに進行中だった航海は、ボードを残している限り、画面上の航海のままです。以前は記録するしかありませんでした。",
+	"A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.": "下限で品が保管される交換は<i>渡すものなし</i>ではなく<i>下限で保管</i>と表示します。",
+	"Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, and saw <i>nothing to hand over</i> beside five chests in storage. All four are fixed.": "イリヤ島にすべて置きたいと頼み、取引所で売っていない品を買うよう言われ、まだ開いていないナルボ島を確認するよう求められ、倉庫に宝箱が5つあるのに<i>渡すものなし</i>と出た。4つとも修正済み。",
+	"Five reports from two players. Each was reproduced in the app before it was fixed, four of them on the player’s own save.": "2人のプレイヤーからの5件の報告。どれも修正前にアプリで再現し、そのうち4件は本人のセーブで確かめました。",
+	"Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.": "アプリを開き直すと、航海が進行中ではなく記録するだけのものになっていた。ボードを残していれば、航海は日次の補充のあとも続くようになった。",
+	"The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.": "素材リストは、まだありうるどのボードでも、交換回数で開いている島だけを尋ねます。交換1,000回までナルボ島は出ません。",
+	"The storage under <i>Finish the run at</i> is the only call besides where you load; a run under way when the daily refill passes goes on; a material run buys only what the Market lists; the material list asks only for islands your barter count opens; a trade your stock target keeps says so.": "<i>航海の終点</i>の倉庫が積み込み港以外の唯一の寄港先に。日次の補充中の航海は続行。素材の航海は取引所の出品分だけを購入。素材リストは交換回数で開いた島だけを尋ねる。下限で保管される交換はそう表示。",
+	"The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.": "<i>航海の終点</i>で選んだ倉庫が、積み込む場所を除いて航海が寄る唯一の倉庫になります。それに従う航海は、同じシルバーで約2 %長くなります。",
+	"The storage you pick, a run across the refill": "選んだ倉庫、補充をまたぐ航海",
+	"Two players: one sent four reports in a day, one came back to a run the app would not go on with.": "2人のプレイヤー：1人は1日で4件を報告し、もう1人はアプリが続けさせてくれない航海に戻ってきました。"
 }
