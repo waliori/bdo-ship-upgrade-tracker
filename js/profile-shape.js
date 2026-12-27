@@ -7,6 +7,7 @@
 
 import { readOrders, readStock } from './barter-orders.js';
 import { readGetOrders } from './get-plan.js';
+import { countsSince, plus } from './special-barter.js';
 
 /**
  * The profile, keyed and bounded.
@@ -384,8 +385,15 @@ export function readProfile(raw) {
 	if (isProfile(raw.getOrders)) out.getOrders = readGetOrders(raw.getOrders);
 	// The runs sailed: day, silver, cost, trades, Parley, stops -- the
 	// last sixty, for the week's view.
+	let rolled = null;
 	if (Array.isArray(raw.runs)) {
-		const runs = raw.runs.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.day))).slice(-60).map(r => ({
+		const all = raw.runs.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.day)));
+		// The Special Barter gauge counts from the runs: the barters of
+		// those let go here are kept with it, or it froze at sixty runs.
+		const sp = isProfile(raw.special) ? raw.special : null;
+		const gone = all.slice(0, -60);
+		if (sp && Number(sp.since) > 0 && gone.some(r => Number(r.at) > Number(sp.since))) rolled = countsSince(gone, Number(sp.since), sp.skip);
+		const runs = all.slice(-60).map(r => ({
 			day: String(r.day),
 			silver: Math.max(0, Math.floor(Number(r.silver) || 0)),
 			cost: Math.max(0, Math.floor(Number(r.cost) || 0)),
@@ -462,6 +470,10 @@ export function readProfile(raw) {
 		if (skip > 0) sp.skip = Math.min(300, skip);
 		const hand = tiers(raw.special.plus);
 		if (Object.keys(hand).length) sp.plus = hand;
+		// The first run after `since` took its skip with it if it rolled off.
+		if (rolled) delete sp.skip;
+		const gone = tiers(plus(tiers(raw.special.rolled), rolled || {}));
+		if (Object.keys(gone).length) sp.rolled = gone;
 		if (Array.isArray(raw.special.reports)) {
 			const reports = raw.special.reports.slice(-40)
 				.filter(r => isProfile(r) && Number(r.at) > 0)
@@ -583,13 +595,16 @@ const VIEW_LIST = 200;
 // entry of the list". Anything unnamed here gets VIEW_LIST.
 const VIEW_CAPS = {
 	map: {
-		'savedRoutes': 9, 'savedRoutes[].stops': 40,
+		// A saved route is the stops plotted (sixty at most) and the calls
+		// readStash keeps (sixty-four): smaller caps cut the route short.
+		'savedRoutes': 9, 'savedRoutes[].stops': 60,
 		'traces': 20, 'traces[].points': 2000, 'traces[].strokes': 24, 'traces[].strokes[].pts': 2000,
 		'traces[].areas': 12, 'traces[].areas[].pts': 200, 'traces[].texts': 40,
 		'trace.points': 2000, 'trace.strokes': 24, 'trace.strokes[].pts': 2000, 'trace.areas': 12, 'trace.areas[].pts': 200, 'trace.texts': 40,
-		'stops': 60, 'done.ids': 200, 'runTrades': 60, 'runStash': 20
+		'stops': 60, 'done.ids': 200, 'runTrades': 60, 'runStash': 64
 	},
-	timer: {},
+	// A clock's marks, one a stop: as many as a run has (sail-timer.js).
+	timer: { marks: RUN_STOPS, 'base.marks': RUN_STOPS },
 	barter: {
 		'board.answers': 120, 'board.used': 100, 'board.last.ids': 20, 'board.last.isles': 20, 'matBoard.answers': 120, 'matBoard.used': 120, 'wants': 60, 'routes.ids': 40, 'routesOther.ids': 40,
 		// A run's stops are its islands and every wharf, supply, voucher

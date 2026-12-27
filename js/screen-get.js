@@ -28,7 +28,7 @@ import {
 } from './ui-state.js';
 import { shoppingList, waysToGet, yieldOf } from './planner.js';
 import { coinBuyButton } from './coin-shop.js';
-import { PRESETS, DAY_CHOICES, DOING, wayText, groupLegs } from './get-plan.js';
+import { PRESETS, DAY_CHOICES, DOING, wayText, groupLegs, listDraws } from './get-plan.js';
 import { theWay, getOrders, questDoneNow } from './get-way.js';
 import { todayFor, sailToday } from './barter/get-today.js';
 import { openDialog } from './dialogs.js';
@@ -684,7 +684,7 @@ function renderWay(q) {
 		// them.
 		const r = way.refreshes;
 		const draws = g.kind === 'barter' && r
-			? [r.material ? T('{n} draws of the material list', { n: F(Math.ceil(r.material)) }) : '', r.trade ? T('{n} of the trade list', { n: F(Math.ceil(r.trade)) }) : '']
+			? [r.material ? listDraws(Math.ceil(r.material), 'material') : '', r.trade ? listDraws(Math.ceil(r.trade), 'trade') : '']
 				.filter(Boolean).join(T(' and '))
 			: '';
 		const sub = draws ? `${said(meta.sub)} ${T('{draws}, over {days}.', { draws, days: dayWord(way.days) })}` : said(meta.sub);

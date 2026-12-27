@@ -1113,7 +1113,10 @@ export function exportRoute() {
 		calls: stashLive() ? mv.runStash.map(c => ({
 			after: c.i, name: c.name, at: c.at, x: c.x, y: c.y,
 			leaves: c.drops.map(d => ({ item: d.item, n: d.n })),
-			sells: c.sale, silver: c.silver
+			sells: c.sale, silver: c.silver,
+			// What the call is for (a stop of the sailor's own, rations, a
+			// quest to fetch) and the quests handed in there.
+			quests: c.quests || [], why: c.own ? 'own' : c.rations ? 'rations' : c.fetch ? 'fetch' : ''
 		})) : []
 	}, null, 2);
 }
@@ -1156,7 +1159,7 @@ export function importRoute(text) {
 	mv.stops = ids;
 	mv.runTrades = {};
 	mv.runStash = readStash((Array.isArray(data.calls) ? data.calls : [])
-		.map(c => [c.after, c.name, c.at, c.x, c.y, (c.leaves || []).map(d => [d.item, d.n]), c.sells, c.silver]));
+		.map(c => [c.after, c.name, c.at, c.x, c.y, (c.leaves || []).map(d => [d.item, d.n]), c.sells, c.silver, c.quests, c.why]));
 	mv.stopsPick = mv.mapPick || '';
 	mv.startPort = data.start && ports.some(p => p.id === Number(data.start.id)) ? Number(data.start.id) : 0;
 	mv.returnHome = data.returnHome === true;

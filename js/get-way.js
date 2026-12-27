@@ -10,7 +10,7 @@
 
 import { coins } from './sea_coins.js';
 import { falasi } from './falasi_vendor.js';
-import { marketSilver, marketStatus } from './market.js';
+import { marketSilver, marketStatus, marketUnlisted } from './market.js';
 import { items as vendorItems, bulkExchanges } from './vendor_items.js';
 import { quests, cadenceOf } from './quests.js';
 import { forecast, dailyCapacity } from './barter.js';
@@ -61,6 +61,7 @@ export function theWay() {
 			coins,
 			silver: falasi,
 			market: marketSilver(),
+			unlisted: marketUnlisted(),
 			barter: barterData ? (item, qty) => forecast(item, qty, barterData, { ...profile, odds: oddsIndex() }) : null,
 			quests,
 			grounds: groundsFor,

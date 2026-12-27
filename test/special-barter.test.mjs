@@ -57,3 +57,16 @@ test('the profile keeps the gauge bounded, and the digest shares the reports as 
 	assert.deepEqual(digest({ profile: { special: p.special } }).special, [{ 6: 70 }]);
 	assert.equal(readProfile({ special: { junk: 1 } }).special, undefined);
 });
+
+test('runs past the sixty kept still count towards the gauge', async () => {
+	// The profile keeps sixty runs and the gauge recounted from those, so
+	// it stood still from the sixty-first run on.
+	const { readProfile } = await import('../js/profile-shape.js');
+	const since = Date.parse('2026-12-01T00:00:00Z');
+	const stop = { k: 'n', p: 'Isle', g: '[Level 2] Pure Pearl Crystal', i: '[Level 3] Spirit Leaf', t: 2 };
+	const run = k => ({ day: '2026-12-02', at: since + (k + 1) * 3600e3, stops: 1, stops_: [stop] });
+	let p = readProfile({ runs: Array.from({ length: 60 }, (_, k) => run(k)), special: { since, skip: 1 } });
+	for (let k = 60; k < 80; k++) p = readProfile({ ...p, runs: [...p.runs, run(k)] });
+	assert.equal(p.runs.length, 60);
+	assert.deepEqual(plus(countsSince(p.runs, since, p.special.skip), p.special.rolled), { 2: 79 * 2 });
+});

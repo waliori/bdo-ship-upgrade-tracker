@@ -326,3 +326,19 @@ test('live: the real Market still answers in the shape the relay reads', { timeo
 	assert.ok(Object.keys(prices).length + failed === ids.length && Object.keys(prices).length > 0,
 		`the answer was read (${fellBack ? 'second source' : 'api.arsha.io'})`);
 });
+
+test('the page offers no buy price for a good none list and none ever sold', async () => {
+	// The relay prices an unsold good at its base, so plywood the Market
+	// never listed came out "6,000, last sold" in To Get (ccjmne, Dec 2026).
+	const mem = {};
+	globalThis.localStorage ??= { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => delete mem[k] };
+	localStorage.setItem('bdo-tracker/market', JSON.stringify({ region: 'na', at: Date.now(), prices: {
+		Never: { price: 6000, base: 6000, stock: 0, soldAt: 0 },
+		SoldOut: { price: 900, base: 800, stock: 0, soldAt: 5 },
+		Listed: { price: 50, base: 50, stock: 3, soldAt: 0 }
+	} }));
+	const m = await import('../js/market.js');
+	assert.deepEqual(m.marketSilver(), { SoldOut: 900, Listed: 50 });
+	assert.equal(m.marketPrice('Never'), 0);
+	assert.equal(m.marketPrice('SoldOut'), 900);
+});
