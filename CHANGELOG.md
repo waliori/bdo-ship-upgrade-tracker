@@ -20,13 +20,33 @@ Two players: one sent four reports in a day, one came back to a run the app woul
 
 ### Your bag
 
+![Two wharf calls of one run: at the first a figurine goes into the bag, at the second it comes back aboard](docs/media/small/the-bag-at-a-wharf.png)
+
 - With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.
+
+### Climbs that fit your hold
+
+![The same board on a small ship, before and after: 500 million in six trips, then 660 million in four](docs/media/small/a-hold-sized-run.png)
+
+- A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.
+- One of these boards, one ship: 500 million silver became 660 million, in four trips instead of six.
+
+### Go on with a run
+
+![The notice over a run left under way: before, only Record it and let it go; after, Go on with it comes first](docs/media/small/go-on-with-it.png)
+
+- A run whose plan changed under it has a *Go on with it* button, not only record or drop. Undoing a record brings the run back with its stops ticked.
+
+### It says what it is working out
+
+![The top of the page during a search: before, a thin line of light; after, a notice saying Searching for the best runs](docs/media/small/said-while-it-works.png)
+
+- Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.
+- A run still being worked out is drawn faded until its figures are final.
+- The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.
 
 ### Runs
 
-- A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.
-- The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.
-- A run whose plan changed under it has a *Go on with it* button, not only record or drop. Undoing a record brings the run back with its stops ticked.
 - Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.
 - Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.
 

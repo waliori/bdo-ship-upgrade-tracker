@@ -275,6 +275,13 @@ export function payRangeHTML(plan, opts, chosen, edits, seen, coining, stocking,
 	const said = v => (coining ? `${F(Math.round(v))} ${T('coins')}` : FC(Math.round(v)));
 	const most = at((a, b) => b);
 	if (!most) return `<div class="pay-range">${loadingNote(T('Working out the other figures…'))}</div>`;
+	// More paid is more to carry, and the run laid for it can come out below
+	// the one laid at the least: no range to show, then. A most under the
+	// least read as a mistake.
+	if (val(most) < val(plan)) {
+		V.payMemo = { key, html: '' };
+		return '';
+	}
 	// The top rung is capped by its island's attempts, so an island that
 	// pays more below it often buys no more silver -- it leaves more
 	// goods over, carried home or left in storage. Said, or the three

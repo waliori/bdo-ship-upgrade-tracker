@@ -150,7 +150,7 @@ export function loading(label = '', { at = null, by = null, work = false } = {})
 	const btnTimer = btn ? setTimeout(() => { if (marked.has(btn)) btn.classList.add('is-busy'); }, LOADING_DELAY) : null;
 	paint();
 	let done = false;
-	return () => {
+	const stop = () => {
 		if (done) return;
 		done = true;
 		clearTimeout(btnTimer);
@@ -159,6 +159,12 @@ export function loading(label = '', { at = null, by = null, work = false } = {})
 		if (hasDOM) for (const el of els) mark(el, false);
 		paint();
 	};
+	stop.say = text => {
+		if (done || !text || text === wait.label) return;
+		wait.label = text;
+		paint();
+	};
+	return stop;
 }
 
 /**
@@ -177,11 +183,13 @@ export async function whileLoading(work, label = '', where = {}) {
 
 // The calculations out, by name: each asked for and ended by its own state.
 const works = new Map();
-/** A calculation under way, or over: `on` as often as it is asked, once. */
+/** A calculation under way, or over: `on` as often as it is asked, once,
+ *  its words moved on when they say how far it has got. */
 export function working(name, on, label = '') {
 	const was = works.get(name);
 	if (on && !was) works.set(name, loading(label, { work: true }));
-	else if (!on && was) { works.delete(name); was(); }
+	else if (on) was.say(label);
+	else if (was) { works.delete(name); was(); }
 }
 
 /**

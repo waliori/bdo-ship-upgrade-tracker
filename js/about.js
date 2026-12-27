@@ -88,16 +88,42 @@ export const RELEASES = [
 		sections: [
 			{
 				title: TT('Your bag'),
+				media: 'docs/media/small/the-bag-at-a-wharf.png',
+				alt: TT('Two wharf calls of one run: at the first a figurine goes into the bag, at the second it comes back aboard'),
 				points: [
 					TT('With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.')
 				]
 			},
 			{
-				title: TT('Runs'),
+				title: TT('Climbs that fit your hold'),
+				media: 'docs/media/small/a-hold-sized-run.png',
+				alt: TT('The same board on a small ship, before and after: 500 million in six trips, then 660 million in four'),
 				points: [
 					TT('A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.'),
-					TT('The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.'),
-					TT('A run whose plan changed under it has a <i>Go on with it</i> button, not only record or drop. Undoing a record brings the run back with its stops ticked.'),
+					TT('One of these boards, one ship: 500 million silver became 660 million, in four trips instead of six.')
+				]
+			},
+			{
+				title: TT('Go on with a run'),
+				media: 'docs/media/small/go-on-with-it.png',
+				alt: TT('The notice over a run left under way: before, only Record it and let it go; after, Go on with it comes first'),
+				points: [
+					TT('A run whose plan changed under it has a <i>Go on with it</i> button, not only record or drop. Undoing a record brings the run back with its stops ticked.')
+				]
+			},
+			{
+				title: TT('It says what it is working out'),
+				media: 'docs/media/small/said-while-it-works.png',
+				alt: TT('The top of the page during a search: before, a thin line of light; after, a notice saying Searching for the best runs'),
+				points: [
+					TT('Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.'),
+					TT('A run still being worked out is drawn faded until its figures are final.'),
+					TT('The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.')
+				]
+			},
+			{
+				title: TT('Runs'),
+				points: [
 					TT('Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.'),
 					TT('Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.')
 				]

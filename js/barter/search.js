@@ -86,7 +86,8 @@ function searchLight() {
 	// tab to be drawn again, and a pill left up over another tab for a
 	// search nobody has asked to resume would never go.
 	working('search', Boolean(V.pending && !V.pending.here), T('Searching for the best runs…'));
-	working('ways', Boolean(st && st.busy), T('Working out each way of sailing…'));
+	const of = st ? st.res.size + st.queue.length + (st.busy ? 1 : 0) : 0;
+	working('ways', Boolean(st && st.busy), T('Comparing the ways of sailing: {n} of {of}…', { n: st ? st.res.size + 1 : 0, of }));
 }
 
 function dropWorker() {
@@ -133,7 +134,7 @@ function presetNext() {
 	};
 	st.busy = true;
 	searchLight();
-	const onPage = () => workHere(T('Working out each way of sailing…'), () => done(answer({ ...job.args, budgetMs: 150, light: true })));
+	const onPage = () => workHere(T('Comparing the ways of sailing…'), () => done(answer({ ...job.args, budgetMs: 150, light: true })));
 	const w = presetWorkerOf();
 	if (!w) { onPage(); return; }
 	w.onmessage = evt => done(evt.data && evt.data.result);
@@ -256,7 +257,7 @@ export function expectedBest(me, b, prof) {
 	// more. The figure fills in when it is ready.
 	if (V.expected.pending !== key) {
 		V.expected.pending = key;
-		working('layouts', true, T('Weighing every layout still possible…'));
+		working('layouts', true, T('Weighing the layouts still possible: {n} of {of}…', { n: 1, of: b.standing.length }));
 		setTimeout(() => {
 			if (V.expected.pending === key) expectedNow(me, b, prof, key);
 		}, 60);
@@ -307,7 +308,10 @@ function expectedNow(me, b, prof, key) {
 		weight += w;
 		if (!failed && v < min) min = v;
 		if (!failed && v > max) { max = v; best = top ? { id: combo.id, what: `${top.ids.length === 1 ? T('{n} chain, {silver}', { n: top.ids.length, silver: FC(Math.round(top.value)) }) : T('{n} chains, {silver}', { n: top.ids.length, silver: FC(Math.round(top.value)) })}${top.hours ? ` ${T('in ≈ {time}', { time: fmtRange(top.hours * 3600 * 0.9, top.hours * 3600 * 1.1) })}` : ''}` } : null; }
-		if (--left > 0 || V.expected.pending !== key) return;
+		if (--left > 0 || V.expected.pending !== key) {
+			if (V.expected.pending === key) working('layouts', true, T('Weighing the layouts still possible: {n} of {of}…', { n: asks.length - left + 1, of: asks.length }));
+			return;
+		}
 		V.expected = { key, pending: '', value: { n: b.standing.length, mean: weight ? sum / weight : 0, min: min === Infinity ? 0 : min, max: max === -Infinity ? 0 : max, best } };
 		working('layouts', false);
 		redrawSoon();
