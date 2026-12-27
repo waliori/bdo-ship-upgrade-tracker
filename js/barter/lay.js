@@ -1,9 +1,9 @@
 // The run for the chains ticked: which planner lays it, and on which thread.
 //
-// A dozen islands are laid between two frames. Fifty take five to ten
-// seconds of search, and the page used to stand still for all of it --
-// at a tick, at a good packed, and once a card under How to sail it
-// (2026-12-27). So a long one is drawn at once from a quick laying, marked
+// A few islands are laid between two frames. A dozen take a second, fifty
+// ten, and the page used to stand still for all of it -- at a tick, at a
+// good packed, and once a card under How to sail it, five of them, at every
+// press under sail: six seconds a stop on Asteli's save (2026-12-27). So a long one is drawn at once from a quick laying, marked
 // `rough`, while a worker of its own lays it in full; the answer is kept
 // and the tab drawn again. Where there is no worker it is laid here, as
 // before. (Under sail the checklist is the run cast off, planOfSail: no

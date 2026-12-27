@@ -331,7 +331,7 @@ test('a long run is asked of the worker, and what it answers is the run the page
 		c.rungs.forEach(r => on.add(r.npcId));
 		many.push(c);
 	}
-	assert.ok(on.size > 12, `${on.size} islands`);
+	assert.ok(on.size > 5, `${on.size} islands`);
 	const opts = { ...base, chosen: many, byHand: true };
 	const asked = askOf(opts);
 	assert.equal(asked.long, true);

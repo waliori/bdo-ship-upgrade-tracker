@@ -708,7 +708,8 @@ export function silverParts(me, b) {
 		const ready = V.presetState.res.has(p.id) || own;
 		const best = V.presetState.res.has(p.id) ? V.presetState.res.get(p.id) : V.proposed.best;
 		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: sellsNothing(o) ? T('nothing sails this way: your climb stops below the level a wharf buys') : shutByFloor.length && !stocking ? T('nothing sails this way: your floors keep back all you hold of a level') : T('nothing sails this way today') };
-		if (handPicked) {
+		// Not under sail: the way is chosen, and the checklist is on the page.
+		if (handPicked && !sailing()) {
 			// Laid once for these inputs and kept: a press on the way --
 			// Arrived, Traded -- draws the tab again, and laying the run
 			// for every card each time stalled the page under the ship.

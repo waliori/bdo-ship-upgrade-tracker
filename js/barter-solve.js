@@ -720,9 +720,10 @@ export function solveRun(opts0 = {}) {
 	return { ...runOf(I, edited, how), skippedWhole, laid };
 }
 
-// A dozen islands are searched in under half a second; past it the search is
-// seconds, and is not made on the page's thread (js/barter/lay.js).
-const LONG = 12;
+// A few islands are searched between two frames; past them the search takes a
+// second or more in a browser -- a dozen islands on a small hold with a bag,
+// a second and a half -- and is not made on the page's thread (js/barter/lay.js).
+const LONG = 5;
 /** What `solveRun` would be asked with these options: a key for the answer,
  *  the day, and whether it is a long search -- the plan not known, or known
  *  and more aboard than it was laid with. */
