@@ -198,7 +198,10 @@ const PAGE = 1000, WORKER = 4000;
  * The plan as it will be sailed, its stops tried in every other place: one
  * to three together, islands and wharf calls alike, either way round, and
  * the shorter way kept while the run gives up nothing -- what it earns and
- * fills, the trades, the quests, the cost, and no load brought back. The
+ * fills, the trades, the quests, the cost, and no load brought back. The run
+ * still ends at its wharf, unloaded: its last call moved up the way saved two
+ * minutes and left the last islands' goods in the hold, on a quarter of the
+ * real days (2026-12-27). The
  * passes before it lay the calls afresh round every island they move, and so
  * never see the plan's own calls in another order: of 1,513 plans laid on the
  * real days, 681 had such a way, 8 min shorter at the middle (2026-12-02).
@@ -210,8 +213,8 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 	// of a way that could still be the shorter one.
 	const look = (p, than) => {
 		const e = robustEval(I, p), dealt = new Set(e.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at)), cost = e.cost || 0;
-		const t = { earn: e.f + cost - (must.filter(id => !dealt.has(id)).length + (e.run.deviations.starved || 0)) * MISSED, cost, trades: e.run.trades, waste: e.run.pointless, dealt, off: 0, hours: e.T };
-		if (than && !(t.hours < than.hours - 1 / 120 && t.earn >= than.earn - 1e-6 && t.cost <= than.cost + 1e-6 && t.trades >= than.trades
+		const t = { earn: e.f + cost - (must.filter(id => !dealt.has(id)).length + (e.run.deviations.starved || 0)) * MISSED, cost, trades: e.run.trades, waste: e.run.pointless, dealt, off: 0, hours: e.T, left: Object.entries(e.run.hold).reduce((a, [g, n]) => a + (I.goods[g] && I.goods[g].level > 0 ? n : 0), 0) };
+		if (than && !(t.hours < than.hours - 1 / 120 && t.earn >= than.earn - 1e-6 && t.cost <= than.cost + 1e-6 && t.trades >= than.trades && t.left <= than.left + 1e-6
 			&& Object.keys(than.waste).every(k => t.waste[k] <= than.waste[k]) && [...than.dealt].every(id => dealt.has(id)))) return null;
 		const q = questsOn(I, e.run);
 		if (q) { t.off = q.off; t.hours += q.hours; }
@@ -226,9 +229,10 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 		const V = plan.visits, moves = [];
 		const way = vs => { let d = 0, from = 'start'; for (const v of vs) { d += gap(from, v.at); from = v.at; } return d; };
 		const now = way(V);
-		for (let len = 1; len <= 3; len++) for (let i = 0; i + len <= V.length; i++) {
+		const last = V.length && !I.stations.some(s => s.id === V[V.length - 1].at) ? 1 : 0;
+		for (let len = 1; len <= 3; len++) for (let i = 0; i + len <= V.length - last; i++) {
 			const rest = [...V.slice(0, i), ...V.slice(i + len)], b = V.slice(i, i + len);
-			for (let j = 0; j <= rest.length; j++) for (const blk of len > 1 ? [b, b.slice().reverse()] : [b]) {
+			for (let j = 0; j <= rest.length - last; j++) for (const blk of len > 1 ? [b, b.slice().reverse()] : [b]) {
 				if (j === i && blk === b) continue;
 				const visits = oneStop(I, [...rest.slice(0, j), ...blk, ...rest.slice(j)]), d = way(visits);
 				if (d < now - 1) moves.push({ visits, d, key: `${V[i - 1] ? V[i - 1].at : ''}|${blk.map(v => v.at)}|${rest[j - 1] ? rest[j - 1].at : ''}|${rest[j] ? rest[j].at : ''}` });
@@ -519,7 +523,8 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 			stops.push({ wharf: { name: wharf.name, at: wharf.at, x: wharf.x, y: wharf.y }, dropped: [], loads: [], weightAfter: e.W, chain: chainNow, refill: true, fixed: true });
 			continue;
 		}
-		const stop = { wharf, dropped: [], weightAfter: e.W, chain: chainNow };
+		// A supply wharf keeps no storage: only the bag and the hold there.
+		const stop = { wharf, dropped: [], weightAfter: e.W, chain: chainNow, ...(e.kind === 'supply' ? { bagOnly: true } : {}) };
 		const items = Object.entries(e.sold).map(([item, n]) => ({ item, n, total: n * sellOf(item) }));
 		if (items.length) {
 			stop.sale = { n: items.reduce((a, x) => a + x.n, 0), total: items.reduce((a, x) => a + x.total, 0), levels: [...new Set(items.map(x => levelOf(x.item)))].sort((a, b) => b - a), items };

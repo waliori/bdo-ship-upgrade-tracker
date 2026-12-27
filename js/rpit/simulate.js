@@ -95,9 +95,15 @@ export function planPolicy(plan) {
 			// climb the plan still means to make.
 			if (v.sell === 'spare') {
 				out.sell = {};
-				for (const g of new Set([...state.h.keys(), ...state.bag.keys()])) if (I.goods[g] && I.goods[g].p > 0 && extra(g) > 1e-9) out.sell[g] = extra(g);
+				for (const g of new Set([...state.h.keys(), ...state.bag.keys()])) if (I.goods[g] && I.goods[g].p > 0 && extra(g) > 1e-9) {
+					// What a floor keeps back is not sold, and is left with the
+					// spare below: neither, it rode in the hold to the end.
+					const n = Math.min(extra(g), state.spendable(g));
+					if (n > 1e-9) out.sell[g] = n;
+				}
 			}
-			const selling = out.sell === 'all' ? g => I.goods[g].p > 0 : g => !!(out.sell && out.sell[g]);
+			const selling = out.sell === 'all' ? g => I.goods[g].p > 0 : () => false;
+			const sold = g => (out.sell && out.sell !== 'all' && out.sell[g]) || 0;
 			if (v.drop === 'spare') {
 				out.drop = {};
 				// The weighed hold's goods too: one an island may have paid a
@@ -107,7 +113,7 @@ export function planPolicy(plan) {
 				const allowed = I.rules.dropPolicy !== 'home_only' || v.at === I.rules.home;
 				for (const g of new Set([...state.h.keys(), ...state.hw.keys(), ...state.bag.keys()])) {
 					if (!I.goods[g] || !I.goods[g].level || selling(g)) continue;
-					const x = extra(g);
+					const x = extra(g) - sold(g);
 					if (x > 1e-9) out.drop[g] = x;
 					else if (allowed && x > -1e-9 && (state.hw.get(g) || 0) > (state.h.get(g) || 0) + 1e-9) out.drop[g] = 0;
 				}
@@ -267,7 +273,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 		storages, bag, visited: new Set(), step: 0, log: [], pool: R0 ? (R0.start ?? R0.full) : Infinity,
 		// What the islands sailed to were seen to pay: a policy may read
 		// an island's payout once it has been there, and not before.
-		revealed: new Map()
+		revealed: new Map(), spendable
 	};
 	const dev = { refusedOverDeal: 0, clampedAttempts: 0, refusedDrop: 0, refusedSell: 0, refusedLoad: 0, revisited: 0, stuck: 0, startLate: 0, starved: 0, belowReserve: 0 };
 	let trades = 0, calls = 0, distance = 0, parleyUsed = 0, refills = 0, eaten = 0;

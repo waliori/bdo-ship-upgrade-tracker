@@ -364,3 +364,17 @@ test('without a worker the search answers from its starts alone, soon', async ()
 	assert.ok(light.best && light.best.value > 0);
 	assert.ok(full.best.value >= light.best.value - 1e-6);
 });
+
+test('a run ends at its wharf with nothing of it left in the hold: shortened, it still unloads (2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const { newPropose } = await import('../js/barter-solve.js');
+	for (const layout of ['13', '16', '34', '7A']) {
+		const S = setupOf({ layout, start: 'Iliya Island', home: 'Iliya Island', hold: 11500, pace: 'fast', storage: 'auto', rations: false });
+		const targets = { 1: 40, 2: 40, 3: 40, 4: 40 }, held = Object.entries(S.app.opts.dock);
+		const best = newPropose({ ...S.app.opts, orders: { ...S.app.opts.orders, sell: 5 }, aim: { kind: 'fill', targets, held } }, S.app.chainsAll).best;
+		if (!best) continue;
+		const last = best.run.stops[best.run.stops.length - 1];
+		assert.ok(last.wharf, `layout ${layout} ends at ${last.npc}`);
+		assert.deepEqual(best.run.kept.map(k => k.item), [], `layout ${layout}`);
+	}
+});
