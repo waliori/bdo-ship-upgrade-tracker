@@ -356,6 +356,11 @@ export function pinnedHTML(b) {
  * the board, with the layout they were traded on, until the board is
  * refreshed; and a run stopped part-way is kept too, to be continued.
  */
+/** Which board this is: its first day and when it was said refreshed.
+ *  The refill rolling the day forward keeps it; "Refreshed in game"
+ *  does not. */
+export const boardSig = () => `${V.board.since || V.board.day}|${V.board.freshAt || 0}`;
+
 export function noteUsed(plan, on) {
 	const b = boardNow();
 	if (!b.combo) return;
@@ -514,7 +519,7 @@ export function boardPaid() {
 	// Read only: it is asked while the plan is drawn, which must not
 	// reset a board or save anything.
 	const out = {};
-	for (const a of [...(V.board.answers || []), ...(V.matBoard.day === barterKey() ? V.matBoard.answers || [] : [])]) if (a.paid > 0) out[a.npcId] = a.paid;
+	for (const a of [...(V.board.answers || []), ...(V.matBoard.day === barterKey() || (V.sail && V.sail.goal === 'material') ? V.matBoard.answers || [] : [])]) if (a.paid > 0) out[a.npcId] = a.paid;
 	return out;
 }
 

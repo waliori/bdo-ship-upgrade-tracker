@@ -1328,21 +1328,43 @@ export function putAway(town, from = CARRIED) {
  */
 export function applyTrip({ delta = {}, moves = [], profile = null, label = T('Sailed a run'), at = false, viewKeys = null } = {}) {
 	const entries = Object.entries(delta).filter(([, d]) => Number(d));
-	return commit('trip', label, () => {
-		// `at` names the place a good comes off first, or goes onto: the
-		// ship's hold, for a stop ticked on a run under way. A function
-		// answers it good by good.
-		for (const [item, d] of entries) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
-		const stash = { ...(state.profile.stash || {}) };
-		for (const m of moves) {
-			const qty = Math.min(Math.floor(Number(m.n) || 0), m.from === '' ? Math.max(0, getStock(m.item) - Object.values(stash[m.item] || {}).reduce((a, b) => a + b, 0)) : ((stash[m.item] || {})[m.from] || 0));
-			if (qty <= 0 || m.from === m.to) continue;
+	// Moves as far as the stash allows; what could not be made yet is
+	// handed back.
+	const shift = list => {
+		const stash = { ...(state.profile.stash || {}) }, rest = [];
+		for (const m of list) {
+			const want = Math.floor(Number(m.n) || 0);
+			const qty = Math.min(want, m.from === '' ? Math.max(0, getStock(m.item) - Object.values(stash[m.item] || {}).reduce((a, b) => a + b, 0)) : ((stash[m.item] || {})[m.from] || 0));
+			if (m.from === m.to) continue;
+			if (qty < want) rest.push({ ...m, n: want - Math.max(0, qty) });
+			if (qty <= 0) continue;
 			const towns = { ...(stash[m.item] || {}) };
 			if (m.from !== '') { towns[m.from] = (towns[m.from] || 0) - qty; if (towns[m.from] <= 0) delete towns[m.from]; }
 			if (m.to !== '') towns[m.to] = (towns[m.to] || 0) + qty;
 			if (Object.keys(towns).length) stash[m.item] = towns; else delete stash[m.item];
 		}
-		state.profile = readProfile({ ...state.profile, stash, ...(profile || {}) });
+		state.profile = readProfile({ ...state.profile, stash });
+		return rest;
+	};
+	return commit('trip', label, () => {
+		// Goods taken out of a storage or the bag first (2026-12-27): a
+		// load at cast off, or out of the bag at a wharf, is aboard before
+		// the stop hands it over, sells it or drops it. Read the other way
+		// round, the hand-over found the hold empty and came off the
+		// storage, and the load then took the same goods off it again --
+		// the storage short twice over, the hold holding goods traded away.
+		const all = moves.map((m, i) => ({ ...m, i }));
+		const early = m => m.from !== '' && m.from !== ABOARD;
+		const late = shift(all.filter(early));
+		// `at` names the place a good comes off first, or goes onto: the
+		// ship's hold, for a stop ticked on a run under way. A function
+		// answers it good by good.
+		for (const [item, d] of entries) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
+		// The rest after the counts, in the trip's order: goods received
+		// are dropped or bagged, and a load short of goods put there
+		// earlier on the way is made now.
+		shift([...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i));
+		state.profile = readProfile({ ...state.profile, ...(profile || {}) });
 	}, viewKeys ? { viewKeys } : null);
 }
 

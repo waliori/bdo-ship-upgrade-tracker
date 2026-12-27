@@ -119,7 +119,9 @@ export function assumedRolls(combo, answers = V.board.answers) {
  */
 export function noteRolls(combo, answers = V.board.answers) {
 	if (!combo || (!combo.rolls && !combo.pools) || combo.own) return;
-	const day = barterKey();
+	// The board's own day, its first: a board kept across the refill is
+	// the same board, and its rolls were counted already (2026-12-27).
+	const day = V.board.since || V.board.day || barterKey();
 	const all = { ...(store.getProfile('rolls', {}) || {}) };
 	let changed = false;
 	for (const a of answers) {
@@ -136,7 +138,9 @@ export function noteRolls(combo, answers = V.board.answers) {
 		all[key] = { day, pick: keyOf(o), seen: Object.fromEntries(Object.entries(seen).filter(([, n]) => n > 0)) };
 		changed = true;
 	}
-	if (changed) store.setProfile('rolls', Object.fromEntries(Object.entries(all).slice(-400)));
+	// Quiet: it is noted from inside the draw, and an Undo entry no one
+	// made sat on top of the sailor's own.
+	if (changed) store.setProfileQuiet('rolls', Object.fromEntries(Object.entries(all).slice(-400)));
 }
 
 /** The strip's chip: how many rolls are still to say, or that all are. */

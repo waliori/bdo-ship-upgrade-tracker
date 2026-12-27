@@ -303,3 +303,12 @@ test('a hushed clock is shown and never rings; the hush lifted, what fell due ri
 	assert.ok(notes > before, 'lifted, the stop that fell due rings, as for a tab that slept');
 	stopTimer();
 });
+
+test('a run of more than forty stops keeps every mark, and the clock ends at its last', () => {
+	const marks = Array.from({ length: 45 }, (_, i) => ({ at: (i + 1) * 60, label: `stop ${i}`, hold: 10, k: i }));
+	assert.equal(startTimer(45 * 60, 'big run', marks, 45), 45 * 60, 'set for the whole run');
+	const t = timerNow();
+	assert.equal(t.marks.length, 45, 'read back with every mark');
+	assert.equal(t.base.marks.length, 45);
+	stopTimer();
+});

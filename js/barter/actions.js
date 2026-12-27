@@ -25,7 +25,7 @@ import { toast, openDialog, closeDialog } from '../dialogs.js';
 import { cheer } from '../cheer.js';
 import { V, STEPS } from './state.js';
 import { timerAction, timerState, timerNow, startTimer, stopTimer, passedStop, arrivedAt, spanText } from '../sail-timer.js';
-import { fromPort, setOutPort, sailCal, itemNow, readWindow, takeFleetBoard, openBook, tellTheFleet, pickOffer, pickIsland, showGated, pickAnyIsland, boardNow, boardPaid } from './board.js';
+import { fromPort, setOutPort, sailCal, itemNow, readWindow, takeFleetBoard, openBook, tellTheFleet, pickOffer, pickIsland, showGated, pickAnyIsland, boardNow, boardPaid, boardSig } from './board.js';
 import { openRolls } from './rolls.js';
 import { bringUp, patchPaid, restFind, sailLocked } from './cockpit.js';
 import { castOffFx } from './setsail.js';
@@ -467,6 +467,9 @@ export function barterAction(act, el, redraw) {
 			const rec = sailRecord(V.shownPlan), paid = boardPaid();
 			const known = Object.fromEntries(rec.stops.filter(s => s.npcId && paid[s.npcId] && rangeOf(s).hi > rangeOf(s).lo).map(s => [s.npcId, paid[s.npcId]]));
 			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: V.packLog, told: toldOf(V.shownPlan, fromPort()) };
+			// The board it is sailed on, for the record: a board refreshed
+			// before the run is recorded is another board (2026-12-27).
+			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); }
 			// The study of the plan cast off, for the run's outcome to go under.
 			// A run laid other than as proposed goes as a study of its own.
 			{ const of = studyOf(V.routes.ids), b = boardNow(); const study = noteLaid(V.shownPlan.laid, of, { layout: b.combo ? b.combo.id : null, day: V.board.day, port: V.port }) || of; if (study) { V.sail.study = study; noteProgress(V.sail, V.shownPlan); } }

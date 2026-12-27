@@ -19,7 +19,7 @@ import { cheer } from '../cheer.js';
 import { V } from './state.js';
 import { stopTimer, passedStop, timerNow } from '../sail-timer.js';
 import { noteSailed } from './study.js';
-import { boardNow, fromPort, itemNow, noteUsed } from './board.js';
+import { boardNow, boardSig, fromPort, itemNow, noteUsed } from './board.js';
 import { noteMatUsed } from './material.js';
 import { bringUp, stopAt, stopNames, cockpitHTML } from './cockpit.js';
 import { planSheetHTML, parleyOf, ordersNow } from './plan.js';
@@ -610,7 +610,7 @@ export function sailRecord(plan) {
 		? { npcId: x.npcId, npc: x.npc, give: x.give, giveText: x.giveText, giveN: num(x.giveN), item: x.item, recv: num(x.recv), recvMin: num(x.recvMin), recvMax: num(x.recvMax), rangeMin: num(x.rangeMin ?? x.recvMin), rangeMax: num(x.rangeMax ?? x.recvMax), recvText: x.recvText, times: num(x.times), parley: num(x.parley), weightAfter: num(x.weightAfter), level: num(x.level), chain: num(x.chain), quests: questsOf(x) }
 		: x.wait ? { wait: num(x.wait), waitAt: x.waitAt, weightAfter: num(x.weightAfter), chain: num(x.chain) }
 		: x.quest ? { quest: true, hunt: x.hunt ? String(x.hunt) : null, place: { name: x.place.name, who: x.place.who || '', x: num(x.place.x), y: num(x.place.y) }, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x) }
-			: { wharf: { name: x.wharf.name, at: x.wharf.at, x: num(x.wharf.x), y: num(x.wharf.y) }, dropped: (x.dropped || []).map(d => ({ item: d.item, n: num(d.n) })), loads: (x.loads || []).map(l => ({ item: l.item, n: num(l.n) })), ...(x.toBag ? { toBag: x.toBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.fromBag ? { fromBag: x.fromBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), sale: x.sale ? { n: num(x.sale.n), total: num(x.sale.total), levels: (x.sale.levels || []).map(num), items: (x.sale.items || []).map(i => ({ item: i.item, n: num(i.n), total: num(i.total) })) } : null, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x), ...(x.refill ? { refill: true } : {}), ...(x.onWay ? { onWay: { secs: num(x.onWay.secs), added: num(x.onWay.added), slots: num(x.onWay.slots), lt: num(x.onWay.lt), more: num(x.onWay.more) } } : {}) }), ...poolOf(x), ...slotsOf(x) }));
+			: { wharf: { name: x.wharf.name, at: x.wharf.at, x: num(x.wharf.x), y: num(x.wharf.y) }, dropped: (x.dropped || []).map(d => ({ item: d.item, n: num(d.n) })), loads: (x.loads || []).map(l => ({ item: l.item, n: num(l.n) })), ...(x.toBag ? { toBag: x.toBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.fromBag ? { fromBag: x.fromBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.shed ? { shed: x.shed.map(d => ({ item: d.item, n: num(d.n) })) } : {}), sale: x.sale ? { n: num(x.sale.n), total: num(x.sale.total), levels: (x.sale.levels || []).map(num), items: (x.sale.items || []).map(i => ({ item: i.item, n: num(i.n), total: num(i.total) })) } : null, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x), ...(x.refill ? { refill: true } : {}), ...(x.onWay ? { onWay: { secs: num(x.onWay.secs), added: num(x.onWay.added), slots: num(x.onWay.slots), lt: num(x.onWay.lt), more: num(x.onWay.more) } } : {}) }), ...poolOf(x), ...slotsOf(x) }));
 	const legs = legsOf(plan.stops);
 	const book = ledgerOf(plan.stops, legs);
 	return {
@@ -929,10 +929,10 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	const runs = [...(store.getProfile('runs', []) || []), {
 		day: barterKey(), at: Date.now(), silver: trip.silver, cost: trip.spent || Math.round(plan.cost || 0), net: trip.silver - (trip.spent || 0), trades: trip.trades, parley: parleySpent, coins: Math.round(trip.delta[COIN] || 0), vouchers: drawnOn,
 		stops: on.done.length, goal: on.goal || V.goal, item: on.goal ? on.item || '' : V.goal === 'material' ? itemNow() || '' : '',
-		load: moved(-1, SILVER), got: moved(1, SILVER), layout: (boardNow().combo || {}).id || '',
+		load: moved(-1, SILVER), got: moved(1, SILVER), layout: on.layout !== undefined ? on.layout : (boardNow().combo || {}).id || '',
 		time: on.time || '', port: from ? from.name : '', chains: (on.chains || []).map(c => c.name).slice(0, 12), stops_: stopsLog,
 		...(() => { const isles = []; let done = 0; plan.stops.forEach((s, k) => { if (ticked(on.done, s, k, plan.stops)) done++; if (s.npcId && Number.isFinite(s.chain)) (isles[s.chain] = isles[s.chain] || []).push(s.npcId); }); return done < plan.stops.length ? { cont: { ids: V.routes.ids.slice(0, 20), isles: isles.filter(Boolean), done, all: plan.stops.length } } : {}; })()
-	}].slice(-60);
+	}];
 	// What the islands were seen to pay goes into the record, so the
 	// counting can follow the sailor's own runs.
 	const ratios = { ...(store.getProfile('ratios', {}) || {}) };
@@ -1013,7 +1013,8 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	// hold is not synced on the way: what is left to write of it was
 	// worked out above, from the ticks as they stand.)
 	flushView({ hold: false });
-	noteUsed(plan, on);
+	// Not onto a board read since: its islands' attempts are their own.
+	if (on.boardOf === undefined || on.boardOf === boardSig()) noteUsed(plan, on);
 	noteMatUsed(plan, on);
 	// Abandoned, the run goes out in the same change as its record, as
 	// abandonRun's does: one Undo brings both back, the run where it

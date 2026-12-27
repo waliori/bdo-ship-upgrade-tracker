@@ -1,0 +1,50 @@
+// A run recorded after the board was said refreshed: what it traded was
+// traded on the board it cast off on.
+//
+// What can go wrong: the run's used attempts written onto the new board,
+// whose islands have all their attempts, and the run logged under the
+// new board's layout.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+import * as store from '../js/state.js';
+import * as game from '../js/barter_game.js';
+import { useGame } from '../js/barter-layouts.js';
+import { setCombos, setBarterData } from '../js/ui-state.js';
+import { barterKey } from '../js/clock.js';
+import { V } from '../js/barter/state.js';
+import { boardNow, boardSig } from '../js/barter/board.js';
+import { recordTrip, sailKey, stopKey, planOfSail } from '../js/barter/sail.js';
+import { barterAction } from '../js/barter/actions.js';
+
+// The record's toast and its study, without a page or a server.
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
+globalThis.document = { getElementById: () => ({ classList: { add() {}, remove() {} }, hidden: true, innerHTML: '' }), querySelector: () => null, querySelectorAll: () => [] };
+const record = useGame(game);
+setCombos(record);
+setBarterData(JSON.parse(await readFile(new URL('../js/all_barter.json', import.meta.url), 'utf8')));
+
+test('a run stranded by "Refreshed in game" is recorded on the board it sailed, not on the one read since', () => {
+	const isle = 58958;
+	const [A, B] = record.combos.filter(c => c.offers.some(o => o[0] === isle));
+	const said = c => c.offers.map(o => ({ npcId: o[0], give: o[1], recv: o[3] }));
+	V.board = { day: barterKey(), answers: said(A), own: false };
+	assert.equal(boardNow().combo.id, A.id);
+	const o = A.offers.find(x => x[0] === isle);
+	const stop = { npcId: isle, npc: 'Biapin', give: o[1], giveN: 1, giveText: '1', item: o[3], recv: 2, recvMin: 2, recvMax: 2, recvText: '2', times: 3, parley: 1000, weightAfter: 0, level: 2, chain: 0 };
+	V.port = 1002;
+	// Cast off on A, as barter-sail writes it.
+	V.sail = { key: sailKey(), port: 1002, done: [], seen: {}, got: {}, kept: [], stops: [stop, { ...stop, npcId: 58959 }], loaded: [], bagLoaded: [], bagFromHold: [], weightStart: 0, bought: [], cost: 0, goal: 'silver', layout: String(A.id), boardOf: boardSig() };
+	V.sail.done.push(stopKey(stop, 0, V.sail.stops));
+	// The board said refreshed, and the new one read before the run is recorded.
+	barterAction('barter-board-clear', { dataset: {} }, () => {});
+	V.board = { ...V.board, answers: said(B) };
+	assert.equal(boardNow().combo.id, B.id);
+	const on = V.sail;
+	recordTrip(planOfSail(on), null, on);
+	const runs = store.getProfile('runs', []);
+	assert.equal(runs[runs.length - 1].layout, String(A.id), 'logged under the layout it sailed');
+	assert.deepEqual(V.board.used || {}, {}, 'the new board keeps every attempt');
+});
