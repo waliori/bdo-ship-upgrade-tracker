@@ -2683,7 +2683,6 @@
 	"Search the list…": "Buscar en la lista…",
 	"Search the material layouts": "Buscar en las disposiciones de materiales",
 	"Search the traces": "Buscar en los trazados",
-	"Searching the board…": "Buscando en el tablero…",
 	"Seated": "Sentado",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "Los puestos duplican los crecimientos que le encajan a un marinero; el puesto de oficial de cubierta es donde se activa la habilidad de un oficial con nombre.",
 	"Seconds at a wharf or a quest stop": "Segundos en un muelle o en una parada de misión",
@@ -6630,5 +6629,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "Menos intercambios de los previstos, o una isla pasada de largo: las paradas siguientes se ajustan a lo que hay de verdad a bordo. Una travesía termina en un muelle, descargada.",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>Travesías.</b> Subidas hasta donde llega la bodega; búsquedas largas en segundo plano; una travesía que sigue tras cambiar el plan; paradas que siguen lo que hay a bordo.",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "Dos semanales de gremio se suman a los recados del Mapa; Por conseguir cuenta las semanales según el reinicio del jueves; el reloj de navegación pasa de 40 paradas; una ruta guardada conserva sus escalas; una construcción en pausa conserva su ritmo. Tu velocidad cronometrada, el gasto de raciones y las horas de reinicio te siguen a tus otros dispositivos.",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Una subida llega ahora hasta donde tu bodega puede llevarla. Un barco pequeño se llenaba a medio camino, y subidas que valían la pena parecían no valer nada. Probado de nuevo en días que navegasteis: las travesías de reservas llenan alrededor de un 16 % más."
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Una subida llega ahora hasta donde tu bodega puede llevarla. Un barco pequeño se llenaba a medio camino, y subidas que valían la pena parecían no valer nada. Probado de nuevo en días que navegasteis: las travesías de reservas llenan alrededor de un 16 % más.",
+	"Searching for the best runs…": "Buscando los mejores viajes…",
+	"Working out each way of sailing…": "Calculando cada forma de navegar…",
+	"Working out your run…": "Calculando tu viaje…",
+	"Working out the other figures…": "Calculando las demás cifras…",
+	"Weighing every layout still possible…": "Sopesando cada distribución aún posible…",
+	"a first draft: the best order is being worked out…": "un primer borrador: se está calculando el mejor orden…",
+	"Working out today’s loop…": "Calculando el circuito de hoy…"
 }

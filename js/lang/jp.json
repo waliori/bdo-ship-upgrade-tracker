@@ -2632,7 +2632,6 @@
 	"Search the list…": "一覧を検索…",
 	"Search the material layouts": "材料配置を検索",
 	"Search the traces": "軌跡を検索",
-	"Searching the board…": "交換表を検索中…",
 	"Seated": "着席済み",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "席は船員の対応する成長を倍にします。副船長の席は、名前付き副船長の固有能力が有効になる場所です。",
 	"Seconds at a wharf or a quest stop": "船着き場または依頼の寄港地での秒数",
@@ -6462,5 +6461,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "予定より少ない交換や、通り過ぎた島があっても、その先の停泊地は実際に積んでいる数に合わせます。航海は埠頭で荷を下ろして終わります。",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>航海。</b>船倉が運べるところまでの上り、裏側での長い検索、計画が変わっても続けられる航海、積み荷に合わせる停泊地。",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "ギルドの週課2つがマップの用事に加わりました。必要なものは週課を木曜のリセットで数えます。航海時計は40か所を超えても進みます。保存したルートは寄港を保ちます。一時停止した製作はペースを保ちます。計測した速度、配給の消費、リセット時刻はほかの端末にも引き継がれます。",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "上りは、船倉が運べるところまでで計画されるようになりました。小さな船は途中で満杯になり、価値のある上りが無価値に見えていました。皆さんが航海した日で試し直したところ、備蓄の航海は約16％多く満たしました。"
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "上りは、船倉が運べるところまでで計画されるようになりました。小さな船は途中で満杯になり、価値のある上りが無価値に見えていました。皆さんが航海した日で試し直したところ、備蓄の航海は約16％多く満たしました。",
+	"Searching for the best runs…": "最良の航海を検索中…",
+	"Working out each way of sailing…": "航海のしかたごとに計算中…",
+	"Working out your run…": "あなたの航海を計算中…",
+	"Working out the other figures…": "ほかの数値を計算中…",
+	"Weighing every layout still possible…": "まだあり得る配置をすべて評価中…",
+	"a first draft: the best order is being worked out…": "最初の下書きです：最良の順番を計算中…",
+	"Working out today’s loop…": "今日のループを計算中…"
 }

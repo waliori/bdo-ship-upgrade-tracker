@@ -2632,7 +2632,6 @@
 	"Search the list…": "ค้นหาในรายการ…",
 	"Search the material layouts": "ค้นหารูปแบบวัสดุ",
 	"Search the traces": "ค้นหาเส้นวาด",
-	"Searching the board…": "กำลังค้นหากระดาน…",
 	"Seated": "นั่งแล้ว",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "ที่นั่งคูณค่าการเติบโตที่ตรงกันของลูกเรือ; ที่นั่งผู้ช่วยกัปตันคือที่ที่ทักษะของผู้ช่วยกัปตันที่มีชื่อเปิดทำงาน",
 	"Seconds at a wharf or a quest stop": "วินาทีที่ท่าเรือหรือจุดเควสต์",
@@ -6462,5 +6461,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "แลกน้อยกว่าที่วางแผน หรือข้ามเกาะไป: จุดแวะถัดไปจะตามของที่มีบนเรือจริง เที่ยวเรือจบที่ท่าเรือโดยขนของลงแล้ว",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>เที่ยวเรือ</b> การไต่เท่าที่ระวางรับไหว การค้นหานาน ๆ อยู่เบื้องหลัง เที่ยวเรือที่ไปต่อได้แม้แผนเปลี่ยน จุดแวะที่ตามของบนเรือ",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "ภารกิจรายสัปดาห์ของกิลด์สองอย่างเข้ามาอยู่ในงานของแผนที่ ของที่ต้องหานับรายสัปดาห์ตามการรีเซ็ตวันพฤหัสบดี นาฬิกาแล่นเรือเดินเกิน 40 จุดแวะ เส้นทางที่บันทึกเก็บการแวะไว้ งานสร้างที่หยุดพักเก็บจังหวะไว้ ความเร็วที่จับเวลาไว้ การใช้เสบียง และเวลารีเซ็ตจะตามคุณไปยังอุปกรณ์อื่น",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "การไต่ระดับจะวางแผนเท่าที่ระวางของคุณรับไหว เรือเล็กเคยเต็มกลางทาง และการไต่ที่คุ้มค่าก็ดูเหมือนไม่มีค่า ลองใหม่กับวันที่พวกคุณออกเรือ: เที่ยวสะสมเติมได้มากขึ้นราว 16%"
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "การไต่ระดับจะวางแผนเท่าที่ระวางของคุณรับไหว เรือเล็กเคยเต็มกลางทาง และการไต่ที่คุ้มค่าก็ดูเหมือนไม่มีค่า ลองใหม่กับวันที่พวกคุณออกเรือ: เที่ยวสะสมเติมได้มากขึ้นราว 16%",
+	"Searching for the best runs…": "กำลังค้นหาการออกเรือที่ดีที่สุด…",
+	"Working out each way of sailing…": "กำลังคำนวณการออกเรือแต่ละแบบ…",
+	"Working out your run…": "กำลังคำนวณการออกเรือของคุณ…",
+	"Working out the other figures…": "กำลังคำนวณตัวเลขอื่น ๆ…",
+	"Weighing every layout still possible…": "กำลังชั่งทุกรูปแบบที่ยังเป็นไปได้…",
+	"a first draft: the best order is being worked out…": "ร่างแรก: กำลังคำนวณลำดับที่ดีที่สุด…",
+	"Working out today’s loop…": "กำลังคำนวณวงของวันนี้…"
 }

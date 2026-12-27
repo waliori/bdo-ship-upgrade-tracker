@@ -22,7 +22,7 @@ import { shutNow, fromPort, sailCal } from './board.js';
 import { aboardStock, dockStock } from './hold.js';
 import { parleyOf, stashAt, ordersNow } from './plan.js';
 import { docks, bagNow, stashes } from './route.js';
-import { loading } from '../loading.js';
+import { working, workHere } from '../loading.js';
 
 /* ------------------------------------------------------------------ *
  * the search, off the main thread
@@ -75,20 +75,18 @@ function settle() {
 }
 
 /**
- * The page's loading thread while the runs, or the ways of sailing's
- * cards, are being searched: one wait for the lot, started when the
- * first goes out and ended when the last is back -- whichever way it
- * ends, an answer, a worker given up on, or a request superseded.
+ * What is said while the runs, or the ways of sailing's cards, are being
+ * searched: up when the first goes out and down when the last is back --
+ * whichever way it ends, an answer, a worker given up on, or a request
+ * superseded.
  */
-let searchStop = null;
 function searchLight() {
 	const st = V.presetState;
 	// Work actually out, not work queued: the cards' queue waits for the
-	// tab to be drawn again, and a thread left running over another tab
-	// for a search nobody has asked to resume would never stop.
-	const out = Boolean(V.pending) || Boolean(st && st.busy);
-	if (out && !searchStop) searchStop = loading(T('Searching the board…'));
-	else if (!out && searchStop) { searchStop(); searchStop = null; }
+	// tab to be drawn again, and a pill left up over another tab for a
+	// search nobody has asked to resume would never go.
+	working('search', Boolean(V.pending && !V.pending.here), T('Searching for the best runs…'));
+	working('ways', Boolean(st && st.busy), T('Working out each way of sailing…'));
 }
 
 function dropWorker() {
@@ -135,13 +133,14 @@ function presetNext() {
 	};
 	st.busy = true;
 	searchLight();
+	const onPage = () => workHere(T('Working out each way of sailing…'), () => done(answer({ ...job.args, budgetMs: 150, light: true })));
 	const w = presetWorkerOf();
-	if (!w) { setTimeout(() => done(answer({ ...job.args, budgetMs: 150, light: true })), 0); return; }
+	if (!w) { onPage(); return; }
 	w.onmessage = evt => done(evt.data && evt.data.result);
 	// A worker that fails mid-job leaves the job to this thread, and the
 	// cards after it too: the cards never filled when it went.
-	w.onerror = () => { V.presetWorker = null; V.presetLost = true; setTimeout(() => done(answer({ ...job.args, budgetMs: 150, light: true })), 0); };
-	try { w.postMessage({ id: job.id, ...job.args, budgetMs: PRESET_BUDGET_MS }); } catch { done(answer({ ...job.args, budgetMs: 150, light: true })); }
+	w.onerror = () => { V.presetWorker = null; V.presetLost = true; onPage(); };
+	try { w.postMessage({ id: job.id, ...job.args, budgetMs: PRESET_BUDGET_MS }); } catch { onPage(); }
 }
 export function presetSearch(key, jobs) {
 	if (V.presetState.key === key) { presetNext(); return; }
@@ -162,9 +161,17 @@ function noteStuck(args) {
 	}
 }
 
-/** A request answered on this thread after all. */
+/** A request answered on this thread after all: still the one out until it
+ *  is, so a draw meanwhile does not ask it again. */
 function answerHere(req) {
-	req.then(answer({ ...req.args, light: true }));
+	const mine = { ...req, timer: null, here: true };
+	V.pending = mine;
+	workHere(T('Searching for the best runs…'), () => {
+		if (V.pending !== mine) return;
+		const result = answer({ ...req.args, light: true });
+		settle();
+		req.then(result);
+	});
 }
 
 /**
@@ -192,8 +199,9 @@ export function proposeAsync(args, tag, then) {
 		V.presetState.job = null;
 	}
 	const w = workerOf();
-	if (!w) return answer({ ...args, light: true });
+	if (!w && typeof document === 'undefined') return answer({ ...args, light: true });
 	const id = ++V.reqSeq;
+	if (!w) { answerHere({ id, tag, args, then }); return null; }
 	const timer = setTimeout(() => {
 		// Nothing back long past the budget: the worker is stuck. This
 		// thread answers, and the next ask gets a fresh worker.
@@ -207,8 +215,8 @@ export function proposeAsync(args, tag, then) {
 		w.postMessage({ id, ...args, budgetMs: SEARCH_BUDGET_MS });
 	} catch {
 		// Something in the arguments would not clone: this thread instead.
-		settle();
-		return answer({ ...args, light: true });
+		clearTimeout(timer);
+		answerHere(V.pending);
 	}
 	return null;
 }
@@ -248,6 +256,7 @@ export function expectedBest(me, b, prof) {
 	// more. The figure fills in when it is ready.
 	if (V.expected.pending !== key) {
 		V.expected.pending = key;
+		working('layouts', true, T('Weighing every layout still possible…'));
 		setTimeout(() => {
 			if (V.expected.pending === key) expectedNow(me, b, prof, key);
 		}, 60);
@@ -300,6 +309,7 @@ function expectedNow(me, b, prof, key) {
 		if (!failed && v > max) { max = v; best = top ? { id: combo.id, what: `${top.ids.length === 1 ? T('{n} chain, {silver}', { n: top.ids.length, silver: FC(Math.round(top.value)) }) : T('{n} chains, {silver}', { n: top.ids.length, silver: FC(Math.round(top.value)) })}${top.hours ? ` ${T('in ≈ {time}', { time: fmtRange(top.hours * 3600 * 0.9, top.hours * 3600 * 1.1) })}` : ''}` } : null; }
 		if (--left > 0 || V.expected.pending !== key) return;
 		V.expected = { key, pending: '', value: { n: b.standing.length, mean: weight ? sum / weight : 0, min: min === Infinity ? 0 : min, max: max === -Infinity ? 0 : max, best } };
+		working('layouts', false);
 		redrawSoon();
 	};
 	const here = i => {

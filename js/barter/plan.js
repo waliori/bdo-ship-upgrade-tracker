@@ -269,12 +269,12 @@ export function payRangeHTML(plan, opts, chosen, edits, seen, coining, stocking,
 	const at = pick => {
 		const s2 = { ...seen };
 		for (const s of open) s2[s.npcId] = pick(s.rangeMin ?? s.recvMin, s.rangeMax ?? s.recvMax);
-		return layRun({ ...opts, seen: s2, chosen, ...edits });
+		return layRun({ ...opts, seen: s2, chosen, ...edits }, { wait: true });
 	};
 	const val = run => (coining ? run.coins || 0 : run.net || 0);
 	const said = v => (coining ? `${F(Math.round(v))} ${T('coins')}` : FC(Math.round(v)));
 	const most = at((a, b) => b);
-	if (most.rough) return '';
+	if (!most) return `<div class="pay-range">${loadingNote(T('Working out the other figures…'))}</div>`;
 	// The top rung is capped by its island's attempts, so an island that
 	// pays more below it often buys no more silver -- it leaves more
 	// goods over, carried home or left in storage. Said, or the three

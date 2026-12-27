@@ -2632,7 +2632,6 @@
 	"Search the list…": "목록 검색…",
 	"Search the material layouts": "재료 배치 검색",
 	"Search the traces": "항적 검색",
-	"Searching the board…": "게시판을 검색하는 중…",
 	"Seated": "착석함",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "자리는 선원의 해당 성장치를 두 배로 만듭니다. 부선장 자리는 이름 있는 부선장의 능력이 켜지는 곳입니다.",
 	"Seconds at a wharf or a quest stop": "정박지나 의뢰 정박지에서의 초",
@@ -6462,5 +6461,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "계획보다 적게 교환하거나 섬을 지나치면, 다음 정박지는 실제로 실은 것에 맞춥니다. 항해는 부두에서 짐을 내리고 끝납니다.",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>항해.</b> 적재량이 감당하는 만큼의 오르기, 뒤에서 하는 긴 탐색, 계획이 바뀌어도 이어지는 항해, 실은 것에 맞추는 정박지.",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "길드 주간 과제 두 개가 지도의 할 일에 들어갑니다. 필요한 것은 주간 과제를 목요일 초기화 기준으로 셉니다. 항해 시계가 40곳을 넘어도 갑니다. 저장한 경로는 정박을 유지합니다. 일시 정지한 제작은 속도를 유지합니다. 잰 속도, 식량 소모, 초기화 시각이 다른 기기에도 따라갑니다.",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "오르기는 이제 적재량이 감당하는 만큼 계획됩니다. 작은 배는 중간에 가득 차서, 할 만한 오르기도 가치가 없어 보였습니다. 여러분이 항해한 날로 다시 시험해 보니, 비축 항해는 약 16% 더 채웁니다."
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "오르기는 이제 적재량이 감당하는 만큼 계획됩니다. 작은 배는 중간에 가득 차서, 할 만한 오르기도 가치가 없어 보였습니다. 여러분이 항해한 날로 다시 시험해 보니, 비축 항해는 약 16% 더 채웁니다.",
+	"Searching for the best runs…": "가장 좋은 항해를 찾는 중…",
+	"Working out each way of sailing…": "항해 방식마다 계산하는 중…",
+	"Working out your run…": "내 항해를 계산하는 중…",
+	"Working out the other figures…": "나머지 수치를 계산하는 중…",
+	"Weighing every layout still possible…": "아직 가능한 배치를 모두 따져보는 중…",
+	"a first draft: the best order is being worked out…": "첫 초안: 가장 좋은 순서를 계산하는 중…",
+	"Working out today’s loop…": "오늘의 순환로를 계산하는 중…"
 }

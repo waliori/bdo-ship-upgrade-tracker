@@ -2,6 +2,7 @@
 // Map calls, from picking what to show to stepping along the route.
 
 import { courseOf } from '../courses.js';
+import { workHere } from '../loading.js';
 import { errandPlan, dropErrands, startErrands, harbours, openErrandStop, skipErrand, errandTrace } from './errands.js';
 import { monsters, monsterByKey } from '../sea_monsters.js';
 import { F } from '../fmt.js';
@@ -435,24 +436,12 @@ export function setMapErrands() {
 	persist();
 	startErrands();
 	refreshSide();
-	afterPaint(() => {
-		errandPlan();
-		refreshSide();
-		paintMap();
-	});
+	loopOut();
 }
 
-/**
- * Run something once the browser has actually drawn.
- *
- * A timeout of nought is not enough: it runs before the frame, so the
- * "working it out" line never reaches the screen and the press looks
- * like it did nothing for six seconds. A frame, then a task inside it.
- */
-function afterPaint(fn) {
-	if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(fn, 0));
-	else setTimeout(fn, 0);
-}
+/** The loop worked out, a second or more of this thread, once the page
+ *  has said so (js/loading.js). */
+const loopOut = () => workHere(T('Working out today’s loop…'), () => { errandPlan(); refreshSide(); paintMap(); });
 
 /** The harbour the day starts and ends at, or which repeatables it is
  *  for: either one makes the loop a different loop. */
@@ -464,7 +453,7 @@ export function setMapErrandFrom(name) {
 	if (!mv.coursesOn.includes('dailies')) return refreshSide();
 	startErrands();
 	refreshSide();
-	afterPaint(() => { errandPlan(); refreshSide(); paintMap(); });
+	loopOut();
 }
 
 export function setMapErrandKinds(id) {
@@ -475,7 +464,7 @@ export function setMapErrandKinds(id) {
 	if (!mv.coursesOn.includes('dailies')) return refreshSide();
 	startErrands();
 	refreshSide();
-	afterPaint(() => { errandPlan(); refreshSide(); paintMap(); });
+	loopOut();
 }
 
 /**
@@ -501,7 +490,7 @@ export function setMapErrandSkip(id, off = true) {
 	closeDialog();
 	startErrands();
 	refreshSide();
-	afterPaint(() => { errandPlan(); refreshSide(); paintMap(); });
+	loopOut();
 }
 
 /** A whole call put aside: everything done there goes with it. */
@@ -515,7 +504,7 @@ export function skipMapErrandCall(i) {
 	toast(n === 1 ? T('{name} left out — {n} quest put aside for today', { name, n: F(n) }) : T('{name} left out — {n} quests put aside for today', { name, n: F(n) }));
 	startErrands();
 	refreshSide();
-	afterPaint(() => { errandPlan(); refreshSide(); paintMap(); });
+	loopOut();
 }
 
 /** The loop onto the Draw tab, where it can be named, kept and shared. */

@@ -728,9 +728,9 @@ export function silverParts(me, b) {
 			const mkey = `${pkey}|${marketStatus().at}|${p.id}|${chosen.map(c => c.id).join(',')}`;
 			if (!mineBy.has(mkey)) {
 				const oo = { ...o, ...p.orders };
-				const mine = layRun({ ...opts, pace: oo.pace, orders: oo, chosen });
+				const mine = layRun({ ...opts, pace: oo.pace, orders: oo, chosen }, { wait: true });
+				if (!mine) { f.mine = '…'; return [p.id, f]; }
 				const figure = coining ? (mine.coins ? `${F(mine.coins)}+` : '—') : stocking ? (() => { const g = stockGains(mine, stock); return g.total ? `+${F(g.total)}` : '—'; })() : mine.silver ? FC(Math.round(mine.net)) : '—';
-				if (mine.rough) { f.mine = figure; return [p.id, f]; }
 				mineBy.set(mkey, figure);
 				if (mineBy.size > 24) mineBy.delete(mineBy.keys().next().value);
 			}
@@ -738,7 +738,7 @@ export function silverParts(me, b) {
 		}
 		return [p.id, f];
 	}));
-	const runFigures = `<div class="run-as-ticked"><div class="plan-sub-head"><b>${T('The run')}</b><span>${plan.rough ? `${loadingNote(T('Working out the runs…'))} · ` : ''}${short ? (chosen.length === 1 ? T('{n} trade picked', { n: chosen.length }) : T('{n} trades picked', { n: chosen.length })) : chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length })} · ${T('aboard {ship}: the limit is {lt} LT', { ship: esc(gameName(me.name)), lt: F(peak.limit) })}${peak.aboard ? `, ${T('{n} of it {what}', { n: F(peak.aboard), what: said(aboardWhat(peak)) })}` : ''}, ${T('barters to {n}', { n: F(peak.deal) })} · ${T('goods counted at the least, weighed at the most')}${stagedRun(plan) ? ` · <b>${T('{n} trips out of {port}', { n: plan.lots.length, port: from ? esc(gameName(from.name)) : T('the harbour') })}</b>` : ''}</span></div>${tiles}${payRange}${notice}</div>`;
+	const runFigures = `<div class="run-as-ticked${plan.rough ? ' rough' : ''}"><div class="plan-sub-head"><b>${T('The run')}</b><span>${plan.rough ? `${loadingNote(T('a first draft: the best order is being worked out…'))} · ` : ''}${short ? (chosen.length === 1 ? T('{n} trade picked', { n: chosen.length }) : T('{n} trades picked', { n: chosen.length })) : chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length })} · ${T('aboard {ship}: the limit is {lt} LT', { ship: esc(gameName(me.name)), lt: F(peak.limit) })}${peak.aboard ? `, ${T('{n} of it {what}', { n: F(peak.aboard), what: said(aboardWhat(peak)) })}` : ''}, ${T('barters to {n}', { n: F(peak.deal) })} · ${T('goods counted at the least, weighed at the most')}${stagedRun(plan) ? ` · <b>${T('{n} trips out of {port}', { n: plan.lots.length, port: from ? esc(gameName(from.name)) : T('the harbour') })}</b>` : ''}</span></div>${tiles}${payRange}${notice}</div>`;
 	const worthSaid = coining ? (plan.coins ? T('{n} coins', { n: coinRange(purse.min, purse.max) }) : '') : stocking ? (gains.total ? `+${F(gains.total)}` : '') : plan.silver ? FC(Math.round(plan.net)) : '';
 	const chainsSummary = chosen.length
 		? [chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length }), worthSaid, plan.stops.length === 1 ? T('{n} stop', { n: plan.stops.length }) : T('{n} stops', { n: plan.stops.length })].filter(Boolean).join(' · ')

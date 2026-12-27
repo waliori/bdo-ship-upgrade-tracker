@@ -2632,7 +2632,6 @@
 	"Search the list…": "Listede ara…",
 	"Search the material layouts": "Malzeme düzenlerinde ara",
 	"Search the traces": "İzlerde ara",
-	"Searching the board…": "Pano aranıyor…",
 	"Seated": "Oturtuldu",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "Koltuklar bir gemicinin uyan gelişimlerini ikiye katlar; İkinci Kaptan koltuğu, adlandırılmış bir ikinci kaptanın yeteneğinin açıldığı yerdir.",
 	"Seconds at a wharf or a quest stop": "Bir iskelede ya da görev durağında saniye",
@@ -6462,5 +6461,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "Planlanandan az takas ya da geçilen bir ada: sonraki duraklar gerçekten gemide olana uyar. Sefer bir iskelede, boşaltılmış olarak biter.",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>Seferler.</b> Ambarın taşıdığı kadar tırmanış; arka planda uzun aramalar; planı değiştikten sonra süren sefer; gemide olanı izleyen duraklar.",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "İki lonca haftalığı Harita’nın işlerine katılır; Alınacaklar haftalıkları perşembe sıfırlamasına göre sayar; seyir saati 40 duraktan öteye geçer; kayıtlı bir rota uğramalarını korur; duraklatılan bir yapım temposunu korur. Ölçtüğün hız, erzak tüketimi ve sıfırlanma saatleri diğer cihazlarına da gelir.",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Bir tırmanış artık ambarının taşıyabildiği kadar gider. Küçük bir gemi yarı yolda dolar, değerli tırmanışlar değersiz görünürdü. Çıktığınız günlerde yeniden denendi: stok seferleri yaklaşık %16 daha fazla dolduruyor."
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Bir tırmanış artık ambarının taşıyabildiği kadar gider. Küçük bir gemi yarı yolda dolar, değerli tırmanışlar değersiz görünürdü. Çıktığınız günlerde yeniden denendi: stok seferleri yaklaşık %16 daha fazla dolduruyor.",
+	"Searching for the best runs…": "En iyi seferler aranıyor…",
+	"Working out each way of sailing…": "Her seyir biçimi hesaplanıyor…",
+	"Working out your run…": "Seferin hesaplanıyor…",
+	"Working out the other figures…": "Diğer rakamlar hesaplanıyor…",
+	"Weighing every layout still possible…": "Hâlâ olası her düzen tartılıyor…",
+	"a first draft: the best order is being worked out…": "ilk taslak: en iyi sıra hesaplanıyor…",
+	"Working out today’s loop…": "Bugünün turu hesaplanıyor…"
 }

@@ -8,7 +8,7 @@
 // silence, and a press that answers a second later looked like a press
 // that did nothing. This is that thread, for the whole page.
 //
-// Two shapes of it:
+// Three shapes of it:
 //
 //   * `loading()` / `whileLoading()` for a wait in code: the thread runs
 //     along the top of the window, the region it is for is marked
@@ -21,7 +21,12 @@
 //     "fetching the boards…" in place of the boards. The same thread
 //     runs under the words.
 //
-// Neither shows before LOADING_DELAY: a fast answer should look like an
+//   * `working()` for a calculation of ours, on the page or behind it: the
+//     thread, and a pill that says in words what is being worked out, for
+//     as long as it is. A figure that changes by itself seconds later, with
+//     nothing said, read as a wrong one put right.
+//
+// None shows before LOADING_DELAY: a fast answer should look like an
 // answer, not like a flicker of something that was about to be slow.
 
 import { T } from './i18n.js';
@@ -33,10 +38,14 @@ export const LOADING_DELAY = 150;
 // was tuned on the chart itself.
 export const MAP_LOADING_DELAY = 300;
 
+const PILL_LINGER = 500;
+
 const hasDOM = typeof document !== 'undefined';
 // Every wait in flight, newest last: the bar says what the newest is.
 const waits = [];
 let bar = null;
+let pill = null;
+let lingers = null;
 let timer = null;
 // The regions and buttons marked busy, and by how many waits each.
 const marked = new Map();
@@ -51,11 +60,40 @@ function barEl() {
 	return bar;
 }
 
-function paint() {
+// What is being worked out, a line each, said once however many ask it.
+function paintPill(on) {
+	const says = on ? [...new Set(waits.filter(w => w.work).map(w => w.label))] : [];
+	if (!says.length) {
+		// Left up a moment: one calculation often follows on another, and a
+		// pill that blinked between them was read by nobody.
+		if (pill && !pill.hidden && !lingers) lingers = setTimeout(() => { lingers = null; pill.hidden = true; }, PILL_LINGER);
+		return;
+	}
+	clearTimeout(lingers);
+	lingers = null;
+	if (!pill || !pill.isConnected) {
+		pill = document.createElement('div');
+		pill.className = 'workpill';
+		pill.setAttribute('role', 'status');
+		document.body.appendChild(pill);
+	}
+	const was = pill.textContent;
+	if (was !== says.join('')) {
+		pill.replaceChildren(...says.map(t => {
+			const line = document.createElement('span');
+			line.textContent = t;
+			return line;
+		}));
+	}
+	pill.hidden = false;
+}
+
+function paint(now = false) {
 	if (!hasDOM || !document.body) return;
 	if (!waits.length) {
 		clearTimeout(timer);
 		timer = null;
+		paintPill(false);
 		if (bar) {
 			bar.classList.remove('on');
 			bar.hidden = true;
@@ -66,14 +104,19 @@ function paint() {
 	el.setAttribute('aria-label', waits[waits.length - 1].label);
 	// Shown once the oldest wait still running has been at it long
 	// enough; a wait that ends first never draws anything.
-	if (el.classList.contains('on') || timer) return;
-	const since = Date.now() - waits[0].at;
-	timer = setTimeout(() => {
+	if (el.classList.contains('on')) { paintPill(true); return; }
+	const show = () => {
+		clearTimeout(timer);
 		timer = null;
 		if (!waits.length) return;
 		el.hidden = false;
 		el.classList.add('on');
-	}, Math.max(0, LOADING_DELAY - since));
+		paintPill(true);
+	};
+	if (now) return show();
+	if (timer) return;
+	const since = Date.now() - waits[0].at;
+	timer = setTimeout(show, Math.max(0, LOADING_DELAY - since));
 }
 
 function mark(el, on) {
@@ -98,8 +141,8 @@ function mark(el, on) {
  * marked `aria-busy` at once, and the button is drawn busy after the
  * same delay as the bar. Ending twice ends once.
  */
-export function loading(label = '', { at = null, by = null } = {}) {
-	const wait = { label: label || T('Loading…'), at: Date.now() };
+export function loading(label = '', { at = null, by = null, work = false } = {}) {
+	const wait = { label: label || T('Loading…'), at: Date.now(), work };
 	waits.push(wait);
 	const els = [at, by].filter(Boolean);
 	if (hasDOM) for (const el of els) mark(el, true);
@@ -130,6 +173,35 @@ export async function whileLoading(work, label = '', where = {}) {
 	} finally {
 		stop();
 	}
+}
+
+// The calculations out, by name: each asked for and ended by its own state.
+const works = new Map();
+/** A calculation under way, or over: `on` as often as it is asked, once. */
+export function working(name, on, label = '') {
+	const was = works.get(name);
+	if (on && !was) works.set(name, loading(label, { work: true }));
+	else if (!on && was) { works.delete(name); was(); }
+}
+
+/**
+ * A calculation this thread has to make itself, which stops the page while
+ * it lasts: the pill is put up at once, then `work` is done in the task after
+ * the frame that drew it. (A timer alone ran both in one turn on a page still
+ * busy, and the pill came up when the work was over.) A tab out of sight
+ * draws no frames, and does not wait for one.
+ */
+export function workHere(label, work) {
+	const stop = loading(label, { work: true });
+	paint(true);
+	let made = false;
+	const once = () => {
+		if (made) return;
+		made = true;
+		try { work(); } finally { stop(); }
+	};
+	if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(once, 0));
+	setTimeout(once, typeof requestAnimationFrame === 'function' && !document.hidden ? 1000 : 0);
 }
 
 /** Whether anything is waiting right now. For tests, and for nothing else. */

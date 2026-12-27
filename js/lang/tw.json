@@ -2632,7 +2632,6 @@
 	"Search the list…": "搜尋清單…",
 	"Search the material layouts": "搜尋材料布局",
 	"Search the traces": "搜尋航跡",
-	"Searching the board…": "正在搜尋面板…",
 	"Seated": "已就座",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "席位會加倍船員對應的成長值；副船長席位是有名字的副船長的技能生效的地方。",
 	"Seconds at a wharf or a quest stop": "在停泊處或任務站點的秒數",
@@ -6462,5 +6461,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "交換次數比計畫少，或跳過了一個島：後面的停靠點會按船上實際有的來。航次在碼頭卸完貨後結束。",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>航次。</b>按船艙承載安排的爬升；背景進行的長搜尋；計畫變了也能繼續的航次；跟隨船上實際貨物的停靠點。",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "兩個公會周常加入地圖的待辦；必需品按週四重置計算周常；航行計時可以超過 40 站；儲存的航線會保留停靠；暫停的製作會保留進度節奏。你計時得到的航速、口糧消耗和重置時間會跟到你的其他裝置。",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "爬升現在按你的船艙能承載的程度來安排。小船以前半路就裝滿，值得走的爬升看起來一文不值。在你們航行過的日子上重新試算：囤貨航次多填約 16%。"
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "爬升現在按你的船艙能承載的程度來安排。小船以前半路就裝滿，值得走的爬升看起來一文不值。在你們航行過的日子上重新試算：囤貨航次多填約 16%。",
+	"Searching for the best runs…": "正在尋找最好的航次…",
+	"Working out each way of sailing…": "正在計算每一種跑法…",
+	"Working out your run…": "正在計算你的航次…",
+	"Working out the other figures…": "正在計算其餘的數字…",
+	"Weighing every layout still possible…": "正在權衡每一種仍有可能的布局…",
+	"a first draft: the best order is being worked out…": "這是初稿：最佳順序正在計算…",
+	"Working out today’s loop…": "正在算出今天的環線…"
 }

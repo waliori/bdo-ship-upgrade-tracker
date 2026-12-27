@@ -551,6 +551,45 @@
   background-position: -40% 100%;
   animation: loading-note-in 0.2s ease 0.15s both, loading-note-run 1.1s linear 0.15s infinite;
 }
+/* What is being worked out, in words, for as long as it is: under the top
+   edge, over everything, and never in the way of a press. */
+.workpill {
+  position: fixed;
+  left: 50%; top: calc(12px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  z-index: 1001;
+  pointer-events: none;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 9px 18px 9px 44px;
+  border-radius: 22px;
+  background: rgba(var(--deep-rgb), 0.97);
+  border: 1px solid rgba(var(--sky-rgb), 0.6);
+  box-shadow: 0 8px 30px rgba(var(--shade-rgb), 0.5);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  animation: toastIn 0.2s ease;
+}
+.workpill[hidden] { display: none; }
+.workpill::before {
+  content: '';
+  position: absolute;
+  left: 16px; top: calc(50% - 8px);
+  width: 16px; height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--sky-rgb), 0.25);
+  border-top-color: rgb(var(--sky-rgb));
+  animation: workpill-turn 0.8s linear infinite;
+}
+@keyframes workpill-turn { to { transform: rotate(360deg); } }
+@media print { .workpill { display: none; } }
+/* Figures that are about to change are drawn as such. */
+.run-as-ticked.rough .run-tiles { opacity: 0.55; }
+
 @keyframes loading-note-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes loading-note-run { from { background-position: -40% 100%; } to { background-position: 140% 100%; } }
 
@@ -558,6 +597,8 @@ button.is-busy, .chip.is-busy, .act.is-busy, .linky.is-busy { cursor: progress; 
 
 @media (prefers-reduced-motion: reduce) {
   .loadbar.on { animation: none; background: rgba(var(--sky-rgb), 0.5); }
+  .workpill { animation: none; }
+  .workpill::before { animation-duration: 2.4s; }
   .loading-note { animation: loading-note-in 0.2s ease 0.15s both; background: none; }
   button.is-busy, .chip.is-busy, .act.is-busy, .linky.is-busy { animation: none; opacity: 0.7; }
 }

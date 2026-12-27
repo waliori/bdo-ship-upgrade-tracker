@@ -3072,7 +3072,6 @@
 	"Search the list…": "Искать по списку…",
 	"Search the material layouts": "Искать в раскладках материалов",
 	"Search the traces": "Искать по следам",
-	"Searching the board…": "Ищем на доске…",
 	"Seated": "На местах",
 	"Seats double a sailor's matching growths; the First Mate seat is where a named mate's skill switches on.": "Места удваивают подходящие приросты матроса; на месте Штабс-капитана включается умение именного штабс-капитана.",
 	"Seconds at a wharf or a quest stop": "Секунд на причале или на стоянке с заданием",
@@ -8627,5 +8626,12 @@
 	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "Обменов меньше, чем в плане, или остров пропущен: следующие остановки считают то, что действительно на борту. Рейс заканчивается у пристани, разгруженным.",
 	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>Рейсы.</b> Подъёмы по силам трюма; долгие поиски в фоне; рейс, который продолжается после смены плана; остановки, следующие за тем, что на борту.",
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "Два еженедельных задания гильдии добавлены в поручения Карты; «Что добыть» считает еженедельные по сбросу в четверг; часы плавания идут дальше 40 остановок; сохранённый маршрут сохраняет свои заходы; приостановленная постройка сохраняет свой темп. Ваша замеренная скорость, расход пайков и время сброса следуют за вами на другие устройства.",
-	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Подъём теперь планируется настолько, насколько его унесёт ваш трюм. Маленький корабль заполнялся на полпути, и выгодные подъёмы казались ничего не стоящими. Проверено заново на днях, которые вы прошли: рейсы за запасами заполняют примерно на 16 % больше."
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "Подъём теперь планируется настолько, насколько его унесёт ваш трюм. Маленький корабль заполнялся на полпути, и выгодные подъёмы казались ничего не стоящими. Проверено заново на днях, которые вы прошли: рейсы за запасами заполняют примерно на 16 % больше.",
+	"Searching for the best runs…": "Ищу лучшие рейсы…",
+	"Working out each way of sailing…": "Считаю каждый способ идти…",
+	"Working out your run…": "Считаю ваш рейс…",
+	"Working out the other figures…": "Считаю остальные цифры…",
+	"Weighing every layout still possible…": "Оцениваю каждую ещё возможную раскладку…",
+	"a first draft: the best order is being worked out…": "первый набросок: лучший порядок ещё считается…",
+	"Working out today’s loop…": "Считаю сегодняшний круг…"
 }

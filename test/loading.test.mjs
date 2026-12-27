@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loading, whileLoading, isLoading, loadingNote, LOADING_DELAY } from '../js/loading.js';
+import { loading, whileLoading, isLoading, loadingNote, working, workHere, LOADING_DELAY } from '../js/loading.js';
 
 test('a wait ends on its answer and on its error alike', async () => {
 	assert.equal(isLoading(), false);
@@ -30,4 +30,20 @@ test('a drawn wait shows nothing before the delay, and says so once when asked',
 	assert.ok(LOADING_DELAY >= 100 && LOADING_DELAY <= 300, 'about 150 ms');
 	assert.match(loadingNote('Fetching'), /class="loading-note" role="status">Fetching</);
 	assert.doesNotMatch(loadingNote('Fetching', { status: false }), /role=/);
+});
+
+test('a calculation is one wait however often it is said, and one made here is said first', async () => {
+	working('run', true, 'x');
+	working('run', true, 'x');
+	assert.equal(isLoading(), true);
+	working('run', false);
+	assert.equal(isLoading(), false);
+	working('run', false);
+	let made = false;
+	workHere('y', () => { made = true; });
+	assert.equal(isLoading(), true);
+	assert.equal(made, false, 'not before the page could draw the pill');
+	await new Promise(r => setTimeout(r, 50));
+	assert.equal(made, true);
+	assert.equal(isLoading(), false);
 });
