@@ -684,23 +684,59 @@ export function planOfSail(on) {
 		const redone = n > 0 && n !== s.times ? { times: n, planned: s.times, parley: Number(s.parley) > 0 && s.times > 0 ? s.parley * n / s.times : s.parley } : {};
 		return { ...s, ...redone, quests: hydrate(s.quests) };
 	});
-	// What an island paid past the run's count -- 3 Masts a trade where
-	// the run counted 2 -- no stop ahead asks for, so the next storage call
-	// leaves it too, or it rode to the end of the run (GodSpeedGT).
-	const over = new Map();
+	// What is aboard is not what the run counted once an island pays more
+	// than its least -- 3 Masts a trade where the run counted 2 (GodSpeedGT)
+	// -- or trades fewer times than the run said, or is passed by. `aboard`
+	// is the difference, good by good, stop after stop, `bagged` the bag's.
+	// More than counted: no stop ahead asks for it, so the next storage call
+	// leaves it, or sells it with the rest. Less: the stops ahead trade,
+	// sell, leave and bag what there is. They asked for the run's own
+	// count: four [Level 6]s aboard were traded five times, and a [Level 7]
+	// written down that no island had paid (played on Asteli's save,
+	// 2026-12-27).
+	const aboard = new Map(), bagged = new Map();
+	const move = (m, g, n) => { if (n) m.set(g, (m.get(g) || 0) + n); };
+	const lacks = (m, g) => Math.max(0, -(m.get(g) || 0));
+	// `n` of `g` the run meant to take off `m`: as many as are there.
+	const less = (m, g, n) => { const k = Math.min(n, lacks(m, g)); move(m, g, k); return n - k; };
 	stops.forEach((s, k) => {
-		if (s.npcId && s.item !== COIN && levelOf(s.item) !== null && s.recvMin > 0 && ((on.seen || {})[s.npcId] > 0 || ticked(on.done || [], s, k, stops))) {
-			const n = s.times * (paidAt(s, on) - s.recvMin), item = sevenOf(s, on);
-			if (n > 0) over.set(item, (over.get(item) || 0) + n);
+		if (s.npcId) {
+			if (s.item === COIN && levelOf(s.give) === null) return;
+			const plan = on.stops[k].times, isTicked = ticked(on.done || [], s, k, stops), said = Number(did[s.npcId]) > 0, trade = levelOf(s.give) !== null;
+			if (!said && trade && lacks(aboard, s.give) > 0) {
+				const n = Math.max(0, Math.floor((plan * s.giveN - lacks(aboard, s.give)) / Math.max(1, s.giveN) + 1e-9));
+				if (n < s.times) { s.planned = plan; s.parley = s.times > 0 ? s.parley * n / s.times : 0; s.times = n; }
+			}
+			const n = !isTicked && V.skipped && V.skipped.has(stopKey(s, k, stops)) ? 0 : s.times;
+			// Traded more often than the run said, the goods for it were
+			// aboard past the count: nobody ahead is short for it.
+			if (trade) { const d = (plan - n) * s.giveN; move(aboard, s.give, d >= 0 ? d : Math.max(d, -Math.max(0, aboard.get(s.give) || 0))); }
+			if (s.item === COIN || levelOf(s.item) === null) return;
+			const least = s.recvMin > 0 ? s.recvMin : s.recv || 0;
+			const paid = s.recvMin > 0 && ((on.seen || {})[s.npcId] > 0 || isTicked) ? paidAt(s, on) : least;
+			// More than counted goes by the name the island gave it.
+			const d = n * paid - plan * least;
+			move(aboard, d > 0 ? sevenOf(s, on) : s.item, d);
+			return;
 		}
-		if (!s.wharf || s.refill || s.bagOnly || !over.size) return;
-		const dropped = (s.dropped || []).map(d => ({ ...d }));
-		for (const [item, n] of over) {
-			const d = dropped.find(x => x.item === item);
-			if (d) d.n += halfEven(n); else dropped.push({ item, n: halfEven(n) });
+		if (!s.wharf || s.refill) return;
+		if (s.fromBag) s.fromBag = s.fromBag.map(d => { const n = less(bagged, d.item, d.n); move(aboard, d.item, n - d.n); return { ...d, n }; }).filter(d => d.n > 0);
+		if (s.toBag) s.toBag = s.toBag.map(d => { const n = less(aboard, d.item, d.n); move(bagged, d.item, n - d.n); return { ...d, n }; }).filter(d => d.n > 0);
+		if (s.bagOnly) return;
+		const dropped = (s.dropped || []).map(d => ({ ...d, n: less(aboard, d.item, d.n) }));
+		let sold = null;
+		if (s.sale && Array.isArray(s.sale.items)) sold = s.sale.items.map(x => ({ ...x, n: less(aboard, x.item, x.n), each: x.n > 0 ? x.total / x.n : 0 }));
+		for (const [item, n] of aboard) {
+			if (!(n > 0)) continue;
+			const x = sold && sold.find(y => y.item === item), d = dropped.find(y => y.item === item);
+			if (x) x.n += halfEven(n); else if (d) d.n += halfEven(n); else dropped.push({ item, n: halfEven(n) });
+			aboard.delete(item);
 		}
-		over.clear();
 		s.dropped = dropped.filter(d => d.n > 0);
+		if (sold && sold.some((x, i) => x.n !== s.sale.items[i].n)) {
+			const items = sold.filter(x => x.n > 0).map(({ each, ...x }) => ({ ...x, total: Math.round(each * x.n) }));
+			s.sale = items.length ? { ...s.sale, items, n: items.reduce((t, x) => t + x.n, 0), total: items.reduce((t, x) => t + x.total, 0) } : null;
+		}
 	});
 	return { stops, loaded: on.loaded || [], bagLoaded: on.bagLoaded || [], bagFromHold: on.bagFromHold || [], weightStart: on.weightStart || 0, ...(Number.isFinite(on.slotsStart) ? { slotsStart: on.slotsStart } : {}), bought: on.bought || [], cost: on.cost || 0, parleyUsed: on.parleyUsed || 0, questsHome: hydrate(on.questsHome), silver: on.silver || 0, net: on.net || 0, trades: on.trades || 0 };
 }

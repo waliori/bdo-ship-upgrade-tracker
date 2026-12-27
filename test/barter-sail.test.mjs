@@ -105,3 +105,39 @@ test('a stop ticked moves the clock to the next stop of the run being sailed, no
 		stopTimer();
 	}
 });
+
+test('fewer trades than planned, or an island passed by: the stops ahead trade, bag and sell what there is', async () => {
+	const { V } = await import('../js/barter/state.js');
+	const isle = (npcId, give, item, times, over = {}) => ({ npcId, npc: `n${npcId}`, give, giveN: 1, item, recv: 1, recvMin: 1, recvMax: 1, times, parley: times * 100, chain: 0, ...over });
+	const L5 = '[Level 5] Golden Fish Scale', L6 = '[Level 6] Kamasylvian Sculpture', L7 = '[Level 7] Sausan Military Supply', L4 = '[Level 4] Green Salt Lump';
+	const stops = [
+		isle(1, L4, L5, 5), isle(2, L5, L6, 5),
+		{ wharf: { name: 'Abandoned Pier', at: 'Abandoned Pier', x: 0, y: 0 }, dropped: [], loads: [], toBag: [{ item: L6, n: 2 }], bagOnly: true },
+		{ wharf: { name: 'Velia', at: 'Velia', x: 0, y: 0 }, dropped: [], loads: [], fromBag: [{ item: L6, n: 2 }] },
+		isle(3, L6, L7, 5),
+		{ wharf: { name: 'Iliya Island', at: 'Iliya Island', x: 0, y: 0 }, dropped: [], loads: [], sale: { n: 5, total: 500, items: [{ item: L7, n: 5, total: 500 }] } }
+	];
+	V.skipped = new Set();
+	const run = (over = {}) => planOfSail({ stops, done: [], seen: {}, did: {}, ...over }).stops;
+	assert.deepEqual(run().filter(s => s.npcId).map(s => s.times), [5, 5, 5], 'as planned, as planned');
+	// Four [Level 5]s handed over of five: four trades from there on, four sold,
+	// and the fifth left at the first storage.
+	const four = run({ done: ['n1', 'n2'], did: { 2: 4 } });
+	assert.deepEqual(four.filter(s => s.npcId).map(s => s.times), [5, 4, 4]);
+	assert.equal(four[5].sale.n, 4);
+	assert.equal(four[5].sale.total, 400);
+	assert.equal(four[4].parley, 400);
+	assert.deepEqual(four[3].dropped, [{ item: L5, n: 1 }]);
+	// One trade only: the one there is stays aboard, and nothing is bagged.
+	const one = run({ done: ['n1', 'n2'], did: { 2: 1 } });
+	assert.deepEqual(one[2].toBag, []);
+	assert.deepEqual(one[3].fromBag, []);
+	assert.equal(one[4].times, 1);
+	// Passed by: nothing after it has anything to hand over.
+	V.skipped = new Set(['n2']);
+	const none = run({ done: ['n1'] });
+	assert.equal(none[4].times, 0);
+	assert.equal(none[5].sale, null);
+	assert.deepEqual(none[2].toBag, []);
+	V.skipped = new Set();
+});

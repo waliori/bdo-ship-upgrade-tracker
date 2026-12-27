@@ -85,7 +85,9 @@ export function stopAt(plan, on) {
 export function stopDue(plan, on) {
 	const keys = plan.stops.map((s, k) => stopKey(s, k, plan.stops));
 	const done = k => ticked(on.done, plan.stops[k], k, plan.stops);
-	let at = keys.findIndex((key, k) => !done(k) && !V.skipped.has(key));
+	// An island whose goods never came aboard is passed by, as one skipped.
+	const none = k => !!plan.stops[k].npcId && plan.stops[k].times === 0;
+	let at = keys.findIndex((key, k) => !done(k) && !V.skipped.has(key) && !none(k));
 	if (at < 0) at = keys.findIndex((key, k) => !done(k));
 	return at;
 }
