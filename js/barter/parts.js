@@ -19,7 +19,7 @@ import { unsupported, rememberFound } from '../barter-solve.js';
 import { shortTrades, cutOf, cutAt } from '../barter-short.js';
 import { V } from './state.js';
 import { fromPort, layCal, sailLag, spendUsed, continueHTML, keepRoute, boardPaid } from './board.js';
-import { narrow, lvTag } from './cockpit.js';
+import { narrow, lvTag, stepNow } from './cockpit.js';
 import { aboardStock, everythingHeld, floorsShut, cashFloorNow, dockStock } from './hold.js';
 import { heldOf } from './material.js';
 import { packedNow, sparesOf, packingOf, packingLT, packingSlots, packingCount, tripsOf, stagedRun, tripsHTML, leaveHomeHTML, packingHTML, afterShelfHTML } from './packing.js';
@@ -36,6 +36,8 @@ import { editsBy, persist } from './view.js';
 import { lvChips } from '../lv-chips.js';
 
 import { ico } from '../icons.js';
+// What the chains' own figures were last laid from.
+let soloKey = '';
 // Each card's figure for the chains ticked by hand, by its inputs.
 const mineBy = new Map();
 // The run as laid, by its inputs: a press on the way draws the tab again
@@ -237,11 +239,6 @@ export function silverParts(me, b) {
 	// again when the inputs change, or when an answer is owed and no
 	// request is out for it -- a fill superseded it, or the worker went.
 	if (!short && (V.proposed.key !== pkey || (V.proposed.working && !searching(pkey)))) {
-		let solos = V.proposed.solos;
-		if (V.proposed.key !== pkey) {
-			const base = layRun({ ...opts, chosen: [] });
-			solos = new Map(all.map(c => [c.id, soloRun(c, opts, from, base)]));
-		}
 		// The new planner, under test, searches in the worker as the classic
 		// search does, its runs in propose()'s shape; what it cannot lay yet
 		// is searched as before. The plan it found comes back with them.
@@ -279,8 +276,8 @@ export function silverParts(me, b) {
 		const onBoard = new Set(all.map(c => c.id));
 		if (found) { rememberFound(found.kept); study(found); }
 		V.proposed = found
-			? { key: pkey, solos, ...found, working: false }
-			: { key: pkey, solos, proposals: V.proposed.proposals.filter(p => p.ids.every(id => onBoard.has(id))), best: V.proposed.key === pkey ? V.proposed.best : null, partial: false, working: true };
+			? { key: pkey, solos: V.proposed.solos, ...found, working: false }
+			: { key: pkey, solos: V.proposed.solos, proposals: V.proposed.proposals.filter(p => p.ids.every(id => onBoard.has(id))), best: V.proposed.key === pkey ? V.proposed.best : null, partial: false, working: true };
 	}
 	V.lastSearch = search;
 	// The ways of sailing, each searched on its own: the chains it may
@@ -328,6 +325,15 @@ export function silverParts(me, b) {
 		V.routesAuto = '';
 		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
 		persist();
+	}
+	// What each chain pays sailed on its own, for the cards of the Plan step:
+	// laid again there when what they are laid from moved, and not at every
+	// good ticked aboard at the wharf or stop pressed at sea, where no card is
+	// on the page and laying sixty of them held it for half a second.
+	if (!short && ((soloKey !== pkey && stepNow() === 'plan') || !all.every(c => V.proposed.solos.has(c.id)))) {
+		const base = layRun({ ...opts, chosen: [] });
+		V.proposed.solos = new Map(all.map(c => [c.id, soloRun(c, opts, from, base)]));
+		soloKey = pkey;
 	}
 	const solos = V.proposed.solos;
 	if (!short) all.sort((x, y) => y.top - x.top || (solos.get(y.id).yard.perUnit - solos.get(x.id).yard.perUnit) || x.rungs.length - y.rungs.length || isleOf(npcById.get(x.rungs[0].npcId)).localeCompare(isleOf(npcById.get(y.rungs[0].npcId))));
