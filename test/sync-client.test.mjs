@@ -44,15 +44,16 @@ const json = (status, body) => ({ ok: status >= 200 && status < 300, status, jso
  * playing the server for /api/state. Resolves once the first pull is
  * done, with the requests seen and the dialogs opened.
  */
-async function signIn(answer, n) {
+async function signIn(answer, n, signedIn = true) {
 	const seen = [];
 	const asked = [];
+	const toasts = [];
 	globalThis.fetch = async (path, init = {}) => {
 		const method = init.method || 'GET';
 		const body = init.body ? JSON.parse(init.body) : null;
 		seen.push({ method, path, body, keepalive: init.keepalive });
 		if (path === '/api/config') return json(200, { sync: true });
-		if (path === '/api/me') return json(200, { signedIn: true, user: USER });
+		if (path === '/api/me') return json(200, signedIn ? { signedIn: true, user: USER } : { signedIn: false });
 		return answer(method, path, body);
 	};
 	const sync = await import(`../js/sync.js?${n}`);
@@ -62,10 +63,10 @@ async function signIn(answer, n) {
 			return { querySelector: () => ({ addEventListener() {} }) };
 		},
 		closeDialog() {},
-		toast() {},
+		toast: m => toasts.push(m),
 		rerender() {}
 	});
-	return { sync, seen, asked };
+	return { sync, seen, asked, toasts };
 }
 
 const puts = seen => seen.filter(r => r.method === 'PUT' && r.path === '/api/state');
@@ -182,4 +183,37 @@ test('a save too big for a keepalive request still leaves with the page', async 
 	const after = puts(seen.slice(before));
 	assert.equal(after.length, 1);
 	assert.equal(after[0].keepalive, false);
+});
+
+test('a session the server no longer knows is said, not dropped in silence', async () => {
+	store.adopt({ stock: { Steel: 9 }, targets: [], strategy: {}, profile: {} }, 'reset');
+	store.setSetting('sync.rev', 1);
+	store.setSetting('sync.revWho', USER.id);
+	let expired = false;
+	const { sync, toasts } = await signIn((method) => expired
+		? json(401, { error: 'Not signed in.' })
+		: json(200, { rev: 1, data: { stock: { Steel: 9 }, targets: [], strategy: {} } }), 7);
+	expired = true;
+	store.setStock('Steel', 10);
+	await sleep(700);
+	assert.equal(sync.me(), null);
+	assert.match(toasts.join('|'), /signed out/i, 'the player is told');
+	// And the next load, signed out by the server, says it again.
+	const next = await signIn(() => json(401, {}), 8, false);
+	assert.match(next.toasts.join('|'), /signed out/i);
+});
+
+test('a pull that brings back what is already here asks nothing', async () => {
+	store.adopt({ stock: { Steel: 9 }, targets: [], strategy: {}, profile: {} }, 'reset');
+	store.setSetting('sync.rev', 1);
+	store.setSetting('sync.revWho', USER.id);
+	let row = { rev: 1, data: { stock: { Steel: 9 }, targets: [], strategy: {} } };
+	const { asked } = await signIn(() => json(200, row), 9);
+	// An edit not yet confirmed here -- the page's keepalive push landed
+	// it, and the server is a revision on, holding the very same copy.
+	store.setStock('Steel', 12);
+	row = { rev: 2, data: { stock: { Steel: 12 }, targets: [], strategy: {} } };
+	document.handlers.visibilitychange.at(-1)();
+	await sleep(20);
+	assert.equal(asked.length, 0, 'two identical copies are no choice');
 });

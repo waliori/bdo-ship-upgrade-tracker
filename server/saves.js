@@ -104,9 +104,11 @@ async function entryFor(userId) {
 		// through into the response as text. Treating it as "nothing there"
 		// lets the next push replace it.
 		let payload = stored ? stored.payload : null;
+		let unreadable = false;
 		if (payload && !readable(payload)) {
 			console.error('[saves] unreadable stored save for account', acct(userId));
 			payload = null;
+			unreadable = true;
 		}
 
 		const entry = {
@@ -114,6 +116,10 @@ async function entryFor(userId) {
 			payload,
 			updatedAt: stored ? stored.updatedAt : null,
 			device: stored ? stored.device : null,
+			// Nothing a client can name a revision against: the client sees
+			// no save and pushes at nought, which met a refusal for ever
+			// while the row kept its old number (2026-12-27).
+			unreadable,
 			dirty: false,
 			flushing: false,
 			timer: null,
@@ -278,12 +284,16 @@ export async function writeSaveFor(userId, payload, expected, device) {
 		}
 	}
 
-	if (entry.rev !== expected) {
+	// An unreadable stored save loses to any push: it cannot be shown,
+	// so there is nothing to protect, and the row's number moves past it.
+	if (entry.rev !== expected && !entry.unreadable) {
 		return { ok: false, current: entry.rev === 0 ? null : snapshot(entry) };
 	}
+	if (entry.unreadable) console.warn('[saves] replacing an unreadable save for account', acct(userId));
+	entry.unreadable = false;
 
 	bytes += size(payload) - size(entry.payload);
-	entry.rev = expected + 1;
+	entry.rev = entry.rev + 1;
 	entry.payload = payload;
 	entry.updatedAt = Date.now();
 	entry.device = device ?? null;

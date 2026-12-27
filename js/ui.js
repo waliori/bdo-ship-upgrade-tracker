@@ -913,6 +913,7 @@ async function chooseLang(id) {
 	await whileLoading(setLang(id), T('Fetching the language…'), { by: document.getElementById('lang-btn') });
 	render();
 	repaintMasthead();
+	paintProfileChip();
 	toast(T('Language: {name}', { name: (LANGS.find(l => l.id === id) || {}).label || id }));
 }
 
@@ -2583,7 +2584,13 @@ async function openWhatsNew({ onClose = null, by = null } = {}) {
 			<button class="act quiet" data-close>${T('Close')}</button>
 			<button class="act" data-act="tour">${T('Show me around')}</button>
 		</div>
-	`, { onDismiss: () => { free(); if (onClose) onClose(); } });
+	`, {
+		// Let go however the notes close: "Show me around" closes them
+		// without dismissing, and the hold leaked with the sync's question
+		// parked behind it for the session (2026-12-27).
+		onGone: free,
+		onDismiss: () => { if (onClose) onClose(); }
+	});
 	markReleaseSeen();
 	return host;
 }
@@ -2845,6 +2852,14 @@ async function aboutNotes(by = null) {
 }
 
 async function startTour() {
+	// The tour owns the screen while it runs: the sync's question, let
+	// go the moment the notes close, would otherwise open over the tour
+	// and be asked about its example data. It waits for the real data.
+	const free = holdScreen();
+	const done = () => {
+		if (!store.isTransient()) return free();
+		setTimeout(done, 500);
+	};
 	// Whatever asked for it -- the Help film, most likely -- gets out of
 	// the way first. A tour that highlights the page from behind a dialog
 	// is worse than no tour.
@@ -2862,6 +2877,8 @@ async function startTour() {
 	} catch (err) {
 		console.warn('[ui] tour unavailable:', err);
 		toast(T('The tour could not load — check your connection and try again'));
+	} finally {
+		done();
 	}
 }
 
@@ -2991,8 +3008,7 @@ export async function init() {
 	// Sync last, and never blocking: on a deployment without it this is
 	// one request that comes back "no" and nothing more happens.
 	if (prof.slug) {
-		const acct = document.getElementById('account');
-		if (acct) acct.innerHTML = `<span class="account-chip off" title="${T('Sync mirrors the Main profile only')}">${T('sync off on this profile')}</span>`;
+		paintProfileChip();
 	} else {
 		// The boards are wired when their screen arrives (LAZY_TABS).
 		communityWired = true;
@@ -3001,6 +3017,16 @@ export async function init() {
 		initSync({ toast, openDialog, closeDialog, whenScreenFree, rerender: render })
 			.catch(err => console.warn('[ui] sync unavailable:', err));
 	}
+}
+
+/** Where "Synced" would be, said in the chip's warning colours: a small
+ *  grey "sync off" read as synced to players who never noticed which
+ *  profile they were on (2026-12-27). Painted again with the language,
+ *  which repaints the masthead and would clear it. */
+function paintProfileChip() {
+	const acct = document.getElementById('account');
+	if (!acct || !activeProfile().slug) return;
+	acct.innerHTML = `<span class="ghost-btn account-chip error" title="${T('Sync mirrors the Main profile only')}"><span class="account-note">${T('Not synced — this profile stays on this browser')}</span></span>`;
 }
 
 /** One line about what changed since the last visit, once. */

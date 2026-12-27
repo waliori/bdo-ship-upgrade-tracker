@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { holdScreen, whenScreenFree } from '../js/dialogs.js';
+import { holdScreen, whenScreenFree, openDialog, closeDialog } from '../js/dialogs.js';
 
 test('a question raised while the screen is held waits, and is asked when it is let go', () => {
 	const asked = [];
@@ -57,4 +57,18 @@ test('a waiter that throws does not take the next one down with it', () => {
 	whenScreenFree(() => asked.push('the second'));
 	free();
 	assert.deepEqual(asked, ['the second']);
+});
+
+test('a hold tied to a dialog is let go however the dialog closes, not only on dismiss', () => {
+	// What's New closed by "Show me around" is closed, not dismissed; the
+	// hold leaked and the sync's question waited for the whole session.
+	const host = { hidden: true, innerHTML: '', firstElementChild: null, querySelector: () => null, setAttribute() {}, removeAttribute() {} };
+	globalThis.document = { getElementById: () => host, querySelector: () => null, querySelectorAll: () => [], dispatchEvent() {}, activeElement: null };
+	globalThis.HTMLElement ??= class {};
+	const asked = [];
+	const free = holdScreen();
+	openDialog('<h2>notes</h2>', { onGone: free });
+	whenScreenFree(() => asked.push('two copies'));
+	closeDialog();
+	assert.deepEqual(asked, ['two copies']);
 });

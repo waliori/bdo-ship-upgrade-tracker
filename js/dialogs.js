@@ -53,6 +53,11 @@ export function hideToast() {
  * and never trigger it.
  */
 let dialogDismiss = null;   // the open dialog's onDismiss, for Escape
+// `onGone` fires however the dialog goes -- answered, dismissed, replaced,
+// or closed by something else entirely (the tour closes whatever is up).
+// A hold on the screen let go only on dismiss leaked through every other
+// way, and kept the sync's question parked for the session (2026-12-27).
+let dialogGone = null;
 let dialogOpener = null;    // where focus returns when the last dialog closes
 
 /** Still there, and still something focus can actually land on.
@@ -129,15 +134,18 @@ export function whenScreenFree(fn) {
 	return undefined;
 }
 
-export function openDialog(html, { onDismiss = null } = {}) {
+export function openDialog(html, { onDismiss = null, onGone = null } = {}) {
 	const host = document.getElementById('dialog');
 	// A dialog opened over another replaces it, which dismisses the
 	// first in every sense -- anything it was holding gets let go, and
 	// the opener recorded then is still where focus belongs at the end.
 	if (!host.hidden) {
 		const prev = dialogDismiss;
+		const gone = dialogGone;
 		dialogDismiss = null;
+		dialogGone = null;
 		if (prev) prev();
+		if (gone) gone();
 	} else {
 		dialogOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		veilShell(true);
@@ -147,6 +155,7 @@ export function openDialog(html, { onDismiss = null } = {}) {
 	host.hidden = false;
 	nameDialog(host);
 	dialogDismiss = onDismiss;
+	dialogGone = onGone;
 	// On a phone a dialog is a sheet at the bottom edge, and the bar
 	// across the top of it is how a thumb opens it out or puts it away.
 	attachSheet(host.firstElementChild, { onDismiss: dismissDialog });
@@ -173,7 +182,9 @@ export function closeDialog() {
 	host.hidden = true;
 	host.innerHTML = '';
 	host.removeAttribute('aria-labelledby');
+	const gone = dialogGone;
 	dialogDismiss = null;
+	dialogGone = null;
 	veilShell(false);
 	document.dispatchEvent(new CustomEvent('dialog-toggle', { detail: { open: false } }));
 	// Focus goes back where it came from, so Escape does not dump a
@@ -192,6 +203,7 @@ export function closeDialog() {
 			: null);
 	if (back) back.focus();
 	dialogOpener = null;
+	if (gone) gone();
 }
 
 /** Close without an answer: the backdrop, a Close button, or Escape. */

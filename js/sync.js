@@ -21,6 +21,9 @@ import { loading, whileLoading } from './loading.js';
 const REV_KEY = 'sync.rev';
 const DEVICE_KEY = 'sync.device';
 const REV_WHO_KEY = 'sync.revWho';
+// The account this browser was signed in to, until it signed out on
+// purpose: a session that lapses instead is said, not gone quiet.
+const WAS_KEY = 'sync.was';
 
 // Long enough that typing a quantity does not push on every keystroke,
 // short enough that switching to your phone finds the change already there.
@@ -58,6 +61,7 @@ let lastPushed = null;   // the save text we know the server has
 let resolving = false;   // a conflict dialog is open; hold all pushes
 let again = false;       // a change landed while a push was in the air
 let failures = 0;        // consecutive failed pushes, for the backoff
+let lapsed = false;      // signed out by the server, not by the player
 
 /* ------------------------------------------------------------------ *
  * Talking to the server
@@ -138,6 +142,23 @@ function deviceName() {
 		: TT('this browser');
 	store.setSetting(DEVICE_KEY, name);
 	return name;
+}
+
+/** The server no longer knows this session. It used to end here in
+ *  silence, and the player went on editing a copy nothing was saving
+ *  (2026-12-27); now the chip says so until they sign in again. */
+function lapse() {
+	account = null;
+	lapsed = true;
+	say('out');
+	tell();
+	if (hooks.toast) hooks.toast(T('You were signed out — sign in again to keep syncing.'));
+}
+
+/** Signed out on purpose, or the account gone: nothing to warn about. */
+function forgetWas() {
+	lapsed = false;
+	store.setSetting(WAS_KEY, null);
 }
 
 function say(next, note = '') {
@@ -268,6 +289,7 @@ async function firstPull() {
 	} catch {
 		got = { ok: false };
 	}
+	if (got.status === 401) return lapse();
 	if (!got.ok) {
 		// This is the one pull that decides everything -- without it the
 		// revision is unknown and every later push is a guess. So it does
@@ -398,18 +420,14 @@ async function push(force = false) {
 		// here too; the local copy stays, as it does for any sign-out.
 		if (res.status === 410) {
 			account = null;
+			forgetWas();
 			setRev(0);
 			lastPushed = null;
 			say('out');
 			if (hooks.toast) hooks.toast(T('That account was deleted, so nothing is saved online any more. Your inventory is still here.'));
 			return;
 		}
-		if (res.status === 401) {
-			account = null;
-			say('out');
-			tell();
-			return;
-		}
+		if (res.status === 401) return lapse();
 		// Too fast, not wrong. The save is fine and will go through; it
 		// just has to wait, which is what the backoff already does.
 		if (res.status === 429) {
@@ -460,6 +478,7 @@ async function pull() {
 	} catch {
 		return;
 	}
+	if (got.status === 401) return lapse();
 	if (!got.ok || !got.body) return;
 	const remote = got.body;
 	// Only ever move forwards. A server that lost an unflushed revision --
@@ -509,6 +528,14 @@ const when = ms => {
  */
 function askWhichCopy(remote, headline) {
 	if (resolving) return;
+	// The same save on both sides is no choice to put to anyone -- a
+	// pull after this page's own keepalive push came back at a newer
+	// revision with what is here, and asked (2026-12-27).
+	if (remote.data && JSON.stringify(remote.data) === localText()) {
+		setRev(remote.rev);
+		lastPushed = localText();
+		return say('idle');
+	}
 	resolving = true;
 	say('conflict');
 	clearTimeout(pushTimer);
@@ -542,8 +569,10 @@ function askNow(remote, headline) {
 		// the works: `resolving` held pushes only while the question was
 		// on screen. Nothing is decided on the user's behalf -- the two
 		// copies still disagree, so the very next push meets the same
-		// refusal and asks again, and a pull on refocus does too.
-		onDismiss: () => {
+		// refusal and asks again, and a pull on refocus does too. However
+		// it goes: the tour closing it was not a dismissal, and jammed
+		// sync for the session (2026-12-27).
+		onGone: () => {
 			resolving = false;
 			say('conflict');
 		}
@@ -592,7 +621,9 @@ function paint() {
 	}
 
 	if (!account) {
-		host.innerHTML = `<button class="ghost-btn" data-act="signin" title="${T('Sign in to keep this inventory on your other devices')}">${T('Sign in')}</button>`;
+		host.innerHTML = lapsed
+			? `<button class="ghost-btn account-chip error" data-act="signin" title="${T('You were signed out — sign in again to keep syncing.')}"><span class="account-note">${T('Signed out — sign in again')}</span></button>`
+			: `<button class="ghost-btn" data-act="signin" title="${T('Sign in to keep this inventory on your other devices')}">${T('Sign in')}</button>`;
 		return;
 	}
 
@@ -632,6 +663,7 @@ function openAccountDialog() {
 	host.querySelector('[data-signout]').addEventListener('click', async () => {
 		try { await whileLoading(api('POST', '/auth/logout'), T('Signing out…'), { by: host.querySelector('[data-signout]') }); } catch { /* signed out locally all the same */ }
 		account = null;
+		forgetWas();
 		hooks.closeDialog();
 		say('out');
 		tell();
@@ -660,6 +692,7 @@ function confirmDelete() {
 		hooks.closeDialog();
 		if (!res.ok) return hooks.toast && hooks.toast(T('That could not be deleted.'));
 		account = null;
+		forgetWas();
 		setRev(0);
 		lastPushed = null;
 		say('out');
@@ -764,11 +797,15 @@ export async function initSync(callbacks = {}) {
 
 	const me = await api('GET', '/api/me');
 	if (!me.ok || !me.body || !me.body.signedIn) {
+		// Signed in last time and not signed out since: the session lapsed.
+		if (me.ok && store.getSetting(WAS_KEY, null)) return lapse();
 		say('out');
 		return;
 	}
 
 	account = { ...me.body.user, share: me.body.share || null, admin: me.body.admin === true };
+	lapsed = false;
+	store.setSetting(WAS_KEY, account.id);
 	// Not "Synced" yet -- nothing has been compared. Saying so before the
 	// first pull would be a claim the app cannot make.
 	say('syncing');

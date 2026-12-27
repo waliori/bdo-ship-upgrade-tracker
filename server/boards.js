@@ -207,8 +207,12 @@ export function boardRoutes() {
 		res.json({ ok: true, id: stored.id, offers: stored.offers.length });
 	}));
 
+	// Not a number is not a board: 400, where it used to reach the
+	// database as NaN and come back a 500 (2026-12-27).
+	const idOk = (req, res, next) => /^\d+$/.test(req.params.id) ? next() : res.status(400).json({ error: 'No such board.' });
+
 	/** I saw the same. */
-	router.post('/boards/:id/seen', requireUser, limit, wrap(async (req, res) => {
+	router.post('/boards/:id/seen', requireUser, idOk, limit, wrap(async (req, res) => {
 		const out = await confirm(Number(req.params.id), req.userId);
 		res.set('Cache-Control', 'no-store');
 		if (out.error) return res.status(400).json(out);
@@ -216,7 +220,7 @@ export function boardRoutes() {
 	}));
 
 	/** Take it back. */
-	router.delete('/boards/:id', requireUser, wrap(async (req, res) => {
+	router.delete('/boards/:id', requireUser, idOk, wrap(async (req, res) => {
 		const out = await drop(Number(req.params.id), req.userId);
 		res.set('Cache-Control', 'no-store');
 		if (out.error) return res.status(400).json(out);

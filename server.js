@@ -339,7 +339,9 @@ const MUST_REVALIDATE = /\.(html|json|webmanifest)$/;
 // fresh copy of another and the page dies on an import that no longer
 // exists. `no-cache` is not "do not store": it stores and revalidates,
 // so the usual answer is a 304 costing a header round-trip.
-const REVALIDATE = { maxAge: 0, etag: true, setHeaders: res => res.set('Cache-Control', 'no-cache') };
+// And which deploy it is, so the worker never files one deploy's module
+// beside another's (sw.js fetchAndFile).
+const REVALIDATE = { maxAge: 0, etag: true, setHeaders: res => { res.set('Cache-Control', 'no-cache'); res.set('X-Build', VERSION); } };
 
 // And the same rule spelled out for whatever sits in front. The proxy and
 // the CDN ahead of the live site were seen turning the modules' no-cache

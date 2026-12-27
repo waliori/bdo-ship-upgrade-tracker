@@ -207,3 +207,8 @@ test('the material list is not kept: a reading of it is refused in words, and th
 	const { getSightingById } = await import('../server/db.js');
 	assert.equal(await getSightingById(old), null);
 });
+
+test('a board id that is not a number is a bad request, not a server error', async () => {
+	assert.equal((await call('POST', '/api/boards/abc/seen', { cookie: deckhand })).status, 400);
+	assert.equal((await call('DELETE', '/api/boards/abc', { cookie: deckhand })).status, 400);
+});
