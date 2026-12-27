@@ -135,7 +135,7 @@ const dialogUp = () => {
 };
 function settle() {
 	if (!waiting.length) return;
-	queueMicrotask(() => {
+	Promise.resolve().then(() => {
 		if (claims || !waiting.length || dialogUp()) return;
 		const fn = waiting.shift();
 		try { fn(); } catch { /* one waiter's fault is not another's */ }
