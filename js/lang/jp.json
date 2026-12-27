@@ -6183,13 +6183,11 @@
 	"{n} stop": "寄港地{n}件",
 	"{n} stop for {pick}": "{pick}のための寄港地{n}件",
 	"{n} stop moved": "{n} 寄港地を移動",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "寄港地{n}件に印が付いていて、その後ボードが変わりました。すべてまだ残っています。",
 	"{n} stop put in": "寄港地{n}件を追加",
 	"{n} stops": "寄港地{n}件",
 	"{n} stops for {pick}": "{pick}のための寄港地{n}件",
 	"{n} stops is the most a trace holds": "1つの軌跡が持てる寄港地は{n}件までです",
 	"{n} stops moved": "{n} 寄港地を移動",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "寄港地{n}件に印が付いていて、その後ボードが変わりました。すべてまだ残っています。",
 	"{n} stops put in": "寄港地{n}件を追加",
 	"{n} stroke": "線{n}本",
 	"{n} strokes": "線{n}本",
@@ -6455,5 +6453,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "ギルドの週課2つがマップの用事に加わりました。必要なものは週課を木曜のリセットで数えます。航海時計は40か所を超えても進みます。保存したルートは寄港を保ちます。一時停止した製作はペースを保ちます。",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>バッグ。</b>どの埠頭でも船倉とバッグの間で品物を移せます。次の便の品は帰港せずに持っていけます。",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>修正。</b>出航後の船倉、セッションの延長とログアウトの表示、<i>案内してもらう</i>後の同期、必要なものの出品なしの品、補充をまたぐ回数、選んだ倉庫、スロット、重い船倉、週課、航海時計、保存したルート、一時停止した製作。",
-	"nothing sails this way: your climb stops below the level a wharf buys": "このやり方で出る航海はありません：埠頭が買い取る段階より手前で上りが止まります"
+	"nothing sails this way: your climb stops below the level a wharf buys": "このやり方で出る航海はありません：埠頭が買い取る段階より手前で上りが止まります",
+	"nothing sails this way: the Parley left does not pay for one trade": "このやり方で出る航海はありません：残りの交渉力では1回も交換できません",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{of}か所のうち{n}か所に印が付いていて、その後画面のプランが変わりました。すべてまだ残っています。",
+	"Go on with it": "続ける"
 }

@@ -6183,13 +6183,11 @@
 	"{n} stop": "{n} durak",
 	"{n} stop for {pick}": "{pick} için {n} durak",
 	"{n} stop moved": "{n} durak taşındı",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "{n} durağı işaretli ve pano o zamandan beri değişti. Hepsi hâlâ burada.",
 	"{n} stop put in": "{n} durak kondu",
 	"{n} stops": "{n} durak",
 	"{n} stops for {pick}": "{pick} için {n} durak",
 	"{n} stops is the most a trace holds": "bir izin tuttuğu en çok durak {n}",
 	"{n} stops moved": "{n} durak taşındı",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "{n} durağı işaretli ve pano o zamandan beri değişti. Hepsi hâlâ burada.",
 	"{n} stops put in": "{n} durak kondu",
 	"{n} stroke": "{n} çizgi",
 	"{n} strokes": "{n} çizgi",
@@ -6455,5 +6453,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "İki lonca haftalığı Harita’nın işlerine katılır; Alınacaklar haftalıkları perşembe sıfırlamasına göre sayar; seyir saati 40 duraktan öteye geçer; kayıtlı bir rota uğramalarını korur; duraklatılan bir yapım temposunu korur.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Envanterin.</b> Her iskelede ambar ile envanter arasında mallar: sonraki tur eve dönmek yerine seninle gelir.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Düzeltmeler.</b> Kalkıştan sonra ambar; oturumlar yenilenir ve çıkışlar gösterilir; <i>Bana çevreyi göster</i> sonrası eşitleme; Alınacaklar’da hiç satılmayan mallar; dolumdan sonra sayımlar; seçilen depo; slotlar, ağır ambarlar, haftalıklar, seyir saati, kayıtlı rotalar, duraklatılan yapımlar.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "bu şekilde bir sefer yok: tırmanışın bir iskelenin satın aldığı seviyenin altında bitiyor"
+	"nothing sails this way: your climb stops below the level a wharf buys": "bu şekilde bir sefer yok: tırmanışın bir iskelenin satın aldığı seviyenin altında bitiyor",
+	"nothing sails this way: the Parley left does not pay for one trade": "bu şekilde bir sefer yok: kalan pazarlık tek bir takasa yetmiyor",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{of} durağından {n} tanesi işaretli ve ekrandaki plan o zamandan beri değişti. Hepsi hâlâ burada.",
+	"Go on with it": "Devam et"
 }

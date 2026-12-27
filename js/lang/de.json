@@ -6219,13 +6219,11 @@
 	"{n} stop": "{n} Stopp",
 	"{n} stop for {pick}": "{n} Stopp für {pick}",
 	"{n} stop moved": "{n} Halt verschoben",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "{n} Stopp davon ist abgehakt, und die Tafel ist seitdem weitergezogen. Es ist alles noch da.",
 	"{n} stop put in": "{n} Stopp eingelegt",
 	"{n} stops": "{n} Stopps",
 	"{n} stops for {pick}": "{n} Stopps für {pick}",
 	"{n} stops is the most a trace holds": "{n} Stopps fasst eine Spur höchstens",
 	"{n} stops moved": "{n} Halte verschoben",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "{n} Stopps davon sind abgehakt, und die Tafel ist seitdem weitergezogen. Es ist alles noch da.",
 	"{n} stops put in": "{n} Stopps eingelegt",
 	"{n} stroke": "{n} Strich",
 	"{n} strokes": "{n} Striche",
@@ -6494,5 +6492,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "Zwei Gilden-Wochenaufgaben kommen zu den Besorgungen der Karte; Beschaffen zählt Wochenaufgaben nach dem Reset am Donnerstag; die Segeluhr läuft über 40 Halte hinaus; eine gespeicherte Route behält ihre Halte; ein pausierter Bau behält sein Tempo.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Dein Inventar.</b> Waren zwischen Laderaum und Inventar an jeder Anlegestelle: eine spätere Tour fährt mit statt einer Fahrt nach Hause.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Korrekturen.</b> Der Laderaum nach dem Ablegen; Sitzungen verlängert und Abmeldungen angezeigt; Synchronisierung nach <i>Zeig mir alles</i>; nie angebotene Waren in Beschaffen; Zählungen über die Auffüllung; das gewählte Lager; Plätze, schwere Laderäume, Wochenaufgaben, die Segeluhr, gespeicherte Routen, pausierte Bauten.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "auf diese Art segelt nichts: dein Aufstieg endet unter der Stufe, die eine Anlegestelle kauft"
+	"nothing sails this way: your climb stops below the level a wharf buys": "auf diese Art segelt nichts: dein Aufstieg endet unter der Stufe, die eine Anlegestelle kauft",
+	"nothing sails this way: the Parley left does not pay for one trade": "auf diese Art segelt nichts: die restliche Überzeugungskraft reicht für keinen Tausch",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{n} von {of} Stopps sind abgehakt, und der Plan auf dem Schirm hat sich seitdem geändert. Es ist alles noch da.",
+	"Go on with it": "Weiterfahren"
 }

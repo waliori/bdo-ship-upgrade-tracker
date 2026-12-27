@@ -6183,13 +6183,11 @@
 	"{n} stop": "정박지 {n}곳",
 	"{n} stop for {pick}": "{pick}을(를) 위한 정박지 {n}곳",
 	"{n} stop moved": "{n}개 정박지 이동",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "정박지 {n}곳에 표시가 되어 있고, 그 뒤로 보드가 바뀌었습니다. 모두 그대로 있습니다.",
 	"{n} stop put in": "정박지 {n}곳 추가됨",
 	"{n} stops": "정박지 {n}곳",
 	"{n} stops for {pick}": "{pick}을(를) 위한 정박지 {n}곳",
 	"{n} stops is the most a trace holds": "항적이 담는 정박지는 최대 {n}곳입니다",
 	"{n} stops moved": "{n}개 정박지 이동",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "정박지 {n}곳에 표시가 되어 있고, 그 뒤로 보드가 바뀌었습니다. 모두 그대로 있습니다.",
 	"{n} stops put in": "정박지 {n}곳 추가됨",
 	"{n} stroke": "획 {n}개",
 	"{n} strokes": "획 {n}개",
@@ -6455,5 +6453,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "길드 주간 과제 두 개가 지도의 할 일에 들어갑니다. 필요한 것은 주간 과제를 목요일 초기화 기준으로 셉니다. 항해 시계가 40곳을 넘어도 갑니다. 저장한 경로는 정박을 유지합니다. 일시 정지한 제작은 속도를 유지합니다.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>가방.</b> 어느 부두에서든 적재량과 가방 사이로 물품을 옮깁니다. 다음 순번의 물품은 귀항하지 않고 함께 갑니다.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>수정.</b> 출항 뒤의 적재량, 세션 연장과 로그아웃 표시, <i>둘러보게 해 주세요</i> 뒤의 동기화, 필요한 것의 올라온 적 없는 물품, 충전을 넘는 횟수, 고른 창고, 슬롯, 무거운 적재량, 주간 과제, 항해 시계, 저장한 경로, 일시 정지한 제작.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "이 방식으로 나가는 항해 없음: 오르기가 부두가 사는 단계보다 아래에서 멈춥니다"
+	"nothing sails this way: your climb stops below the level a wharf buys": "이 방식으로 나가는 항해 없음: 오르기가 부두가 사는 단계보다 아래에서 멈춥니다",
+	"nothing sails this way: the Parley left does not pay for one trade": "이 방식으로 나가는 항해 없음: 남은 교섭력으로는 한 번도 교환할 수 없습니다",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "정박지 {of}곳 중 {n}곳이 체크되어 있고, 그 뒤로 화면의 계획이 바뀌었습니다. 모두 그대로 남아 있습니다.",
+	"Go on with it": "이어서 하기"
 }

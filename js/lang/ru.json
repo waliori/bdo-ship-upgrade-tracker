@@ -8068,12 +8068,6 @@
 		"many": "{n} остановок сдвинуто",
 		"other": "{n} остановок сдвинуто"
 	},
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": {
-		"few": "{n} стоянки отмечены, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"many": "{n} стоянок отмечено, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"one": "{n} стоянка отмечена, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"other": "{n} стоянок отмечено, а доска с тех пор сменилась. Всё по-прежнему здесь."
-	},
 	"{n} stop put in": {
 		"few": "добавлено {n} стоянки",
 		"many": "добавлено {n} стоянок",
@@ -8098,12 +8092,6 @@
 		"few": "{n} остановки сдвинуты",
 		"many": "{n} остановок сдвинуто",
 		"other": "{n} остановок сдвинуто"
-	},
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": {
-		"few": "{n} стоянки отмечены, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"many": "{n} стоянок отмечено, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"one": "{n} стоянка отмечена, а доска с тех пор сменилась. Всё по-прежнему здесь.",
-		"other": "{n} стоянок отмечено, а доска с тех пор сменилась. Всё по-прежнему здесь."
 	},
 	"{n} stops put in": {
 		"few": "добавлено {n} стоянки",
@@ -8630,5 +8618,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "Два еженедельных задания гильдии добавлены в поручения Карты; «Что добыть» считает еженедельные по сбросу в четверг; часы плавания идут дальше 40 остановок; сохранённый маршрут сохраняет свои заходы; приостановленная постройка сохраняет свой темп.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Ваш инвентарь.</b> Товары между трюмом и инвентарём на любой пристани: следующий заход едет с вами вместо возвращения в порт.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Исправления.</b> Трюм после отплытия; сеансы продлеваются, выходы из аккаунта видны; синхронизация после <i>Покажите, что где</i>; товары, которых нет в продаже, в «Что добыть»; счёт после пополнения; выбранный склад; слоты, тяжёлые трюмы, еженедельные, часы плавания, сохранённые маршруты, приостановленные постройки.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "так ничего не плывёт: ваш подъём заканчивается ниже уровня, который покупает пристань"
+	"nothing sails this way: your climb stops below the level a wharf buys": "так ничего не плывёт: ваш подъём заканчивается ниже уровня, который покупает пристань",
+	"nothing sails this way: the Parley left does not pay for one trade": "так ничего не плывёт: оставшегося Убеждения не хватает ни на один обмен",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "Отмечено остановок: {n} из {of}, а план на экране с тех пор изменился. Всё ещё на месте.",
+	"Go on with it": "Продолжить рейс"
 }

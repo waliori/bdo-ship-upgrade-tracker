@@ -267,7 +267,7 @@ export function silverParts(me, b) {
 			if (V.proposed.key !== pkey) return;
 			study(result);
 			V.proposed = { ...V.proposed, ...result, working: false };
-			if (V.routesAuto === V.routes.key) {
+			if (V.routesAuto === V.routes.key && !V.sail) {
 				V.routesAuto = '';
 				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
 				persist();
@@ -317,11 +317,13 @@ export function silverParts(me, b) {
 	// nothing on the whole board, and the card that says it ticks its
 	// chains left the list empty: the board is left to the search, as when
 	// nothing is ticked (the audit, 2026-12-27).
-	if (!short && V.routes.ids.length && !V.routes.ids.some(id => all.some(c => c.id === cutOf(id).base))) { V.routes = { key: V.routes.key, ids: [] }; V.routesAuto = V.routes.key; }
+	// Never under sail: the run is known by its ticks.
+	if (!short && !V.sail && V.routes.ids.length && !V.routes.ids.some(id => all.some(c => c.id === cutOf(id).base))) { V.routes = { key: V.routes.key, ids: [] }; V.routesAuto = V.routes.key; }
 	// Ticks left to the search -- a new board, or a way of sailing just
 	// changed under ticks that were the search's own -- take its answer
 	// as soon as there is one, whether it came from the worker or was
 	// already in hand.
+	if (V.sail) V.routesAuto = '';
 	if (!short && !V.proposed.working && V.routesAuto && V.routesAuto === V.routes.key) {
 		V.routesAuto = '';
 		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : [] };
@@ -707,7 +709,7 @@ export function silverParts(me, b) {
 		const own = p.id === sailPresetOf(o) && !V.proposed.working;
 		const ready = V.presetState.res.has(p.id) || own;
 		const best = V.presetState.res.has(p.id) ? V.presetState.res.get(p.id) : V.proposed.best;
-		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: sellsNothing(o) ? T('nothing sails this way: your climb stops below the level a wharf buys') : shutByFloor.length && !stocking ? T('nothing sails this way: your floors keep back all you hold of a level') : T('nothing sails this way today') };
+		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: opts.parley.bar < opts.parley.perTrade ? T('nothing sails this way: the Parley left does not pay for one trade') : sellsNothing(o) ? T('nothing sails this way: your climb stops below the level a wharf buys') : shutByFloor.length && !stocking ? T('nothing sails this way: your floors keep back all you hold of a level') : T('nothing sails this way today') };
 		// Not under sail: the way is chosen, and the checklist is on the page.
 		if (handPicked && !sailing()) {
 			// Laid once for these inputs and kept: a press on the way --

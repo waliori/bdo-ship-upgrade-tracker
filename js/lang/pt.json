@@ -6279,13 +6279,11 @@
 	"{n} stop": "{n} parada",
 	"{n} stop for {pick}": "{n} parada por {pick}",
 	"{n} stop moved": "{n} parada movida",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "{n} parada dela está marcada, e o quadro mudou desde então. Está tudo aqui ainda.",
 	"{n} stop put in": "{n} parada incluída",
 	"{n} stops": "{n} paradas",
 	"{n} stops for {pick}": "{n} paradas por {pick}",
 	"{n} stops is the most a trace holds": "{n} paradas é o máximo que um traçado comporta",
 	"{n} stops moved": "{n} paradas movidas",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "{n} paradas dela estão marcadas, e o quadro mudou desde então. Está tudo aqui ainda.",
 	"{n} stops put in": "{n} paradas incluídas",
 	"{n} stroke": "{n} traço",
 	"{n} strokes": "{n} traços",
@@ -6551,5 +6549,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "Duas semanais de guilda entram nas tarefas do Mapa; Obter conta as semanais pelo reset de quinta-feira; o relógio de navegação passa de 40 paradas; uma rota salva mantém as paradas; uma construção pausada mantém o ritmo.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Seu inventário.</b> Mercadorias entre o porão e o inventário em qualquer cais: uma viagem seguinte vai junto em vez de uma volta ao porto.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Correções.</b> O porão depois da partida; sessões renovadas e saídas avisadas; a sincronização depois de <i>Me mostre o app</i>; mercadorias nunca à venda em Obter; as contagens após a recarga; o armazém escolhido; espaços, porões pesados, semanais, o relógio de navegação, rotas salvas, construções pausadas.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "nada navega assim: sua subida para abaixo do nível que um cais compra"
+	"nothing sails this way: your climb stops below the level a wharf buys": "nada navega assim: sua subida para abaixo do nível que um cais compra",
+	"nothing sails this way: the Parley left does not pay for one trade": "nada navega assim: o Poder de Barganha que resta não paga nem uma troca",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{n} das {of} paradas dela estão marcadas, e o plano na tela mudou desde então. Tudo continua aqui.",
+	"Go on with it": "Continuar"
 }

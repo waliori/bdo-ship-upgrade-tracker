@@ -35,7 +35,7 @@ import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRoll
 import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
-import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, sailedPlan, recordTrip } from './sail.js';
+import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
 import { proposeAsync, redrawSoon } from './search.js';
 import { studyOf, noteLaid } from './study.js';
 import { setStep, restore, persist, persistNamed, flushView } from './view.js';
@@ -748,6 +748,13 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-record': { const on = sailing(); recordTrip(sailedPlan(), (on && ports.find(p => p.id === on.port)) || fromPort()); return false; }
+		case 'barter-resume-stranded': {
+			if (!resumeRun()) return false;
+			V.cursor = null;
+			setStep('sail');
+			persist();
+			return true;
+		}
 		case 'barter-record-stranded': {
 			const on = stranded();
 			if (!on) return false;

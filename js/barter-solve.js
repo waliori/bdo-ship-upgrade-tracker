@@ -227,9 +227,14 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 	const castOff = () => {
 		const v = plan.visits[0];
 		if (!v || v.at !== I.rules.home || plan.visits.length < 2) return;
-		const load = { ...(plan.load || {}) };
-		for (const [g, n] of Object.entries(v.load || {})) load[g] = (load[g] || 0) + n;
-		const p = { ...plan, load, visits: plan.visits.slice(1) }, t = look(p, cur);
+		const load = { ...(plan.load || {}) }, store = { ...(plan.store || {}) };
+		for (const [g, n] of Object.entries(v.load || {})) {
+			// Bought to be stored for that very call: it stays aboard.
+			const kept = Math.min(n, store[g] || 0);
+			if (kept > 0) { store[g] -= kept; if (!(store[g] > 1e-9)) delete store[g]; }
+			if (n - kept > 1e-9) load[g] = (load[g] || 0) + n - kept;
+		}
+		const p = { ...plan, load, ...(plan.store ? { store } : {}), visits: plan.visits.slice(1) }, t = look(p, cur);
 		if (t) { plan = p; cur = t; }
 	};
 	castOff();

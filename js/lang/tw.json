@@ -6183,13 +6183,11 @@
 	"{n} stop": "{n} 站",
 	"{n} stop for {pick}": "為 {pick} 的 {n} 站",
 	"{n} stop moved": "移動了 {n} 站",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "其中 {n} 個停靠點已勾選，而此後面板已經變了。一切都還在。",
 	"{n} stop put in": "已加入 {n} 站",
 	"{n} stops": "{n} 站",
 	"{n} stops for {pick}": "為 {pick} 的 {n} 站",
 	"{n} stops is the most a trace holds": "一條航跡最多容納 {n} 站",
 	"{n} stops moved": "移動了 {n} 站",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "其中 {n} 個停靠點已勾選，而此後面板已經變了。一切都還在。",
 	"{n} stops put in": "已加入 {n} 站",
 	"{n} stroke": "{n} 筆畫",
 	"{n} strokes": "{n} 筆畫",
@@ -6455,5 +6453,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "兩個公會周常加入地圖的待辦；必需品按週四重置計算周常；航行計時可以超過 40 站；儲存的航線會保留停靠；暫停的製作會保留進度節奏。",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>背包。</b>在任何碼頭把貨物在船艙和背包之間移動：下一趟的貨物隨船帶著，不必回港。",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>修正。</b>出航後的船艙；工作階段續期並顯示登出；<i>帶我四處看看</i>之後的同步；必需品裡從未出售的貨物；跨過補充的計數；選定的倉庫；欄位、過重的船艙、周常、航行計時、儲存的航線、暫停的製作。",
-	"nothing sails this way: your climb stops below the level a wharf buys": "這樣航行沒有航程：你的爬升停在碼頭收購的等級之下"
+	"nothing sails this way: your climb stops below the level a wharf buys": "這樣航行沒有航程：你的爬升停在碼頭收購的等級之下",
+	"nothing sails this way: the Parley left does not pay for one trade": "這樣航行沒有航程：剩餘的交涉力值不夠一次交換",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{of} 個停靠點中已勾選 {n} 個，此後螢幕上的計畫已變。一切都還在。",
+	"Go on with it": "繼續航行"
 }

@@ -6183,13 +6183,11 @@
 	"{n} stop": "{n} จุด",
 	"{n} stop for {pick}": "{n} จุดสำหรับ {pick}",
 	"{n} stop moved": "ย้าย {n} จุดแวะ",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "มีจุดแวะ {n} จุดถูกทำเครื่องหมายไว้ และกระดานเปลี่ยนไปแล้วหลังจากนั้น ทุกอย่างยังอยู่ที่นี่",
 	"{n} stop put in": "ใส่ {n} จุด",
 	"{n} stops": "{n} จุด",
 	"{n} stops for {pick}": "{n} จุดสำหรับ {pick}",
 	"{n} stops is the most a trace holds": "เส้นวาดหนึ่งเส้นเก็บได้มากที่สุด {n} จุด",
 	"{n} stops moved": "ย้าย {n} จุดแวะ",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "มีจุดแวะ {n} จุดถูกทำเครื่องหมายไว้ และกระดานเปลี่ยนไปแล้วหลังจากนั้น ทุกอย่างยังอยู่ที่นี่",
 	"{n} stops put in": "ใส่ {n} จุด",
 	"{n} stroke": "{n} เส้น",
 	"{n} strokes": "{n} เส้น",
@@ -6455,5 +6453,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "ภารกิจรายสัปดาห์ของกิลด์สองอย่างเข้ามาอยู่ในงานของแผนที่ ของที่ต้องหานับรายสัปดาห์ตามการรีเซ็ตวันพฤหัสบดี นาฬิกาแล่นเรือเดินเกิน 40 จุดแวะ เส้นทางที่บันทึกเก็บการแวะไว้ งานสร้างที่หยุดพักเก็บจังหวะไว้",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>กระเป๋าของคุณ</b> ย้ายสินค้าระหว่างระวางกับกระเป๋าที่ท่าเรือใดก็ได้: สินค้าของเที่ยวถัดไปไปด้วยกันได้โดยไม่ต้องกลับท่า",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>การแก้ไข</b> ระวางหลังออกเรือ; ต่ออายุเซสชันและแสดงการออกจากระบบ; การซิงก์หลัง <i>พาฉันดูรอบ ๆ</i>; สินค้าที่ไม่เคยวางขายในของที่ต้องหา; การนับข้ามการเติม; คลังที่เลือก; ช่อง ระวางที่หนัก ภารกิจรายสัปดาห์ นาฬิกาแล่นเรือ เส้นทางที่บันทึก งานสร้างที่หยุดพัก",
-	"nothing sails this way: your climb stops below the level a wharf buys": "ไม่มีอะไรแล่นแบบนี้: การไต่ระดับของคุณหยุดต่ำกว่าขั้นที่ท่าเรือรับซื้อ"
+	"nothing sails this way: your climb stops below the level a wharf buys": "ไม่มีอะไรแล่นแบบนี้: การไต่ระดับของคุณหยุดต่ำกว่าขั้นที่ท่าเรือรับซื้อ",
+	"nothing sails this way: the Parley left does not pay for one trade": "ไม่มีอะไรแล่นแบบนี้: พลังการต่อรองที่เหลือไม่พอแลกแม้ครั้งเดียว",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "ติ๊กแล้ว {n} จาก {of} จุดแวะ และแผนบนหน้าจอเปลี่ยนไปหลังจากนั้น ทุกอย่างยังอยู่ครบ",
+	"Go on with it": "ไปต่อ"
 }

@@ -6342,13 +6342,11 @@
 	"{n} stop": "{n} parada",
 	"{n} stop for {pick}": "{n} parada para {pick}",
 	"{n} stop moved": "{n} parada movida",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "{n} parada está marcada, y el tablero ha cambiado desde entonces. Sigue todo aquí.",
 	"{n} stop put in": "{n} parada metida",
 	"{n} stops": "{n} paradas",
 	"{n} stops for {pick}": "{n} paradas para {pick}",
 	"{n} stops is the most a trace holds": "{n} paradas es lo máximo que admite un trazado",
 	"{n} stops moved": "{n} paradas movidas",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "{n} paradas están marcadas, y el tablero ha cambiado desde entonces. Sigue todo aquí.",
 	"{n} stops put in": "{n} paradas metidas",
 	"{n} stroke": "{n} trazo",
 	"{n} strokes": "{n} trazos",
@@ -6623,5 +6621,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "Dos semanales de gremio se suman a los recados del Mapa; Por conseguir cuenta las semanales según el reinicio del jueves; el reloj de navegación pasa de 40 paradas; una ruta guardada conserva sus escalas; una construcción en pausa conserva su ritmo.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Tu inventario.</b> Mercancías entre la bodega y el inventario en cualquier muelle: un viaje posterior va contigo en vez de volver a puerto.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Correcciones.</b> La bodega tras zarpar; sesiones renovadas y cierres de sesión avisados; la sincronización tras <i>Dame un recorrido</i>; mercancías nunca en venta en Por conseguir; las cuentas tras la recarga; el almacén elegido; espacios, bodegas pesadas, semanales, el reloj de navegación, rutas guardadas, construcciones en pausa.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "hoy no navega nada así: tu subida se detiene por debajo del nivel que compra un muelle"
+	"nothing sails this way: your climb stops below the level a wharf buys": "hoy no navega nada así: tu subida se detiene por debajo del nivel que compra un muelle",
+	"nothing sails this way: the Parley left does not pay for one trade": "hoy no navega nada así: la Persuasión que queda no paga ni un trueque",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{n} de sus {of} paradas están marcadas, y el plan en pantalla ha cambiado desde entonces. Todo sigue aquí.",
+	"Go on with it": "Seguir con ella"
 }

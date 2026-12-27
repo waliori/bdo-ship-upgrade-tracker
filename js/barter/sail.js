@@ -762,8 +762,20 @@ export function planOfSail(on) {
 // Either the run on screen is another run, or there is no run on screen
 // at all -- "Refreshed in game" leaves the checklist's key standing and
 // the board empty, so nothing is drawn and there is no Record to press.
-export const stranded = () => (V.sail && Array.isArray(V.sail.done) && V.sail.done.length && planOfSail(V.sail)
-	&& (!sailing() || !V.shownPlan || !V.shownPlan.stops || !V.shownPlan.stops.length) ? V.sail : null);
+export const stranded = () => (V.sail && Array.isArray(V.sail.done) && V.sail.done.length && planOfSail(V.sail) && !sailing() ? V.sail : null);
+
+/** The run gone on with, whatever the plan on screen has become: a goal
+ *  pressed to look, a harbour changed or a chain unticked at sea made it a
+ *  run to record or to drop, with no third way (lutta2 and Winter, 1.7.2).
+ *  It is sailed from its own stops, so the screen is brought to it. */
+export function resumeRun() {
+	const on = stranded();
+	if (!on) return false;
+	if (['silver', 'stock', 'coin', 'material'].includes(on.goal)) V.goal = on.goal;
+	if (ports.some(p => p.id === on.port)) V.port = on.port;
+	on.key = sailKey();
+	return true;
+}
 
 export function strandedHTML() {
 	const on = stranded();
@@ -771,10 +783,10 @@ export function strandedHTML() {
 	const plan = planOfSail(on);
 	const n = plan.stops.filter((s, k) => ticked(on.done, s, k, plan.stops)).length;
 	if (!n) return '';
-	return `<div class="barter-shut stranded"><b>${T('A run you sailed is not recorded yet')}</b> — ${n === 1
-		? T('{n} stop of it is ticked off, and the board has moved on since. It is all still here.', { n })
-		: T('{n} stops of it are ticked off, and the board has moved on since. It is all still here.', { n })}
-		<button class="chip tiny primary" data-act="barter-record-stranded" title="${T('Put the trip in the Inventory as it was sailed — one Undo takes it back')}">${T('Record it')}</button>
+	const all = n === plan.stops.length;
+	return `<div class="barter-shut stranded"><b>${T('A run you sailed is not recorded yet')}</b> — ${T('{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.', { n, of: plan.stops.length })}
+		<button class="chip tiny${all ? '' : ' primary'}" data-act="barter-resume-stranded">${T('Go on with it')}</button>
+		<button class="chip tiny${all ? ' primary' : ''}" data-act="barter-record-stranded" title="${T('Put the trip in the Inventory as it was sailed — one Undo takes it back')}">${T('Record it')}</button>
 		<button class="chip tiny" data-act="barter-sail-drop" title="${T('Drop the checklist; nothing is recorded')}">${T('let it go')}</button></div>`;
 }
 

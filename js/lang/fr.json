@@ -6306,13 +6306,11 @@
 	"{n} stop": "{n} escale",
 	"{n} stop for {pick}": "{n} escale pour {pick}",
 	"{n} stop moved": "{n} escale déplacée",
-	"{n} stop of it is ticked off, and the board has moved on since. It is all still here.": "{n} escale en est cochée, et le tableau a changé depuis. Tout est encore là.",
 	"{n} stop put in": "{n} escale ajoutée",
 	"{n} stops": "{n} escales",
 	"{n} stops for {pick}": "{n} escales pour {pick}",
 	"{n} stops is the most a trace holds": "{n} étapes, c'est le maximum d'un tracé",
 	"{n} stops moved": "{n} escales déplacées",
-	"{n} stops of it are ticked off, and the board has moved on since. It is all still here.": "{n} escales en sont cochées, et le tableau a changé depuis. Tout est encore là.",
 	"{n} stops put in": "{n} escales ajoutées",
 	"{n} stroke": "{n} trait",
 	"{n} strokes": "{n} traits",
@@ -6578,5 +6576,8 @@
 	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "Deux hebdomadaires de guilde rejoignent les courses de la Carte ; À obtenir compte les hebdomadaires selon la remise à zéro du jeudi ; l’horloge de navigation dépasse 40 étapes ; un itinéraire enregistré garde ses escales ; une construction en pause garde son rythme.",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>Votre inventaire.</b> Des marchandises entre la cale et l’inventaire à n’importe quel quai : un trajet suivant voyage avec vous au lieu d’un retour au port.",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>Corrections.</b> La cale après le départ ; sessions prolongées et déconnexions signalées ; la synchronisation après <i>Faites-moi visiter</i> ; les marchandises jamais en vente dans À obtenir ; les comptes à travers la recharge ; la réserve choisie ; emplacements, cales trop lourdes, hebdomadaires, horloge de navigation, itinéraires enregistrés, constructions en pause.",
-	"nothing sails this way: your climb stops below the level a wharf buys": "rien ne navigue ainsi : votre montée s’arrête sous le niveau qu’un quai achète"
+	"nothing sails this way: your climb stops below the level a wharf buys": "rien ne navigue ainsi : votre montée s’arrête sous le niveau qu’un quai achète",
+	"nothing sails this way: the Parley left does not pay for one trade": "rien ne navigue ainsi : la tractation restante ne paie pas un seul échange",
+	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{n} de ses {of} escales sont cochées, et le plan à l’écran a changé depuis. Tout est encore là.",
+	"Go on with it": "Reprendre"
 }

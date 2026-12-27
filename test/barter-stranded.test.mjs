@@ -65,3 +65,18 @@ test('a material list cleared under a run does not take that run\'s attempts', (
 	noteMatUsed({ stops: [stop] }, on);
 	assert.deepEqual(V.matBoard.used, {}, 'the new list keeps every attempt');
 });
+
+test('a run whose plan changed under it is gone on with, not only recorded or dropped', async () => {
+	const { stranded, sailing, resumeRun } = await import('../js/barter/sail.js');
+	V.goal = 'stock'; V.port = 1002; V.routes = { key: 'k', ids: ['a', 'b'] };
+	const isle = id => ({ npcId: id, npc: 'X', give: '[Level 1] Naval Ration', giveN: 1, item: '[Level 2] Big Stone Slab', recv: 2, recvMin: 2, recvMax: 2, times: 1 });
+	V.sail = { key: sailKey(), goal: 'stock', port: 1002, stops: [isle(58958), isle(58959)], done: ['n58958'], seen: {} };
+	assert.ok(sailing() && !stranded());
+	// A goal pressed to look, another harbour, a chain unticked.
+	V.goal = 'silver'; V.port = 1001; V.routes = { key: 'k', ids: ['a'] };
+	assert.ok(!sailing() && stranded());
+	assert.equal(resumeRun(), true);
+	assert.ok(sailing() && !stranded());
+	assert.deepEqual([V.goal, V.port, V.sail.done.length], ['stock', 1002, 1]);
+	V.sail = null;
+});
