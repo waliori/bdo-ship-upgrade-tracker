@@ -221,6 +221,18 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 		return than && !(t.off <= than.off && t.hours < than.hours - 1 / 120) ? null : t;
 	};
 	let plan = plan0, cur = look(plan0);
+	// A first call at the harbour the ship is in is no call: what it loads
+	// is loaded before casting off. It was the run's first stop, a minute
+	// at the wharf to take what the wharf step could have (2026-12-27).
+	const castOff = () => {
+		const v = plan.visits[0];
+		if (!v || v.at !== I.rules.home || plan.visits.length < 2) return;
+		const load = { ...(plan.load || {}) };
+		for (const [g, n] of Object.entries(v.load || {})) load[g] = (load[g] || 0) + n;
+		const p = { ...plan, load, visits: plan.visits.slice(1) }, t = look(p, cur);
+		if (t) { plan = p; cur = t; }
+	};
+	castOff();
 	// What failed between the same two stops is not tried there again until
 	// nothing else is left, and then everything is, once more.
 	const failed = new Set();
@@ -256,6 +268,7 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 		stale = true;
 		plan = next.p;
 		cur = next.t;
+		castOff();
 	}
 	return plan;
 }

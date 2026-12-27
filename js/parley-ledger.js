@@ -82,6 +82,11 @@ export function parleyLedger(stops, { held = 0, max = PARLEY.max, vouchers = 0, 
 		if (told !== undefined) {
 			// Passed, or said: the vouchers drawn here are the ones that were.
 			for (let n = 0; n < told && left > 0; n++) draw();
+			// Traded, and the bar could not have paid for it: one was drawn
+			// that nobody said. Left out, the bar read dry from there on,
+			// nothing after it was counted as spent, and every voucher
+			// since filled it to a full million (AboS3ed's day, 2026-12-27).
+			while (bar < spent && left > 0) draw();
 		} else {
 			// Wanted: the rest of the run costs more than the bar holds.
 			if (left > 0 && ahead[k] > bar && room() && now - lastVoucherAt >= cooldownMin) draw();
@@ -96,7 +101,8 @@ export function parleyLedger(stops, { held = 0, max = PARLEY.max, vouchers = 0, 
 			draw();
 		}
 		const short = Math.max(0, spent - bar);
-		const dry = short > 0 || (dryAt >= 0 && spent > 0);
+		// A stop passed was paid for, whatever the count says it had.
+		const dry = told === undefined && (short > 0 || (dryAt >= 0 && spent > 0));
 		if (dry && dryAt < 0) dryAt = k;
 		// Past the dry stop nothing is paid for: the run stands.
 		const paid = dryAt >= 0 && k > dryAt ? 0 : spent - short;
