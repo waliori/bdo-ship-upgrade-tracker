@@ -6439,7 +6439,6 @@
 	"Your bag, and a full check": "背包，以及一次全面檢查",
 	"1.7.4: your bag, and a full check": "1.7.4：背包，以及一次全面檢查",
 	"Runs use your character’s bag: goods move between the hold and the bag at any wharf, so a later trip rides along instead of a sail home. And everything a full check of the app found is fixed.": "航線會使用角色的背包：在任何碼頭都能把貨物在船艙和背包之間移動，所以下一趟的貨物可以隨船帶著，不必回港。另外，全面檢查應用時發現的問題都已修正。",
-	"A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, code and screens, on that player’s own save; every problem found was reproduced before it was fixed.": "一位玩家寫道還有很多錯誤，確實如此。我們用這位玩家自己的存檔檢查了整個應用，包括程式碼和畫面；發現的每個問題都先重現再修正。",
 	"Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, saw <i>nothing to hand over</i> beside five chests in storage, and found the bag never used. All of it is fixed.": "想把東西都放在伊利亞，卻被告知去買交易所不賣的東西，還沒解鎖納勒柏就被要求去看它，倉庫裡有五個寶箱卻看到<i>沒有要交出的</i>，還發現背包從來沒被用上。全部已修正。",
 	"Your bag": "背包",
 	"With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.": "設定了背包後，航線會在任何碼頭把貨物在船艙和背包之間移動：前方島嶼要的拿出來，擋住船艙的放進去，有倉庫的碼頭直接從背包收貨或收購。在一個測試版面上：同樣的銀幣，5.3 小時而不是 6.1 小時，少回港兩次。",
@@ -6450,11 +6449,18 @@
 	"The material run under way, the rolls count and the Special Barter gauge keep going across the refill and past 60 runs; Undo is no longer stuck on <i>Changed your profile</i>; a run recorded after a new board is read stays on its own board.": "進行中的材料航次、抽取次數和突發物品交換的量表，跨過補充、超過 60 次航線後仍會繼續計數；復原不會再卡在<i>更改了你的設定檔</i>；讀取新版面後記錄的航線留在它自己的版面上。",
 	"The same ticks lay the same run whatever was ticked before; a climb the hold’s slots shut out says so; a hold too heavy to sail leaves its heaviest goods at the harbour first; a call that is there for an extra unit says what to leave.": "同樣的勾選，無論之前勾過什麼，都給出同樣的航線；被船艙欄位擋住的鏈條會直接說明；重得無法出航的船艙會先把最重的貨物留在港口；為可能多出的一件而停靠的碼頭會說明該留下什麼。",
 	"Choosing a way of sailing ticks its chains when none are ticked; a Silver card that sails nothing says your floors keep everything back.": "沒有勾選任何鏈條時，選擇一種航行方式會勾選它的鏈條；什麼都航行不了的銀幣卡片會說明你的下限留住了一切。",
-	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.": "兩個公會周常加入地圖的待辦；必需品按週四重置計算周常；航行計時可以超過 40 站；儲存的航線會保留停靠；暫停的製作會保留進度節奏。",
 	"<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.": "<b>背包。</b>在任何碼頭把貨物在船艙和背包之間移動：下一趟的貨物隨船帶著，不必回港。",
 	"<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.": "<b>修正。</b>出航後的船艙；工作階段續期並顯示登出；<i>帶我四處看看</i>之後的同步；必需品裡從未出售的貨物；跨過補充的計數；選定的倉庫；欄位、過重的船艙、周常、航行計時、儲存的航線、暫停的製作。",
 	"nothing sails this way: your climb stops below the level a wharf buys": "這樣航行沒有航程：你的爬升停在碼頭收購的等級之下",
 	"nothing sails this way: the Parley left does not pay for one trade": "這樣航行沒有航程：剩餘的交涉力值不夠一次交換",
 	"{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.": "{of} 個停靠點中已勾選 {n} 個，此後螢幕上的計畫已變。一切都還在。",
-	"Go on with it": "繼續航行"
+	"Go on with it": "繼續航行",
+	"A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.": "一位玩家寫道還有很多錯誤，確實如此。我們檢查了整個應用，並用九位玩家的存檔從計畫到記錄實際航行了二十多次；發現的每個問題都先重現再修正。",
+	"The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.": "頁面不再卡住。耗時的搜尋在背景進行；手動勾選鏈條時，海上每按一次都可能卡六秒。",
+	"A run whose plan changed under it has a <i>Go on with it</i> button, not only record or drop. Undoing a record brings the run back with its stops ticked.": "途中計畫變了的航次，現在有<i>繼續航行</i>按鈕，而不只是記錄或放棄。復原記錄會讓航次回來，停靠點仍是勾選的。",
+	"Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.": "換了目標、爬升或港口，勾選的就是新計畫的鏈條，而不是舊計畫剩下的。",
+	"Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.": "交換次數比計畫少，或跳過了一個島：後面的停靠點會按船上實際有的來。航次在碼頭卸完貨後結束。",
+	"<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.": "<b>航次。</b>按船艙承載安排的爬升；背景進行的長搜尋；計畫變了也能繼續的航次；跟隨船上實際貨物的停靠點。",
+	"Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.": "兩個公會周常加入地圖的待辦；必需品按週四重置計算周常；航行計時可以超過 40 站；儲存的航線會保留停靠；暫停的製作會保留進度節奏。你計時得到的航速、口糧消耗和重置時間會跟到你的其他裝置。",
+	"A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.": "爬升現在按你的船艙能承載的程度來安排。小船以前半路就裝滿，值得走的爬升看起來一文不值。在你們航行過的日子上重新試算：囤貨航次多填約 16%。"
 }

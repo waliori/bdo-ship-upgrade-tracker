@@ -177,6 +177,8 @@ function findFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } =
 	// Each climb asked for as the hold carries it, and, where that is less
 	// than its islands allow, whole as well.
 	const ways = overHold(I, chains) ? [I, asWhole(I)] : [I];
+	// With a bag, laid as if without one too (see seek).
+	if (I.vehicle.bag) { const { bag, ...vehicle } = I.vehicle; void bag; ways.push({ ...I, vehicle }); }
 	const tried = ways.map(J => {
 		let seq = [];
 		for (const c of chains) seq = withChain(J, seq, c.rungs);
@@ -185,7 +187,7 @@ function findFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } =
 	});
 	if (effort < 2 || way === 'chain') return { plan: trimLoads(I, tried.sort((a, b) => b.f - a.f)[0].plan), asIs: true };
 	const laid = ways.map((J, k) => search(J, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool: chains, fixed: true, warm: { seq: tried[k].visits, calls: tried[k].calls } }));
-	return roundOf(I, laid.length > 1 && better(rankOf(I, laid[1].plan, must), rankOf(I, laid[0].plan, must)) ? laid[1] : laid[0], chains);
+	return roundOf(I, laid.map(x => ({ x, r: rankOf(I, x.plan, must) })).reduce((a, b) => (better(b.r, a.r) ? b : a)).x, chains);
 }
 
 // How many ways `shorten` sails at most, counted and not timed, as WORK is.
@@ -978,7 +980,19 @@ export function seek(I, pool, seed, { light = false } = {}) {
 		return { best, rate, trace, rank: rankOf(I, best.plan, []) };
 	};
 	let a = go(I);
-	if (overHold(I, pool)) { const b = go(asWhole(I)); if (better(b.rank, a.rank)) a = b; }
+	const others = [];
+	if (overHold(I, pool)) others.push(asWhole(I));
+	// And as if there were no bag, the plan then sailed with it: moving goods
+	// about at every call led the search a little lower on six of the players'
+	// 543 days, all of them days with one (2026-12-27).
+	if (I.vehicle.bag) {
+		const { bag, ...vehicle } = I.vehicle;
+		void bag;
+		const bare = { ...I, vehicle };
+		others.push(bare);
+		if (others.length > 1) others.push(asWhole(bare));
+	}
+	for (const J of others) { const b = go(J); if (better(b.rank, a.rank)) a = b; }
 	return { ...a, best: roundQuests(I, a.best, { pool, wide: true }) };
 }
 

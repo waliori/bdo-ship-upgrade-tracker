@@ -9,7 +9,7 @@ someone who has been away. The same notes are in the app itself, under
 
 *2026-12-27*
 
-A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, code and screens, on that player’s own save; every problem found was reproduced before it was fixed.
+A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.
 
 ### Asked for by you
 
@@ -22,6 +22,14 @@ Two players: one sent four reports in a day, one came back to a run the app woul
 
 - With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.
 
+### Runs
+
+- A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.
+- The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.
+- A run whose plan changed under it has a *Go on with it* button, not only record or drop. Undoing a record brings the run back with its stops ticked.
+- Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.
+- Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.
+
 ### Fixes
 
 - Goods loaded at cast-off and then traded are no longer taken from storage twice and left in the hold as goods you do not have.
@@ -31,7 +39,7 @@ Two players: one sent four reports in a day, one came back to a run the app woul
 - The material run under way, the rolls count and the Special Barter gauge keep going across the refill and past 60 runs; Undo is no longer stuck on *Changed your profile*; a run recorded after a new board is read stays on its own board.
 - The same ticks lay the same run whatever was ticked before; a climb the hold’s slots shut out says so; a hold too heavy to sail leaves its heaviest goods at the harbour first; a call that is there for an extra unit says what to leave.
 - Choosing a way of sailing ticks its chains when none are ticked; a Silver card that sails nothing says your floors keep everything back.
-- Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace.
+- Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.
 - The storage you pick under *Finish the run at* is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.
 - A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.
 - A material run buys only what the Market lists, and never trades one material you want for another.

@@ -20,6 +20,10 @@ import { recordTrip, sailKey, stopKey, planOfSail } from '../js/barter/sail.js';
 import { barterAction } from '../js/barter/actions.js';
 import { matSig, noteMatUsed } from '../js/barter/material.js';
 
+// A record leaves timers behind (the toast, the study's next try): the file
+// is done when its tests are, not half a minute later.
+test.after(() => { setTimeout(() => process.exit(process.exitCode || 0), 200); });
+
 // The record's toast and its study, without a page or a server.
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 globalThis.document = { getElementById: () => ({ classList: { add() {}, remove() {} }, hidden: true, innerHTML: '' }), querySelector: () => null, querySelectorAll: () => [] };
@@ -79,4 +83,18 @@ test('a run whose plan changed under it is gone on with, not only recorded or dr
 	assert.ok(sailing() && !stranded());
 	assert.deepEqual([V.goal, V.port, V.sail.done.length], ['stock', 1002, 1]);
 	V.sail = null;
+});
+
+test('a record undone brings the run back, its stops ticked', () => {
+	const isle = 58958;
+	const stop = { npcId: isle, npc: 'Biapin', give: '[Level 1] Naval Ration', giveN: 1, giveText: '1', item: '[Level 2] Big Stone Slab', recv: 2, recvMin: 2, recvMax: 2, recvText: '2', times: 3, parley: 1000, weightAfter: 0, level: 2, chain: 0 };
+	V.goal = 'stock'; V.port = 1002;
+	V.sail = { key: sailKey(), port: 1002, goal: 'stock', done: [], seen: {}, got: {}, kept: [], stops: [stop], loaded: [], bagLoaded: [], bagFromHold: [], weightStart: 0, bought: [], cost: 0, boardOf: boardSig() };
+	V.sail.done.push(stopKey(stop, 0, V.sail.stops));
+	const on = V.sail;
+	recordTrip(planOfSail(on), null, on);
+	assert.equal(V.sail, null);
+	assert.equal(store.getView('barter').sail ?? null, null);
+	store.undo();
+	assert.deepEqual(store.getView('barter').sail.done, on.done, 'the run is there again');
 });

@@ -396,7 +396,7 @@ function finished(I, stationVisits, mu, { calls, must }) {
 				// As much, sooner, is better too: on a day judged at μ = 0 a
 				// call to the bag that saves the sail home earned the same and
 				// was never kept (14 h where 7 did, the audit 2026-12-27).
-				if (e.f > best.f + 1e-6 || (e.f > best.f - 1e-6 && e.T < best.T - 1e-9)) { cs = trial; plan = p; best = e; changed = true; kept = true; }
+				if (e.f > best.f + 1e-6 || (I.vehicle.bag && e.f > best.f - 1e-6 && e.T < best.T - 1e-9)) { cs = trial; plan = p; best = e; changed = true; kept = true; }
 			}
 			// Kept or not, this island is not asked about again this round.
 			if (!kept) cs = [...cs, { before: at, at: d, tried: true }];
