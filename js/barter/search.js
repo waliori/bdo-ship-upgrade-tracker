@@ -30,12 +30,16 @@ import { loading } from '../loading.js';
 
 // How long a search may take before it answers with the best so far.
 export const SEARCH_BUDGET_MS = 1500;
-// How long past that to wait before the worker is given up on.
-const SEARCH_PATIENCE_MS = 10000;
+// How long past that to wait before the worker is given up on. The new
+// planner counts its work in steps, not in time, and takes what it takes: a
+// second at the middle, twenty on a heavy board and a slow machine. Given
+// ten, thirty of the players' searches were given up on, and then made all
+// over again on the page, which stood still for up to 100 s (2026-12-27).
+const SEARCH_PATIENCE_MS = 90000;
 
 /** A search worker, or null where there can be none: no Worker here, or
  *  the module would not start. The three searches below each keep one. */
-function spawnWorker() {
+export function spawnWorker() {
 	const Ctor = globalThis.Worker;
 	if (typeof Ctor !== 'function') return null;
 	try { return new Ctor(new URL('../barter-worker.js', import.meta.url), { type: 'module' }); } catch { return null; }
@@ -132,12 +136,12 @@ function presetNext() {
 	st.busy = true;
 	searchLight();
 	const w = presetWorkerOf();
-	if (!w) { setTimeout(() => done(answer({ ...job.args, budgetMs: 150 })), 0); return; }
+	if (!w) { setTimeout(() => done(answer({ ...job.args, budgetMs: 150, light: true })), 0); return; }
 	w.onmessage = evt => done(evt.data && evt.data.result);
 	// A worker that fails mid-job leaves the job to this thread, and the
 	// cards after it too: the cards never filled when it went.
-	w.onerror = () => { V.presetWorker = null; V.presetLost = true; setTimeout(() => done(answer({ ...job.args, budgetMs: 150 })), 0); };
-	try { w.postMessage({ id: job.id, ...job.args, budgetMs: PRESET_BUDGET_MS }); } catch { done(answer({ ...job.args, budgetMs: 150 })); }
+	w.onerror = () => { V.presetWorker = null; V.presetLost = true; setTimeout(() => done(answer({ ...job.args, budgetMs: 150, light: true })), 0); };
+	try { w.postMessage({ id: job.id, ...job.args, budgetMs: PRESET_BUDGET_MS }); } catch { done(answer({ ...job.args, budgetMs: 150, light: true })); }
 }
 export function presetSearch(key, jobs) {
 	if (V.presetState.key === key) { presetNext(); return; }
@@ -160,7 +164,7 @@ function noteStuck(args) {
 
 /** A request answered on this thread after all. */
 function answerHere(req) {
-	req.then(answer(req.args));
+	req.then(answer({ ...req.args, light: true }));
 }
 
 /**
@@ -188,7 +192,7 @@ export function proposeAsync(args, tag, then) {
 		V.presetState.job = null;
 	}
 	const w = workerOf();
-	if (!w) return answer(args);
+	if (!w) return answer({ ...args, light: true });
 	const id = ++V.reqSeq;
 	const timer = setTimeout(() => {
 		// Nothing back long past the budget: the worker is stuck. This
@@ -204,7 +208,7 @@ export function proposeAsync(args, tag, then) {
 	} catch {
 		// Something in the arguments would not clone: this thread instead.
 		settle();
-		return answer(args);
+		return answer({ ...args, light: true });
 	}
 	return null;
 }

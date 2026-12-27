@@ -458,7 +458,7 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-sail': {
-			if (!V.shownPlan) return false;
+			if (!V.shownPlan || V.shownPlan.rough) return false;
 			// The packing the wharf step wrote goes with the run, for Abandon
 			// to put back; and what the step said, to be read on the way.
 			// An island whose count the board already knows -- read off its

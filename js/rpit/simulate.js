@@ -131,6 +131,19 @@ function withBag(I, plan, k, state, act) {
 	const G = I.goods, stations = stationsOf(I);
 	const V = I.vehicle;
 	const endLimit = I.rules.pace === 'full' ? V.Wmax : V.Wfree;
+	const w = g => (G[g] ? G[g].w : 0);
+	// Nothing in the bag and the hold in nobody's way, even with all this
+	// call loads aboard and nothing left: no move to look for.
+	if (!state.bag.size && !act.fromBag) {
+		let W = state.hw.w, grow = 0, peak = 0;
+		for (const g in act.load || {}) W += act.load[g] * w(g);
+		for (let i = k + 1; i < plan.visits.length; i++) {
+			const v = plan.visits[i], s = stations.get(v.at);
+			if (!s) break;
+			if (v.a > 0) { grow += v.a * (s.ymax * w(s.out) - s.q * w(s.in)); if (grow > peak) peak = grow; }
+		}
+		if (W <= V.Wfree && W + peak <= endLimit) return act;
+	}
 	// The counts after what this call sells, leaves and loads.
 	const h = new Map(state.h), bag = new Map(state.bag);
 	const take = (g, n) => {
@@ -158,7 +171,6 @@ function withBag(I, plan, k, state, act) {
 		grow += a * (s.ymax * (G[s.out] ? G[s.out].w : 0) - s.q * (G[s.in] ? G[s.in].w : 0));
 		peak = Math.max(peak, grow);
 	}
-	const w = g => (G[g] ? G[g].w : 0);
 	const fromBag = { ...(act.fromBag || {}) };
 	for (const [g, n] of need) {
 		const pull = Math.min(bag.get(g) || 0, n - (h.get(g) || 0));

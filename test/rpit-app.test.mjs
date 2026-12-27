@@ -311,7 +311,56 @@ test('a climb the hold\'s slots shut out says so, not "nothing to hand over" (th
 	const S = setupOf({ layout: '25', start: 'Velia', home: 'Velia', hold: 20000, pace: 'full', storage: 'auto', rations: false });
 	// A stored [Level 4] to [Level 5] and up: each unit made takes a slot.
 	const c = S.app.chainsAll.find(x => x.from === 'dock' && levelOf(x.rungs[0].give) === 4 && x.rungs.length >= 2);
-	const run = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 1 }, chosen: [c] });
+	// One slot is enough for one unit at a time, and that is sailed.
+	const one = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 1 }, chosen: [c] });
+	assert.equal(one.cut.length, 0);
+	assert.ok(one.stops.filter(s => s.npcId).every(s => s.times === 1));
+	// None to give at all: said.
+	const run = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 0.5 }, chosen: [c] });
 	assert.equal(run.cut.length, 1);
 	assert.equal(run.cut[0].why, 'slots');
+});
+
+test('a long run is asked of the worker, and what it answers is the run the page then lays without a search', async () => {
+	const { layFor, askOf, memosOf, rememberFound, solveRun: page } = await import('../js/barter-solve.js?page');
+	const worker = await import('../js/barter-solve.js?worker');
+	const many = [];
+	const on = new Set();
+	for (const c of chains(d34, stock, dock).filter(x => x.from !== 'land').sort((a, b) => b.rungs.length - a.rungs.length)) {
+		if (c.rungs.some(r => on.has(r.npcId))) continue;
+		c.rungs.forEach(r => on.add(r.npcId));
+		many.push(c);
+	}
+	assert.ok(on.size > 12, `${on.size} islands`);
+	const opts = { ...base, chosen: many, byHand: true };
+	const asked = askOf(opts);
+	assert.equal(asked.long, true);
+	assert.equal(askOf({ ...opts, chosen: many.slice(0, 1) }).long, false, 'one climb is laid between two frames');
+	const { run, kept } = worker.layFor(structuredClone(opts), memosOf(asked.day));
+	assert.ok(run.net > 0 && kept && kept.hand);
+	rememberFound(structuredClone(kept));
+	assert.equal(askOf(opts).long, false, 'and known, it is not asked again');
+	const t = performance.now();
+	const again = page(opts);
+	assert.ok(performance.now() - t < 150);
+	assert.equal(again.net, run.net);
+	assert.deepEqual(isles(again), isles(run));
+	void layFor;
+});
+
+test('a climb the hold does not carry whole is laid as far as it does: two trips of a Sailboat, not one unit each (ccjmne, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const S = setupOf({ layout: '13', start: 'Iliya Island', home: 'Iliya Island', hold: 4894, pace: 'fast', storage: 'auto', rations: false });
+	const picked = S.app.chainsAll.filter(c => c.from === 'dock' && c.rungs.length >= 2).slice(0, 2);
+	for (const seed of [1, 2, 3]) {
+		const run = solveRun({ ...S.app.opts, chosen: picked, bag: null, seed });
+		assert.ok(run.net >= 400e6, `${run.net / 1e6}M; 200M before, one [Level 7] a climb where the hold carries two`);
+	}
+});
+
+test('without a worker the search answers from its starts alone, soon', async () => {
+	const { newPropose } = await import('../js/barter-solve.js');
+	const light = newPropose(base, all, { light: true }), full = newPropose(base, all);
+	assert.ok(light.best && light.best.value > 0);
+	assert.ok(full.best.value >= light.best.value - 1e-6);
 });

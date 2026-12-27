@@ -6,7 +6,7 @@
 // each after the one below it, where it lengthens the route least; and a
 // chain is kept when the run it makes is worth more.
 
-import { indexOf, finish, startOf, endVisit, robustEval } from './common.js';
+import { indexOf, finish, dry, startOf, endVisit, robustEval } from './common.js';
 import { orderLadders } from '../barter-route.js';
 
 /** Where `id` lengthens `seq` least, at or after `from`. */
@@ -37,14 +37,59 @@ export function thinLadder(I, rungs) {
 	const floors = I.initial.floors || {};
 	const owned = g => (I.initial.hold[g] || 0) + I.depots.reduce((n, d) => n + ((d.storage || {})[g] || 0), 0);
 	const short = g => Math.max(0, (floors[g] || 0) - owned(g));
-	const a = new Array(rungs.length);
-	let need = Infinity;
-	for (let k = rungs.length - 1; k >= 0; k--) {
-		const s = station.get(rungs[k]);
-		a[k] = need === Infinity ? s.m : Math.min(s.m, Math.ceil(need / Math.max(s.ymin, 1e-9) - 1e-9));
-		need = a[k] * s.q + short(s.in);
-	}
-	return a;
+	const ladder = top => {
+		const a = new Array(rungs.length);
+		let need = Infinity;
+		for (let k = rungs.length - 1; k >= 0; k--) {
+			const s = station.get(rungs[k]);
+			a[k] = need === Infinity ? Math.min(s.m, top) : Math.min(s.m, Math.ceil(need / Math.max(s.ymin, 1e-9) - 1e-9));
+			need = a[k] * s.q + short(s.in);
+		}
+		return a;
+	};
+	const whole = ladder(Infinity);
+	// And no more than the hold carries, the climb alone in it. A Sailboat's
+	// 4,800 LT takes four [Level 5]s and then not one [Level 6]: asked for
+	// five at the top, every climb of a small hold stalled half-way, was
+	// worth nothing, and 100M was proposed where the board gave ten times
+	// that (ccjmne's days, 2026-12-27).
+	const V = I.vehicle, G = I.goods, w = g => (G[g] ? G[g].w : 0);
+	const start = I.rules.pace === 'full' ? V.Wdeal : V.Wfree, end = I.rules.pace === 'full' ? V.Wmax : V.Wfree;
+	const slots = Number.isFinite(V.slots) ? V.slots : Infinity;
+	const carried = a => {
+		const s0 = station.get(rungs[0]);
+		let W = a[0] * s0.q * w(s0.in);
+		if (W > V.Wfree) return false;
+		for (const [k, id] of rungs.entries()) {
+			const s = station.get(id), dw = s.ymax * w(s.out) - s.q * w(s.in);
+			if (W + Math.max(0, dw) * (a[k] - 1) > start + 1e-6 || W + Math.max(dw, dw * a[k]) > end + 1e-6) return false;
+			if (G[s.out] && G[s.out].level >= 5 && a[k] * s.ymax > slots) return false;
+			W += dw * a[k];
+		}
+		return true;
+	};
+	if (I.__whole || carried(whole)) return whole;
+	for (let top = whole[whole.length - 1] - 1; top >= 1; top--) { const a = ladder(top); if (carried(a)) return a; }
+	return whole;
+}
+
+/** The day with its climbs asked for whole, whatever the hold: the other way
+ *  to lay them. A climb over the hold can still pay, its calls dropping
+ *  what is in the way, so a day where the two differ is laid both ways and
+ *  the better kept (barter-solve.js). */
+export function asWhole(I) {
+	const J = { ...I };
+	// The same day, only its climbs asked for otherwise: what one way has
+	// sailed and made the other need not.
+	finish(I, []);
+	dry(I);
+	for (const k of ['__sailed', '__made', '__dry', '__index']) Object.defineProperty(J, k, { value: I[k], enumerable: false });
+	Object.defineProperty(J, '__whole', { value: true, enumerable: false });
+	return J;
+}
+export function overHold(I, chains) {
+	const J = asWhole(I);
+	return chains.some(c => { const a = thinLadder(I, c.rungs), b = thinLadder(J, c.rungs); return a.some((n, k) => n !== b[k]); });
 }
 
 /** `seq` with the rungs of `rungs` put in, each after the one below it,

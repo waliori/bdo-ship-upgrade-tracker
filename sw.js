@@ -101,6 +101,7 @@ const SHELL = [
 	'/js/barter/cockpit.js',
 	'/js/barter/fleet.js',
 	'/js/barter/hold.js',
+	'/js/barter/lay.js',
 	'/js/barter/material.js',
 	'/js/barter/packing.js',
 	'/js/barter/parts.js',

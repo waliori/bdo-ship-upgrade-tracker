@@ -29,7 +29,7 @@ import { METRES_PER_PX, speedMs, BAND_MEASURED } from './sailing.js';
 const MID_PACE = (1 / (1 + BAND_MEASURED) + 1 / (1 - BAND_MEASURED)) / 2;
 import { simulate, planPolicy } from './rpit/simulate.js';
 import { finish, indexOf, chainsOf, fillOfRun, trimLoads, robustEval, questsOn, MISSED, startOf } from './rpit/common.js';
-import { withChain, reorder, serial } from './rpit/insert.js';
+import { withChain, reorder, serial, asWhole, overHold } from './rpit/insert.js';
 import { maximiseRate } from './rpit/ratio.js';
 import { search } from './rpit/alns.js';
 import { TT } from './i18n.js';
@@ -164,8 +164,6 @@ export function planFor(I, chains, how = {}) {
 // against: the better is picked first and only that one shortened, or an edit
 // of a 56-stop run held the page 8 s.
 function findFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } = {}) {
-	let seq = [];
-	for (const c of chains) seq = withChain(I, seq, c.rungs);
 	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
 	I.rules.hours = session > 0 ? session : CLEAR;
 	// Three ways to start: the climbs threaded together by the shortest
@@ -176,10 +174,18 @@ function findFor(I, chains, { effort = 2, seed = 1, session = 0, way = 'sea' } =
 	// The chain way -- the sailor's order, "chain after chain" -- sails each
 	// climb whole before the next: the climbs one after another, and no
 	// search that would thread them together.
-	const starts = way === 'chain' ? [serial(I, seq, chains), serial(I, seq, best1st)] : [reorder(I, seq, { effort: Math.min(effort, 2) }), serial(I, seq, chains), serial(I, seq, best1st)];
-	const tried = starts.map(s => finish(I, s, 0, { must })).sort((a, b) => b.f - a.f);
-	if (effort < 2 || way === 'chain') return { plan: trimLoads(I, tried[0].plan), asIs: true };
-	return roundOf(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool: chains, fixed: true, warm: { seq: tried[0].visits, calls: tried[0].calls } }), chains);
+	// Each climb asked for as the hold carries it, and, where that is less
+	// than its islands allow, whole as well.
+	const ways = overHold(I, chains) ? [I, asWhole(I)] : [I];
+	const tried = ways.map(J => {
+		let seq = [];
+		for (const c of chains) seq = withChain(J, seq, c.rungs);
+		const starts = way === 'chain' ? [serial(J, seq, chains), serial(J, seq, best1st)] : [reorder(J, seq, { effort: Math.min(effort, 2) }), serial(J, seq, chains), serial(J, seq, best1st)];
+		return starts.map(s => finish(J, s, 0, { must })).sort((a, b) => b.f - a.f)[0];
+	});
+	if (effort < 2 || way === 'chain') return { plan: trimLoads(I, tried.sort((a, b) => b.f - a.f)[0].plan), asIs: true };
+	const laid = ways.map((J, k) => search(J, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool: chains, fixed: true, warm: { seq: tried[k].visits, calls: tried[k].calls } }));
+	return roundOf(I, laid.length > 1 && better(rankOf(I, laid[1].plan, must), rankOf(I, laid[0].plan, must)) ? laid[1] : laid[0], chains);
 }
 
 // How many ways `shorten` sails at most, counted and not timed, as WORK is.
@@ -576,7 +582,12 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 			const vs = [{ at: id, a: s.m }, { at: I.rules.end, sell: 'spare', drop: 'spare' }];
 			const q = simulate(I, planPolicy({ ...startOf(I, vs), visits: vs }), { mode: 'robust' });
 			const x = q.log.find(y => y.kind === 'station');
-			return x && x.why && x.why !== 'goods' ? x : undefined;
+			if (!x || !x.why) return undefined;
+			if (x.why !== 'goods') return x;
+			// Held, and yet none came aboard: the hold would not take it.
+			if (levelOf(at.give) === null || heldAll(at.give) < at.giveN) return undefined;
+			const W = q.log[0].W || 0;
+			return { ...x, W, why: I.vehicle.Wfree - W < at.giveN * weightOf(at.give) ? 'weight' : 'slots' };
 		};
 		const e = why.get(String(at.npcId)) || probe();
 		const base = { chain: i, npc: at.npc, npcId: at.npcId, give: at.give, item: c.item, done, of: c.rungs.length, top };
@@ -689,6 +700,35 @@ export function solveRun(opts0 = {}) {
 	const changed = { skip: opts0.skipIsles || [], nudge: opts.nudge || {}, trips: opts.tripOrder || [] };
 	const laid = { planner: 'new', from, edited: from !== 'proposal' || changed.skip.length > 0 || Object.keys(changed.nudge).length > 0 || changed.trips.length > 0, seed: laying.seed, session: laying.session, hours: I.rules.hours, orders: opts.orders || PLAIN_ORDERS, instance: I, chains: chains.map(c => ({ id: c.id, rungs: c.rungs })), changed, plan: edited };
 	return { ...runOf(I, edited, how), skippedWhole, laid };
+}
+
+// A dozen islands are searched in under half a second; past it the search is
+// seconds, and is not made on the page's thread (js/barter/lay.js).
+const LONG = 12;
+/** What `solveRun` would be asked with these options: a key for the answer,
+ *  the day, and whether it is a long search -- the plan not known, or known
+ *  and more aboard than it was laid with. */
+export function askOf(opts0 = {}) {
+	const { opts } = skipping(opts0);
+	const chosen = opts.chosen || [];
+	if (!chosen.length) return { key: '', day: '', long: false };
+	const { I } = instanceOf(opts);
+	indexOf(I);
+	const ids = chosen.map(c => c.id).sort().join('|'), day = dayOf(I);
+	const key = JSON.stringify([ids, day, I.initial.hold, homeOf(I).storage, I.start, I.supplies || null, opts0.skipIsles || [], opts.nudge || {}, opts.tripOrder || [], opts.byHand ? 1 : 0, opts.effort ?? 2, opts.session || 0, (opts.orders || PLAIN_ORDERS).way, opts.prices || {}, [...(opts.land || [])]]);
+	const had = [found.get(ids), opts.byHand && byHand.get(ids)].find(m => m && m.day === day);
+	const big = I.stations.length > LONG && (opts.effort ?? 2) >= 2 && (opts.orders || PLAIN_ORDERS).way !== 'chain';
+	return { key, day, long: big && (!had || asPacked(had.plan, had.hold, I).extra) };
+}
+/** The plans remembered for a day, for a worker to start from as the page would. */
+export const memosOf = day => [...found.values(), ...byHand.values()].filter(m => m.day === day);
+/** `solveRun` in the worker: the run, and the plan to remember it by. */
+export function layFor(opts, near = []) {
+	found.clear();
+	byHand.clear();
+	for (const m of near) keep(m.ids, m);
+	const run = solveRun(opts);
+	return { run, kept: byHand.get((skipping(opts).opts.chosen || []).map(c => c.id).sort().join('|')) || null };
 }
 
 /**
@@ -895,7 +935,30 @@ export function dayAsked(opts0, all0) {
 	return { opts, all, I };
 }
 
-export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
+/** The search over the whole board: the best run an hour first, then the most
+ *  it gives from there. On a board with a climb the hold does not carry
+ *  whole, made both ways -- each climb as far as the hold carries it, and
+ *  whole -- and the better kept: on 325 of the players' days the first alone
+ *  filled 15 % more stock and lost up to a third on two dozen of them. */
+export function seek(I, pool, seed, { light = false } = {}) {
+	// On the page's own thread, for want of a worker: the plans the search
+	// would start from, and no steps after them.
+	if (light) {
+		const best = search(I, { mu: 0, ties: true, timeMs: Infinity, most: 0, seed, pool });
+		return { best, rate: { ...best, mu: 0 }, trace: [] };
+	}
+	const go = J => {
+		const trace = [];
+		const rate = maximiseRate(J, (inst, o) => search(inst, { ...o, timeMs: Infinity, most: Math.ceil(WORK / 4), pool }), { timeMs: Infinity, rounds: 2, seed, trace });
+		const best = search(J, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first], trace });
+		return { best, rate, trace, rank: rankOf(I, best.plan, []) };
+	};
+	let a = go(I);
+	if (overHold(I, pool)) { const b = go(asWhole(I)); if (better(b.rank, a.rank)) a = b; }
+	return { ...a, best: roundQuests(I, a.best, { pool, wide: true }) };
+}
+
+export function newPropose(opts0, all0, { seed = 1, session = 0, light = false } = {}) {
 	const asked = dayAsked(opts0, all0);
 	if (!asked) return { proposals: [], best: null, partial: false };
 	const { opts, all, I } = asked;
@@ -905,7 +968,7 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		// How the plan is found, written down for the study of the planners
 		// (js/barter/study.js): the day as the search saw it and every step.
 		const t0 = performance.now();
-		const trace = [];
+		let trace = [];
 		// The most silver inside the session, time priced at nothing; with none
 		// set, the most the board gives. Searched from the best an hour too:
 		// with time free the search lays every climb at once and sits there,
@@ -915,8 +978,8 @@ export function newPropose(opts0, all0, { seed = 1, session = 0 } = {}) {
 		const pool = chainsOf(I);
 		// Two rounds of the price of time: a third found nothing more on the
 		// real boards and cost as much again.
-		const rate = maximiseRate(I, (inst, o) => search(inst, { ...o, timeMs: Infinity, most: Math.ceil(WORK / 4), pool }), { timeMs: Infinity, rounds: 2, seed, trace });
-		const best = roundQuests(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed, pool, warm: { seq: rate.seq, calls: rate.calls }, also: [rate.first], trace }), { pool, wide: true });
+		const { best, rate, trace: steps } = seek(I, pool, seed, { light });
+		trace = steps;
 		const plan = best.plan;
 		const r = simulate(I, planPolicy(plan), { mode: 'robust' });
 		const dealt = new Set(r.log.filter(e => e.kind === 'station' && e.a > 0).map(e => e.at));

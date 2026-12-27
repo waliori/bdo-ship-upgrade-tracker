@@ -95,8 +95,24 @@ export function fillOfRun(I, r) {
 	return v;
 }
 
+// A plan sailed once is not sailed again: half the plans a search judges it
+// has judged before (28,000 of 53,000 on a heavy day), and the sailing is
+// nearly all the search costs. Kept by the instance, let go with it. The
+// run handed back is shared: read, never written.
+const KEPT = 4000;
+export function sailed(I, plan) {
+	if (!I.__sailed) Object.defineProperty(I, '__sailed', { value: new Map(), enumerable: false });
+	const key = JSON.stringify([plan.buy, plan.load, plan.bag, plan.store, plan.visits]);
+	let r = I.__sailed.get(key);
+	if (!r) {
+		if (I.__sailed.size >= KEPT) I.__sailed.clear();
+		I.__sailed.set(key, r = simulate(I, planPolicy(plan), { mode: 'robust' }));
+	}
+	return r;
+}
+
 export function robustEval(I, plan, mu = 0) {
-	const r = simulate(I, planPolicy(plan), { mode: 'robust' });
+	const r = sailed(I, plan);
 	// A session of so many hours: each hour past it costs more than any
 	// hour can earn, so the search pulls a long plan back inside it. Hours
 	// under way, as the sailor's order says and chainRun counts them -- the
@@ -247,7 +263,19 @@ export function nearestCall(I, a, b) {
  *  any run earns. */
 export const MISSED = 1e15;
 
+/** What `finish` made of an order, kept as `sailed` keeps a run: a third of
+ *  the orders a search asks about it has asked about before. */
 export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {}) {
+	if (!I.__made) Object.defineProperty(I, '__made', { value: new Map(), enumerable: false });
+	const key = JSON.stringify([stationVisits, mu, calls, must, I.rules.hours]);
+	let out = I.__made.get(key);
+	if (!out) {
+		if (I.__made.size >= KEPT) I.__made.clear();
+		I.__made.set(key, out = finished(I, stationVisits, mu, { calls, must }));
+	}
+	return { ...out };
+}
+function finished(I, stationVisits, mu, { calls, must }) {
 	// `must`: islands the plan has to deal at -- the tops of the sailor's own
 	// climbs. A plan that misses one is worth less than any that does not,
 	// whatever it earns: the search lays the climbs, it does not drop them.
@@ -285,9 +313,11 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 	// plan came out empty (the audit, 2026-12-27): the heaviest goods are
 	// left at the harbour first, as far as the islands can deal again.
 	{
-		const G = I.goods, lim = I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree;
+		// The bag takes its share of it first (simulate.js withBag).
+		const spare = I.vehicle.bag ? I.vehicle.bag.free : 0;
+		const G = I.goods, lim = (I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree) + spare;
 		let W = Object.entries(I.initial.hold).reduce((a, [g, n]) => a + n * (G[g] ? G[g].w : 0), 0);
-		if (W > I.vehicle.Wmax + 1e-6 && !I.vehicle.bag && visits.length && !cs.some(c => c.drop)) {
+		if (W > I.vehicle.Wmax + spare + 1e-6 && visits.length && !cs.some(c => c.drop)) {
 			const drop = {};
 			for (const [g, n] of Object.entries(I.initial.hold).filter(([g]) => G[g] && G[g].w > 0).sort((a, b) => G[b[0]].w - G[a[0]].w)) {
 				if (W <= lim + 1e-6) break;
@@ -697,9 +727,9 @@ export function refuel(I, plan, { near = 5 } = {}) {
 	const base = { ...plan, visits };
 	// The route sailed once, for the weight leaving each point.
 	const off = plan.buy || plan.load ? 1 : 0;
-	const sailed = simulate(I, planPolicy(base), { mode: 'robust' });
-	const log = sailed.log.slice(off);
-	const startW = off ? sailed.log[0].W : (log[0] ? log[0].W : 0);
+	const once = sailed(I, base);
+	const log = once.log.slice(off);
+	const startW = off ? once.log[0].W : (log[0] ? log[0].W : 0);
 	const phi = W => (W <= V.Wfree || V.Wmax <= V.Wfree ? 1 : 1 - Math.min(1, (W - V.Wfree) / (V.Wmax - V.Wfree)) * (1 - V.slowAtMax));
 	// The points of the route; leg k arrives at visit k, from point k - 1
 	// (the start before the first). The weight a leg is sailed at is the
