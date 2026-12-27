@@ -59,7 +59,7 @@ export function boardNow() {
 		// or more is not asked about: a sailor back after a while starts
 		// from the forty layouts, not from the board they left -- whose
 		// islands offered only what that layout had (Asteli, #14).
-		V.board = staleBoard() ? { day: barterKey(), answers: [], own: false, fresh: true, freshAt: Date.now() } : { ...V.board, day: barterKey(), rolled: V.board.answers.length > 0 };
+		V.board = staleBoard() ? { day: barterKey(), answers: [], own: false, fresh: true, freshAt: Date.now() } : { ...V.board, since: V.board.since || V.board.day, day: barterKey(), rolled: V.board.answers.length > 0 };
 		persist();
 	}
 	// Nothing read on this board, and the board was not said to be

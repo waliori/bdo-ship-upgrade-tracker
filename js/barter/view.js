@@ -156,6 +156,7 @@ export function restore() {
 		if (s.board && Array.isArray(s.board.answers)) {
 			V.board = {
 				day: String(s.board.day || ''),
+				...(typeof s.board.since === 'string' && s.board.since ? { since: s.board.since } : {}),
 				answers: s.board.answers.filter(a => a && npcById.has(Number(a.npcId)) && typeof a.give === 'string' && typeof a.recv === 'string').map(a => ({ npcId: Number(a.npcId), give: a.give, recv: a.recv, ...(Number(a.paid) > 0 ? { paid: Math.floor(Number(a.paid)) } : {}) })),
 				// A board sailed on the sailor's own word rather than on
 				// one of the forty layouts.

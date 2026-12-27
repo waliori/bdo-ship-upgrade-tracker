@@ -187,7 +187,9 @@ export function silverParts(me, b) {
 		});
 	}
 	// The ticks belong to one board, and on a short trip to its trades.
-	const key = `${V.board.day}|${b.combo.id}|${V.reach}${short ? '|short' : ''}`;
+	// The day the board was first read, not today's: a board kept across
+	// the refill is the same board, and so is the run sailed on it (lutta2).
+	const key = `${V.board.since || V.board.day}|${b.combo.id}|${V.reach}${short ? '|short' : ''}`;
 	const fullAll = all;
 	const shortSet = short ? shortTrades(all, V.routes.key === key ? V.routes.ids : []) : null;
 	if (short) all = [...shortSet.picked, ...shortSet.first, ...shortSet.next];
