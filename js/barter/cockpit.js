@@ -92,12 +92,16 @@ export function stopDue(plan, on) {
 	return at;
 }
 
+/** A hunting ground in the reader's language: laid, a stop names the monster;
+ *  kept from before 2026-12-27, only the ground in English. */
+export const huntPlace = s => T('{name} grounds', { name: gameName((s.hunt && s.hunt.name) || (typeof s.hunt === 'string' && !s.hunt.startsWith('[') ? s.hunt : String(s.place.name).replace(/ grounds$/, ''))) });
+
 /** A stop's place and keeper, as the sheet names them. */
 export function stopNames(s) {
 	const place = placeOf(s);
 	return {
-		place: s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)),
-		who: s.quest ? gameName(place.who) : s.wharf ? gameName(place.name) : gameName(whoOf(place)),
+		place: s.hunt ? huntPlace(s) : s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)),
+		who: s.hunt ? '' : s.quest ? gameName(place.who) : s.wharf ? gameName(place.name) : gameName(whoOf(place)),
 		kind: s.wait ? T('a wait for a voucher') : s.wharf ? T('a wharf call') : s.hunt ? T('a hunt on the way') : fetchOnly(s) ? T('a quest picked up') : s.quest ? T('a quest handed in') : s.item === COIN ? T('pays Crow Coins') : T('a barter')
 	};
 }
@@ -495,7 +499,7 @@ export function cockpitHTML({ map = false } = {}) {
 	const nextHTML = next ? (() => { const nn = stopNames(next); return `<div class="cockpit-next"><span class="cockpit-next-k">${T('next')}</span><b>${esc(nn.place)}</b><span>${esc(legOf(at + 1))}</span>${next.npcId ? `<span>${esc(next.giveText)}× ${esc(gameName(next.give))} → <span class="tiered" style="--tier:${TIER(levelOf(next.item))}">${esc(next.recvText)}× ${esc(gameName(sevenOf(next)))}</span> ×${F(next.times)}</span>` : `<span>${nn.kind}</span>`}</div>`; })() : '';
 	if (map) {
 		return `<section class="panel cockpit compact">${head}<div class="panel-body">
-			<div><div class="cockpit-place">${esc(names.place)}</div><div class="cockpit-who">${esc(names.who)} · ${names.kind}</div></div>
+			<div><div class="cockpit-place">${esc(names.place)}</div><div class="cockpit-who">${names.who ? `${esc(names.who)} · ` : ''}${names.kind}</div></div>
 			${trade}${figures}${voucherBox}${ask}${didAsk}${extra ? `<div class="run-check">${extra}</div>` : ''}${questsHere}
 			<div class="cockpit-press">${press}</div>${endNote}
 			${holdSlotsHTML(hereHold)}
@@ -505,7 +509,7 @@ export function cockpitHTML({ map = false } = {}) {
 	if (V.glance) {
 		return `<section class="panel cockpit glance">${head}<div class="panel-body">
 			<div class="cockpit-place">${esc(names.place)}</div>
-			${trade}${figures}${voucherBox}${ask}${didAsk}${extra ? `<div class="run-check">${extra}</div>` : ''}
+			${trade}${figures}${voucherBox}${ask}${didAsk}${extra ? `<div class="run-check">${extra}</div>` : ''}${questsHere}
 			<div class="cockpit-press">${press}</div>${endNote}
 			${didLink ? `<div class="cockpit-under">${didLink}</div>` : ''}
 			${holdSlotsHTML(hereHold)}
@@ -514,7 +518,7 @@ export function cockpitHTML({ map = false } = {}) {
 	return `<div class="cockpit-grid">
 		<div class="cockpit-col">
 			<section class="panel cockpit">${head}<div class="panel-body">
-				<div><div class="cockpit-place">${esc(names.place)}</div><div class="cockpit-who">${esc(names.who)} · ${names.kind}</div></div>
+				<div><div class="cockpit-place">${esc(names.place)}</div><div class="cockpit-who">${names.who ? `${esc(names.who)} · ` : ''}${names.kind}</div></div>
 				${trade}${figures}${voucherBox}${ask}${didAsk}${extra ? `<div class="run-check">${extra}</div>` : ''}${questsHere}
 				<div class="cockpit-press">${press}</div>${endNote}
 				${holdSlotsHTML(hereHold)}

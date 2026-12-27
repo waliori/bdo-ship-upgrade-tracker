@@ -21,7 +21,7 @@ import { stopTimer, passedStop, timerNow } from '../sail-timer.js';
 import { noteSailed } from './study.js';
 import { boardNow, boardSig, fromPort, itemNow, noteUsed } from './board.js';
 import { noteMatUsed } from './material.js';
-import { bringUp, stopAt, stopNames, cockpitHTML } from './cockpit.js';
+import { bringUp, huntPlace, stopAt, stopNames, cockpitHTML } from './cockpit.js';
 import { planSheetHTML, parleyOf, ordersNow } from './plan.js';
 import { storeOf, legsOf, skippedToday, questTitle, TIER, ledgerOf, runTime, sevenOf, chartData, chartFragmentOf } from './route.js';
 import { VIEW_NS, setStep, restore, persist, viewNow, flushView } from './view.js';
@@ -118,7 +118,7 @@ export function runLabel(plan) {
 }
 
 /** What one stop is called, for a chime that names it. */
-const stopLabel = s => (s.npcId ? isleShort(npcById.get(s.npcId)) || s.npc : s.wait ? isleShort(npcById.get(s.waitAt)) || T('a wait') : s.wharf ? gameName(s.wharf.at) : s.place ? gameName(s.place.name) : T('a stop'));
+const stopLabel = s => (s.npcId ? isleShort(npcById.get(s.npcId)) || s.npc : s.wait ? isleShort(npcById.get(s.waitAt)) || T('a wait') : s.wharf ? gameName(s.wharf.at) : s.hunt ? huntPlace(s) : s.place ? gameName(s.place.name) : T('a stop'));
 
 /**
  * The stops of a run as the clock keeps them: each at its own second
@@ -609,7 +609,7 @@ export function sailRecord(plan) {
 	const stops = plan.stops.map(x => ({ ...(x.npcId
 		? { npcId: x.npcId, npc: x.npc, give: x.give, giveText: x.giveText, giveN: num(x.giveN), item: x.item, recv: num(x.recv), recvMin: num(x.recvMin), recvMax: num(x.recvMax), rangeMin: num(x.rangeMin ?? x.recvMin), rangeMax: num(x.rangeMax ?? x.recvMax), recvText: x.recvText, times: num(x.times), parley: num(x.parley), weightAfter: num(x.weightAfter), level: num(x.level), chain: num(x.chain), quests: questsOf(x) }
 		: x.wait ? { wait: num(x.wait), waitAt: x.waitAt, weightAfter: num(x.weightAfter), chain: num(x.chain) }
-		: x.quest ? { quest: true, hunt: x.hunt ? String(x.hunt) : null, place: { name: x.place.name, who: x.place.who || '', x: num(x.place.x), y: num(x.place.y) }, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x) }
+		: x.quest ? { quest: true, hunt: x.hunt ? String(x.hunt.name || x.hunt) : null, place: { name: x.place.name, who: x.place.who || '', x: num(x.place.x), y: num(x.place.y) }, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x) }
 			: { wharf: { name: x.wharf.name, at: x.wharf.at, x: num(x.wharf.x), y: num(x.wharf.y) }, dropped: (x.dropped || []).map(d => ({ item: d.item, n: num(d.n) })), loads: (x.loads || []).map(l => ({ item: l.item, n: num(l.n) })), ...(x.toBag ? { toBag: x.toBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.fromBag ? { fromBag: x.fromBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.shed ? { shed: x.shed.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.bagOnly ? { bagOnly: true } : {}), sale: x.sale ? { n: num(x.sale.n), total: num(x.sale.total), levels: (x.sale.levels || []).map(num), items: (x.sale.items || []).map(i => ({ item: i.item, n: num(i.n), total: num(i.total) })) } : null, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x), ...(x.refill ? { refill: true } : {}), ...(x.onWay ? { onWay: { secs: num(x.onWay.secs), added: num(x.onWay.added), slots: num(x.onWay.slots), lt: num(x.onWay.lt), more: num(x.onWay.more) } } : {}) }), ...poolOf(x), ...slotsOf(x) }));
 	const legs = legsOf(plan.stops);
 	const book = ledgerOf(plan.stops, legs);
