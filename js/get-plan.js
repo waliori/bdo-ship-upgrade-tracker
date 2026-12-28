@@ -65,7 +65,7 @@ export const DOING = [
 	['hunt', TT('Hunt what drops'), TT('What only a sea monster drops is yours to go and kill for; a hunt is never counted in the days')]
 ];
 
-export const DEFAULT_ORDERS = { preset: 'soon', days: 7, reserve: 0, quests: true, barter: true, hunt: false };
+export const DEFAULT_ORDERS = { preset: 'soon', days: 7, reserve: 0, quests: true, barter: true, hunt: false, skip: [] };
 
 /** The longest horizon looked for, in days. Past it the plan says so. */
 export const HORIZON = 365;
@@ -79,6 +79,8 @@ export function readGetOrders(raw) {
 	const reserve = Math.floor(Number(raw.reserve));
 	if (Number.isFinite(reserve) && reserve > 0) o.reserve = Math.min(Number.MAX_SAFE_INTEGER, reserve);
 	for (const [id] of DOING) if (typeof raw[id] === 'boolean') o[id] = raw[id];
+	// Quests the sailor does not want to run, left out of the plan one by one.
+	if (Array.isArray(raw.skip)) o.skip = [...new Set(raw.skip.filter(id => typeof id === 'string' && id).map(id => id.slice(0, 80)))].slice(0, 200);
 	return o;
 }
 
@@ -98,6 +100,9 @@ const shortName = q => q.name.replace(/\[[^\]]*\]\s*/g, '').replace(/\s+—.*$/,
 /** The pick-one options of a quest as [{ item, n }], and its fixed rewards likewise. */
 const options = q => (q.choice || []).map(c => Object.entries(c).map(([item, n]) => ({ item, n })));
 const fixed = q => Object.entries(q.rewards || {}).map(([item, n]) => ({ item, n }));
+
+/** Whether a quest gives an item, outright or as one of its picks. */
+export const questPays = (q, item) => fixed(q).some(r => r.item === item) || options(q).some(o => o.some(r => r.item === item));
 
 /**
  * What the plan knows about one shortfall: every priced way to it, and
@@ -155,7 +160,7 @@ function worth(f, lists) {
  * days would help with what is left.
  */
 function allocate(H, facts, sources, state, orders) {
-	const quests = orders.quests ? (sources.quests || []) : [];
+	const quests = orders.quests ? (sources.quests || []).filter(q => !orders.skip.includes(q.id)) : [];
 	const { purse = { coins: 0, silver: 0 }, isDone = () => false, capacity = null, now = Date.now() } = state;
 	const lists = capacity && capacity.lists ? capacity.lists : { trade: 4, material: 4 };
 	const playDays = Math.max(1, Math.ceil(H * orders.days / 7));
@@ -465,7 +470,7 @@ function allocate(H, facts, sources, state, orders) {
 		if (quests.some(q => fixed(q).some(r => r.item === f.item) || options(q).some(o => o.some(r => r.item === f.item)))) ways.push(T('its quests are done for now'));
 		if (f.coin && orders.preset === 'coins') ways.push(T('{n} coins each at the shop, kept back by your orders', { n: fmt(f.coin) }));
 		if (f.timed && !orders.barter) ways.push(T('bartered for at sea, which you have switched off'));
-		if (!orders.quests && f.quested.length) ways.push(T('a quest reward, which you have switched off'));
+		if (orders.quests ? (sources.quests || []).some(q => orders.skip.includes(q.id) && questPays(q, f.item)) : f.quested.length) ways.push(T('a quest reward, which you have switched off'));
 		const unrated = f.grounds.length || f.node;
 		leg(f.item, {
 			kind: 'find', qty: left,

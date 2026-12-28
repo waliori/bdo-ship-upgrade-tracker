@@ -9,6 +9,7 @@
 
 import { GOODS, goodSell, levelOf } from './barter.js';
 import { overweightFactor } from './sailing.js';
+import { weightHeld, slotsHeld } from './barter-plan.js';
 
 /**
  * `stops` in sailing order; `tradesAt(id)` the exchanges the stop is
@@ -69,6 +70,69 @@ export function routeLedger({ stops = [], tradesAt, timesAt = () => 1, aboard = 
 	}
 	out.net = out.inValue + out.matValue - out.outValue;
 	return out;
+}
+
+/**
+ * What is in the hold along the route, good by good: the exchanges at the
+ * islands, and what the sailor leaves or picks up at the wharf calls between
+ * them. `rows` in sailing order, each `{ trades, times }` for an island or
+ * `{ drops, takes, sale }` for a call; `aboard` what the hold carries now,
+ * name to count.
+ *
+ * A good handed over, or left, that nothing earlier brought aboard has to come
+ * out of port: `need` is that much of each, and what is not aboard yet is
+ * loaded before the first leg, so the hold is weighed with it from the start.
+ */
+export function holdAlong({ rows = [], aboard = {}, hold = null } = {}) {
+	const moves = rows.map(r => {
+		const m = [];
+		for (const t of r.trades || []) {
+			const times = Math.max(1, Number(r.times) || 1);
+			if (t.give) m.push([t.give, -(Number(t.giveN) || 0) * times]);
+			if (t.item) m.push([t.item, (Number(t.recv) || 0) * times]);
+		}
+		for (const d of r.drops || []) m.push([d.item, -d.n]);
+		for (const d of r.takes || []) m.push([d.item, d.n]);
+		return m;
+	});
+	const need = new Map(), run = new Map();
+	for (const m of moves) for (const [item, n] of m) {
+		const left = (run.get(item) || 0) + n;
+		run.set(item, left);
+		if (left < 0) need.set(item, Math.max(need.get(item) || 0, -left));
+	}
+	const held = new Map(Object.entries(aboard).filter(([, n]) => n > 0));
+	for (const [item, n] of need) held.set(item, Math.max(held.get(item) || 0, n));
+	const read = () => {
+		const weight = weightHeld(held), slots = slotsHeld(held);
+		return {
+			weight, slots, held: new Map(held),
+			slow: hold ? overweightFactor(weight, hold.free, hold.max) : 1,
+			over: !!hold && weight > hold.free + 1e-6,
+			dead: !!hold && weight > hold.max + 1e-6,
+			full: !!hold && Number.isFinite(hold.slots) && slots > hold.slots
+		};
+	};
+	const start = read();
+	return {
+		need, start,
+		rows: rows.map((r, i) => {
+			for (const [item, n] of moves[i]) {
+				const left = (held.get(item) || 0) + n;
+				if (left > 1e-9) held.set(item, left); else held.delete(item);
+			}
+			// The [Level 7]s a planned call sells, whichever they are.
+			let sale = Number(r.sale) || 0;
+			for (const [item, n] of [...held]) {
+				if (!(sale > 0)) break;
+				if (levelOf(item) !== 7) continue;
+				const sold = Math.min(n, sale);
+				sale -= sold;
+				if (n - sold > 1e-9) held.set(item, n - sold); else held.delete(item);
+			}
+			return read();
+		})
+	};
 }
 
 /** Silver an hour, given seconds under way; null when there is no time. */

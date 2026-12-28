@@ -10,7 +10,7 @@
 
 import { items as vendorItems, bulkExchanges } from './vendor_items.js';
 import { marketSilver, marketStatus } from './market.js';
-import { questsFor } from './quests.js';
+import { quests, questsFor, cadenceOf } from './quests.js';
 import { coins } from './sea_coins.js';
 import { falasi } from './falasi_vendor.js';
 import {
@@ -28,10 +28,11 @@ import {
 } from './ui-state.js';
 import { shoppingList, waysToGet, yieldOf } from './planner.js';
 import { coinBuyButton } from './coin-shop.js';
-import { PRESETS, DAY_CHOICES, DOING, wayText, groupLegs, listDraws } from './get-plan.js';
+import { PRESETS, DAY_CHOICES, DOING, wayText, groupLegs, listDraws, questPays } from './get-plan.js';
 import { theWay, getOrders, questDoneNow } from './get-way.js';
 import { todayFor, sailToday } from './barter/get-today.js';
 import { openDialog } from './dialogs.js';
+import { openPicker } from './picker.js';
 
 import { ico } from './icons.js';
 // Which of its two readings the screen gives: the way to get each
@@ -427,7 +428,7 @@ function planHead(way, steps, things) {
 			<div class="way-knob-wide">
 				<div class="way-band-k">${T('Ways you are willing to use')}</div>
 				<div class="way-opts">${opts}</div>
-				<div class="way-knob-note">${T('Switch one off and the plan finds another way round it.')}</div>
+				<div class="way-knob-note">${T('Switch one off and the plan finds another way round it.')}${o.quests ? ` <button class="linky" data-act="get-quests-pick">${T('Choose the quests you run')}</button>${o.skip.length ? ` · ${T('{n} left out', { n: o.skip.length })}` : ''}` : ''}</div>
 			</div>
 		</div>
 
@@ -762,6 +763,7 @@ export function getAction(act, el) {
 			store.setProfile('getOrders', { ...o, [el.dataset.id]: !o[el.dataset.id] });
 			return false;
 		}
+		case 'get-quests-pick': pickQuests(); return false;
 		case 'get-preset': store.setProfile('getOrders', { ...getOrders(), preset: el.dataset.id }); return false;
 		case 'get-pick': {
 			const picks = store.getProfile('questPicks', {}) || {};
@@ -770,6 +772,24 @@ export function getAction(act, el) {
 		}
 		default: return false;
 	}
+}
+
+/** Which quests the plan may count: the ones that pay a thing on the list,
+ *  or coins, ticked unless left out. */
+function pickQuests() {
+	const o = getOrders(), missing = Object.keys(snapshot.missing || {});
+	const listed = quests.filter(q => o.skip.includes(q.id) || questPays(q, CROW_COIN) || missing.some(i => questPays(q, i)));
+	const often = { daily: T('Every day'), weekly: T('Once a week'), once: T('One-off') };
+	const order = Object.keys(often);
+	openPicker({
+		title: T('Which quests do you run?'),
+		hint: T('The plan counts the ticked ones only, and its days follow.'),
+		multi: true,
+		selected: listed.filter(q => !o.skip.includes(q.id)).map(q => q.id),
+		items: listed.slice().sort((a, b) => order.indexOf(cadenceOf(a)) - order.indexOf(cadenceOf(b)))
+			.map(q => ({ id: q.id, label: gameName(q.name), sub: said(q.where || ''), group: often[cadenceOf(q)] })),
+		onPick: ids => store.setProfile('getOrders', { ...getOrders(), skip: [...o.skip.filter(id => !listed.some(q => q.id === id)), ...listed.filter(q => !ids.includes(q.id)).map(q => q.id)] })
+	});
 }
 
 /** A typed order: the days a week, the coins kept back. */

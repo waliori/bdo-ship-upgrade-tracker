@@ -781,11 +781,11 @@
 
 /* ---- Map: legs, cargo, saved routes, the ruler ---- */
 .map-leg { margin-left: 8px; font-size: 10.5px; font-weight: 500; color: var(--teal); white-space: nowrap; flex: none; }
-/* The leg's length and minutes keep their place beside the name: the
-   name gives way with an ellipsis, the figures never do -- a "3…" is no
-   distance. What a stop hands over may take a second line. */
-.map-stop-row .map-row-name { display: flex; align-items: baseline; min-width: 0; }
-.map-stop-row .map-row-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The leg's length and minutes keep their place beside the name: a
+   name too long for the row sends them to a second line, so neither is cut. What a stop hands over may take a second line. */
+.map-stop-row .map-row-name { display: flex; flex-wrap: wrap; column-gap: 8px; align-items: baseline; min-width: 0; }
+.map-stop-row .map-leg { margin-left: 0; }
+.map-stop-row .map-row-name-t { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .map-stop-row .map-row-sub { white-space: normal; }
 .map-row-sub.ok { color: var(--teal); }
 .map-row-sub.warn { color: var(--amber); }

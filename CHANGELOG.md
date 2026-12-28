@@ -13,10 +13,12 @@ A player wrote that there were still a lot of bugs, and it was true. The whole a
 
 ### Asked for by you
 
-Two players: one sent four reports in a day, one came back to a run the app would not go on with.
+Four players: one sent four reports in a day, one came back to a run the app would not go on with, and two asked for what it could not do yet.
 
 - **ccjmne** — *“it seems it's intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage”* Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, saw *nothing to hand over* beside five chests in storage, and found the bag never used. All of it is fixed.
 - **lutta2** — *“running into this screen when restarting the app, any idea how to resume this?”* Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.
+- **Liara** — *“I can't see when my hold would be overfull”* Makes their own way on the map and could not see where the hold would be overfull, nor leave goods at a wharf and pick them up later. Both can be done now, and a route file from an older version gives you back the stops you put in.
+- **LightYagami** — *“it says 7 days with quest I don't wanna do”* Got *7 days* from To Get, counted with quests they do not run. You choose the quests now, and the days follow.
 
 ### Your bag
 
@@ -44,6 +46,17 @@ Two players: one sent four reports in a day, one came back to a run the app woul
 - Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.
 - A run still being worked out is drawn faded until its figures are final.
 - The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.
+
+### Your own route on the map
+
+![A route plotted by hand on the map: each stop with its trade, 21 goods left at a wharf, five picked up at a later call, and the hold after each](docs/media/small/your-own-route.png)
+
+- On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.
+- At a wharf you put in yourself, *Leave or pick up goods*: goods left at one call and taken back at a later one are counted out of the hold in between.
+
+### Choose your quests in To Get
+
+- Under *Ways you are willing to use*, tick the quests you run. The plan counts those only.
 
 ### Runs
 

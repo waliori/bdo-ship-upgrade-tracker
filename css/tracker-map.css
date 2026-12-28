@@ -538,7 +538,7 @@
   margin: 4px 0 8px;
 }
 
-.map-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.map-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .map-stats > div { background: var(--panel-inset); border-radius: var(--r-btn); padding: 7px 9px; }
 
 .map-side-btns { display: flex; gap: 6px; margin-top: 8px; }
@@ -1140,3 +1140,15 @@
 @media (max-width: 720px), ((max-height: 520px) and (pointer: coarse)) {
   .map-run .sail-bar .act { flex: 1 1 100%; }
 }
+
+.map-saved-row .map-row { min-width: 0; }
+.map-drop b { white-space: nowrap; }
+/* The trade set at a stop, and the goods left or picked up at a wharf. */
+.map-set { display: flex; align-items: center; gap: 8px; }
+.map-set .linky { text-align: left; }
+.map-set .purse-inline { width: 44px; }
+.map-goods { max-height: 50vh; overflow: hidden auto; }
+.map-goods-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.map-goods-row .map-row-main { flex: 1 1 150px; }
+.map-goods-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-mid); white-space: nowrap; }
+.dialog-box .map-goods-row input.field { width: 62px; min-width: 0; flex: none; margin: 0; padding: 6px 8px; }

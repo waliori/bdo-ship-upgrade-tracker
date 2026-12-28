@@ -25,3 +25,39 @@ test('a route file keeps its own stops, ration calls, fetches and quests', async
 	R.importRoute(file);
 	assert.deepEqual(shape(), before);
 });
+
+test('the trades and the goods of a hand-made route survive a file, a link and a kept name', async () => {
+	const { mv } = await import('../js/map/state.js');
+	const R = await import('../js/map/route.js');
+	const { npcById } = await import('../js/barter_npcs.js');
+	const A = '[Level 4] Panacea', B = '[Level 5] Golden Fish Scale';
+	const ids = [...npcById.keys()].slice(0, 2);
+	const set = () => {
+		mv.stops = [...ids]; mv.stopsPick = mv.mapPick || '';
+		mv.runTrades = R.readTrades([[ids[0], A, '1', B, '1', 1, 1, 4]]);
+		mv.runStash = R.readStash([[1, 'Iliya Island', '', 100, 200, [[A, 3]], 0, 0, [], 'own', [[B, 2]]]]);
+	};
+	const shape = () => JSON.stringify([mv.runTrades, mv.runStash.map(c => [c.drops, c.takes])]);
+	set();
+	const want = shape();
+	assert.match(want, /"times":4/);
+	const file = R.exportRoute();
+	mv.stops = []; mv.runTrades = {}; mv.runStash = [];
+	R.importRoute(file);
+	assert.equal(shape(), want, 'the file');
+	set();
+	const link = JSON.parse(JSON.stringify(R.routeObject()));
+	mv.stops = []; mv.runTrades = {}; mv.runStash = [];
+	R.applyMapObject(link);
+	assert.equal(shape(), want, 'the link');
+	assert.equal(JSON.stringify(R.readStash(R.stashRowsOf(mv.runStash))), JSON.stringify(mv.runStash), 'the browser\'s own copy');
+});
+
+test('a file from before 1.7.4 gives the sailor back their own stops', async () => {
+	const { mv } = await import('../js/map/state.js');
+	const R = await import('../js/map/route.js');
+	const { npcById } = await import('../js/barter_npcs.js');
+	const call = { after: 0, at: 'Velia', x: 68885, y: 68455, sells: 0, silver: 0 };
+	R.importRoute(JSON.stringify({ kind: 'barter-route', stops: [{ npc: [...npcById.keys()][0] }], calls: [{ ...call, name: 'Croix', leaves: [] }, { ...call, name: 'Dario', leaves: [{ item: '[Level 4] Panacea', n: 2 }] }] }));
+	assert.deepEqual(mv.runStash.map(c => c.own), [true, false]);
+});

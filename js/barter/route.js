@@ -957,11 +957,14 @@ export function chartData(stops, pick) {
 		// A call put in for supplies goes on the chart though it moves no
 		// goods: the Map marks it as its own rations call.
 		if (!s.wharf || (!s.refill && !s.dropped.length && !s.sale && !(s.loads && s.loads.length) && !(s.toBag && s.toBag.length) && !(s.fromBag && s.fromBag.length) && !(s.shed && s.shed.length) && !questsAt(s).length)) continue;
+		// ponytail: the chart's row has no bag, so what a call moves between
+		// hold and bag is not in the hold it counts once the run is cleared.
 		calls.push([n, s.wharf.name, s.wharf.at, s.wharf.x, s.wharf.y,
 			(s.dropped || []).map(d => [d.item, Math.round(d.n * 10) / 10]),
 			s.sale ? Math.round(s.sale.n * 10) / 10 : 0,
 			s.sale ? Math.round(s.sale.total) : 0,
-			questsAt(s), ...(s.refill ? ['rations'] : [])]);
+			questsAt(s), s.refill ? 'rations' : '',
+			(s.loads || []).map(d => [d.item, Math.round(d.n * 10) / 10])]);
 	}
 	// Set out from another harbour: the goods' port is the chart's first call,
 	// a stop of the sailor's own, so editing the route on the chart (which

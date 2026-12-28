@@ -71,7 +71,7 @@ export const RELEASES = [
 		sum: TT('Runs use your character’s bag: goods move between the hold and the bag at any wharf, so a later trip rides along instead of a sail home. And everything a full check of the app found is fixed.'),
 		blurb: TT('A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.'),
 		thanks: {
-			text: TT('Two players: one sent four reports in a day, one came back to a run the app would not go on with.'),
+			text: TT('Four players: one sent four reports in a day, one came back to a run the app would not go on with, and two asked for what it could not do yet.'),
 			who: [
 				{
 					name: 'ccjmne',
@@ -82,6 +82,16 @@ export const RELEASES = [
 					name: 'lutta2',
 					said: 'running into this screen when restarting the app, any idea how to resume this?',
 					did: TT('Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.')
+				},
+				{
+					name: 'Liara',
+					said: 'I can\'t see when my hold would be overfull',
+					did: TT('Makes their own way on the map and could not see where the hold would be overfull, nor leave goods at a wharf and pick them up later. Both can be done now, and a route file from an older version gives you back the stops you put in.')
+				},
+				{
+					name: 'LightYagami',
+					said: 'it says 7 days with quest I don\'t wanna do',
+					did: TT('Got <i>7 days</i> from To Get, counted with quests they do not run. You choose the quests now, and the days follow.')
 				}
 			]
 		},
@@ -119,6 +129,21 @@ export const RELEASES = [
 					TT('Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.'),
 					TT('A run still being worked out is drawn faded until its figures are final.'),
 					TT('The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.')
+				]
+			},
+			{
+				title: TT('Your own route on the map'),
+				media: 'docs/media/small/your-own-route.png',
+				alt: TT('A route plotted by hand on the map: each stop with its trade, 21 goods left at a wharf, five picked up at a later call, and the hold after each'),
+				points: [
+					TT('On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.'),
+					TT('At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.')
+				]
+			},
+			{
+				title: TT('Choose your quests in To Get'),
+				points: [
+					TT('Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.')
 				]
 			},
 			{

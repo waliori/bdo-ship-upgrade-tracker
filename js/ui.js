@@ -84,7 +84,7 @@ import {
 	renderMap, paintMap, wireMap, setMapPick, mapZoomStep, mapCentreOn, mapCentreOnStash,
 	mapShowItem, mapFit, setMapMode, toggleMapPanel, toggleMapStop,
 	useSuggestedRoute, reverseMapRoute, clearMapRoute, setMapCourse, setMapErrands, setMapErrandFrom, setMapErrandKinds, openMapErrand, setMapErrandSkip, skipMapErrandCall, drawMapErrands, setMapHunt, showHunt, toggleMapDone, closeMapTip,
-	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
+	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, openTradePick, setTradeTimes, openStashGoods, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
 	openMapPicker, mapStep, mapStepTo, mapFollowToggle, mapNextOnlyToggle, setMapStart, setMapReturn, mapPortClick,
 	reviveMapRoute, setMapKind, exportRoute, importRoute, openGameExport, gameBookmarks, setGameWrite, setGameLine,
 	toggleFull, exitFull, mapIsFull, gameImportAction, setRunSheet, setStepHook, setLiveShip, mapStepToStop, routeIds, marksNow,
@@ -1252,6 +1252,9 @@ function wire() {
 			case 'map-own-add': return openOwnStop();
 			case 'map-place': pinPlace(el); return;
 			case 'map-own-at': addOwnStop(el.dataset.name ? { name: el.dataset.name, at: el.dataset.at, x: Number(el.dataset.x), y: Number(el.dataset.y) } : undefined); return;
+			case 'map-trade-times': return;
+			case 'map-trade-pick': return openTradePick(Number(el.dataset.npc));
+			case 'map-own-goods': return openStashGoods(Number(el.dataset.k));
 			case 'map-own-del': removeOwnStop(Number(el.dataset.k)); return;
 			case 'map-pin-area': pinArea(); return;
 			case 'map-pin-forget': forgetPinned(); return;
@@ -1793,6 +1796,9 @@ function wire() {
 
 		const mra = evt.target.closest('[data-act="map-rations-aboard"]');
 		if (mra) return setRationsAboard(mra.value);
+
+		const mtt = evt.target.closest('[data-act="map-trade-times"]');
+		if (mtt) return setTradeTimes(Number(mtt.dataset.npc), mtt.value);
 
 		const bc = evt.target.closest('[data-act^="barter-"]');
 		if (bc && bc.dataset.act !== 'barter-count' && bc.dataset.act !== 'barter-level' && barterChange(bc, parseAmount)) return render();

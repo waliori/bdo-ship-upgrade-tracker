@@ -326,3 +326,16 @@ test('a Market good none list and none ever sold is not sent to the Market', () 
 	assert.equal(leg.kind, 'find');
 	assert.match(leg.why, /none listed on the Central Market/);
 });
+
+test('a quest left out is not counted, and the row says why', () => {
+	const args = skip => ({
+		missing: { Seal: 10 }, state: { purse: { coins: 0, silver: 0 }, capacity },
+		sources: { quests: [daily('hunt', null, { Seal: 5 }), daily('fetch', null, { Seal: 1 })] }, orders: { skip }
+	});
+	assert.equal(wayToGet(args([])).days, 2);
+	const way = wayToGet(args(['hunt']));
+	assert.deepEqual(way.quests.map(q => q.id), ['fetch']);
+	assert.equal(way.days, 10);
+	assert.match(JSON.stringify(wayToGet(args(['hunt', 'fetch'])).residual.concat(wayToGet(args(['hunt', 'fetch'])).legs)), /switched off/);
+	assert.deepEqual(readGetOrders({ skip: ['a', 'a', 3, ''] }).skip, ['a']);
+});
