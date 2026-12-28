@@ -269,9 +269,10 @@ export function packApply(asked, want, from) {
 		V.packLog = { ...mergeApplied(was, { delta, moves }), of: boardSig(), mat: was.mat || (V.goal === 'material' ? matSig() : '') };
 	}
 	// The note in the same change as the goods, so that one Undo takes back
-	// both: a purchase undone was still noted as bought for the run.
+	// both: a purchase undone was still noted as bought for the run. What was
+	// written is what is on screen: unread, it would shut the opened orders.
 	const view = { profile: { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } }, viewKeys: { [VIEW_NS]: on ? ['sail.packLog', 'sail.loaded', 'sail.applied'] : ['packLog'] } };
-	const write = change => { const was = V.writing; V.writing = true; try { store.applyTrip({ ...change, ...view }); } finally { V.writing = was; } };
+	const write = change => { const was = V.writing; V.writing = true; try { store.applyTrip({ ...change, ...view }); } finally { V.writing = was; } V.readSig = JSON.stringify(store.getView(VIEW_NS)); };
 	const n = rows.length;
 	const sold = new Set(rows.filter(x => want && String(x.key).startsWith('s|')).map(x => x.item));
 	if (rows.every(x => /^[su]\|/.test(String(x.key)))) {
