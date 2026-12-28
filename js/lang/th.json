@@ -6508,5 +6508,6 @@
 	"On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.": "บนเส้นทางที่คุณวางเอง กำหนดการค้าของแต่ละเกาะและจำนวนครั้งได้ ระวางจะแสดงหลังทุกจุดแวะที่มีสินค้าเข้าออก และจุดแวะที่น้ำหนักเกินจะบอกไว้เหนือรายการ",
 	"At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.": "ที่ท่าเรือที่คุณใส่เอง: <i>ฝากหรือรับสินค้าคืน</i> สินค้าที่ฝากไว้แล้วรับคืนทีหลังจะไม่นับในระวางระหว่างนั้น",
 	"Choose your quests in To Get": "เลือกเควสต์ของคุณในหน้า “ของที่ต้องหา”",
-	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "ใต้ <i>วิธีที่คุณยอมใช้</i> ติ๊กเควสต์ที่คุณทำ แผนจะนับเฉพาะเควสต์เหล่านั้น"
+	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "ใต้ <i>วิธีที่คุณยอมใช้</i> ติ๊กเควสต์ที่คุณทำ แผนจะนับเฉพาะเควสต์เหล่านั้น",
+	"Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.": "ระหว่างแล่นเรือ ย้อนกลับครั้งเดียวก็คืนทั้งจุดแวะและของของจุดนั้น เกาะที่ข้ามไปยังคงข้ามอยู่หลังโหลดหน้าใหม่ และจุดแวะที่ติ๊กช้าไม่ทำให้ของเพิ่มหรือหาย คืนทุกอย่างจะเอารางวัลของเควสต์ที่ส่งแล้วกลับไปด้วย"
 }

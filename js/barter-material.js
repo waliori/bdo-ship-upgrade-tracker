@@ -164,9 +164,12 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 		const times = Math.min(x.tries, want, canPay, afford);
 		if (afford < Math.min(x.tries, want, canPay)) dry += Math.min(x.tries, want, canPay) - Math.max(0, times);
 		if (times > 0) budget -= times * cost;
-		if (want > 0 && times < Math.min(x.tries, want)) {
+		// What is not held -- not what the Parley does not pay for, which is
+		// no reason to go and get more of it.
+		const lacks = Math.min(x.tries, want) - Math.min(x.tries, want, canPay);
+		if (lacks > 0) {
 			const m = missing.get(x.give) || { n: 0, islands: [] };
-			m.n += (Math.min(x.tries, want) - times) * x.giveN;
+			m.n += lacks * x.giveN;
 			m.islands.push(place(x));
 			missing.set(x.give, m);
 		}
@@ -211,10 +214,12 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 	let weight = weightHeld(heldMax);
 	const weightStart = weight;
 	let peak = weight;
-	const slotLim = Math.max(slotCap, slotsHeld(heldMax));
+	// Slots already past the hold's stay as they are until they are freed; once
+	// they are, they are not filled past it again.
+	const slotLim = () => Math.max(slotCap, slotsHeld(heldMax));
 	// Whether the gives `nds` find slots beside what is aboard.
 	const slotsFor = nds => { const m = new Map(heldMax); for (const nd of nds) m.set(nd.give, (m.get(nd.give) || 0) + nd.n); return slotsHeld(m); };
-	const fitsSlots = nds => slotsFor(nds) <= slotLim;
+	const fitsSlots = nds => slotsFor(nds) <= slotLim();
 	let slotsPeak = slotsHeld(heldMax);
 	// Where the ship is: the start harbour, or -- a run taken up again at
 	// sea -- the island it stopped at, with what is aboard.
@@ -326,7 +331,7 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 			const byWeight = each > 0 && nds.length === 1 ? Math.floor((limit - weight) / each + 1e-9) : 0;
 			// As many attempts as find slots, too: a slot a unit, so an
 			// attempt's gives take giveN of them when they do not stack.
-			const fit = byWeight > 0 ? Math.min(byWeight, Math.floor(slotFit(isle.give, byWeight * isle.giveN, heldMax.get(isle.give) || 0, slotsHeld(heldMax), slotLim) / isle.giveN + 1e-9)) : 0;
+			const fit = byWeight > 0 ? Math.min(byWeight, Math.floor(slotFit(isle.give, byWeight * isle.giveN, heldMax.get(isle.give) || 0, slotsHeld(heldMax), slotLim()) / isle.giveN + 1e-9)) : 0;
 			if (fit >= 1) {
 				const cut = (isle.times - fit) * isle.giveN;
 				isle.times = fit;

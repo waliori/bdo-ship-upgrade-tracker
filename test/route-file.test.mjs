@@ -61,3 +61,26 @@ test('a file from before 1.7.4 gives the sailor back their own stops', async () 
 	R.importRoute(JSON.stringify({ kind: 'barter-route', stops: [{ npc: [...npcById.keys()][0] }], calls: [{ ...call, name: 'Croix', leaves: [] }, { ...call, name: 'Dario', leaves: [{ item: '[Level 4] Panacea', n: 2 }] }] }));
 	assert.deepEqual(mv.runStash.map(c => c.own), [true, false]);
 });
+
+test('a route file with nonsense in it is bounded, and one stop past sixty is said to be dropped', async () => {
+	const R = await import('../js/map/route.js');
+	const { mv } = await import('../js/map/state.js');
+	const { reverseMapRoute } = await import('../js/map/actions.js');
+	const { npcById } = await import('../js/barter_npcs.js');
+	const ids = [...npcById.keys()];
+	const trade = { give: '[Level 1] Naval Ration', giveText: '1', item: '[Level 2] Big Stone Slab', recvText: '2', recv: -5, giveN: -1e30, times: 1e300 };
+	R.importRoute(JSON.stringify({ kind: 'barter-route', stops: [{ npc: ids[0], trade }], calls: [null, { after: 0, name: 'W', x: 1, y: 1, leaves: [null] }] }));
+	assert.deepEqual([mv.runTrades[ids[0]].recv, mv.runTrades[ids[0]].giveN, mv.runTrades[ids[0]].times], [1, 1, 999]);
+	assert.equal(mv.runStash.length, 1);
+	const r = R.importRoute(JSON.stringify({ kind: 'barter-route', stops: ids.slice(0, 70).map(npc => ({ npc })) }));
+	assert.deepEqual([r.stops, r.dropped], [60, 10]);
+	// Two stops of the sailor's own between the same islands turn round too.
+	const own = name => [1, name, 'Velia', 1, 1, [], 0, 0, [], 'own', []];
+	mv.stops = ids.slice(0, 2);
+	mv.runStash = R.readStash([own('First'), own('Second')]);
+	const doc = globalThis.document;
+	globalThis.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+	reverseMapRoute();
+	globalThis.document = doc;
+	assert.deepEqual(mv.runStash.map(c => c.name), ['Second', 'First']);
+});

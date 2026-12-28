@@ -429,6 +429,15 @@ const holdEmpty = d => !Object.keys(d.delta).length && !d.moves.length;
 export function tripAsSailed(plan, on, from) {
 	return store.readingAsWas(on.applied, () => tripOf(plan, on, from));
 }
+/** The goods the ticked stops hand over that a stop before them, not ticked
+ *  yet, is still to pay; and what of a write finds nothing to take. */
+function shortOn(plan, on) {
+	const is = (s, k) => ticked(on.done, s, k, plan.stops);
+	const lastAt = plan.stops.reduce((m, s, k) => (is(s, k) ? k : m), -1);
+	const owing = new Set(plan.stops.filter((s, k) => k < lastAt && s.npcId && s.times > 0 && !is(s, k) && !(on.skipped || []).includes(stopKey(s, k, plan.stops))).map(s => sevenOf(s, on)));
+	return { of: item => owing.has(item), delta: {}, moves: [] };
+}
+const sameHold = (a, b) => holdEmpty(holdDiff({ delta: a.delta, moves: a.moves }, b));
 export function syncHold() {
 	const on = V.sail;
 	if (!on || !Array.isArray(on.done)) return;
@@ -439,14 +448,33 @@ export function syncHold() {
 	const want = { delta: trip.delta, moves: netMoves(trip.moves) };
 	const was = on.applied || NO_HOLD;
 	const step = holdDiff(want, was);
-	if (holdEmpty(step)) return;
+	// Nothing new, or only what the last write could not make: asked again at
+	// every press it would fill the history with entries that move nothing.
+	if (holdEmpty(step) || (on.left && sameHold(step, on.left))) return;
 	// Named after the stop the press was made at, when it was one.
 	const last = plan.stops.map((s, k) => (ticked(on.done, s, k, plan.stops) ? s : null)).filter(Boolean).pop();
 	const more = on.done.length > (on.appliedN || 0);
 	const label = more && last ? T('Traded at {place}: the hold', { place: stopNames(last).place }) : T('The hold follows the run’s ticks');
-	on.applied = want;
+	// A stop ticked before one that pays the goods it hands over: what is not
+	// aboard yet waits for that stop's tick. Taken as done, the goods came off
+	// a storage ashore, or off nothing, and stayed aboard for good (2026-12-28).
+	const short = shortOn(plan, on);
 	on.appliedN = on.done.length;
-	store.applyTrip({ delta: step.delta, moves: step.moves, at: intoHold, label });
+	// The run in the same change as the hold, so that one Undo takes back the
+	// tick with its goods: the goods alone went back, the stop stayed ticked,
+	// and Record then wrote nothing for it.
+	const writing = V.writing;
+	V.writing = true;
+	try {
+		store.applyTrip({ delta: step.delta, moves: step.moves, at: intoHold, label, short, profile: () => {
+			const left = { delta: short.delta, moves: short.moves };
+			on.left = holdEmpty(left) ? null : left;
+			on.applied = on.left ? mergeApplied(want, holdDiff(NO_HOLD, left)) : want;
+			return { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } };
+		}, viewKeys: { [VIEW_NS]: ['done', 'applied', 'left', 'appliedN', 'lastTick', 'lastAt', 'seen', 'got', 'did', 'kept', 'skipped'].map(k => `sail.${k}`) } });
+	} finally {
+		V.writing = writing;
+	}
 }
 /**
  * The goods aboard as the Inventory has them: trade goods in the hold,
@@ -493,6 +521,15 @@ export function stopEffects(plan, on) {
 	});
 }
 
+/** Quests handed in along the run, noted on it: "Put everything back" says
+ *  nothing was done in game, and takes their rewards back too. */
+export function claimOn(on, list, label) {
+	const entries = list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) }));
+	on.claimed = [...(on.claimed || []), ...entries];
+	persist();
+	return store.claimQuests(entries, label);
+}
+
 /** Every tick's write taken back: the hold as it cast off. */
 export function unsyncHold(on) {
 	if (!on || !on.applied) return;
@@ -515,17 +552,32 @@ export function unsyncHold(on) {
 export function abandonRun(mode = 'back') {
 	const on = V.sail;
 	if (!on) return null;
-	noteProgress(on, V.shownPlan || planOfSail(on), { dropped: mode });
+	noteProgress(on, planOfSail(on) || V.shownPlan, { dropped: mode });
 	if (V.writeTimer) { clearTimeout(V.writeTimer); V.writeTimer = null; }
 	let back = { delta: {}, moves: [] };
 	if (mode === 'back') {
 		back = mergeApplied(on.applied ? holdDiff(NO_HOLD, on.applied) : back, on.packLog ? holdDiff(NO_HOLD, on.packLog) : back);
 	}
+	// The rewards of the quests handed in on the way, but one put back since.
+	const quests = {};
+	if (mode === 'back') {
+		const done = { ...(store.getProfile('questsDone', {}) || {}) }, tally = { ...(store.getProfile('tally', {}) || {}) }, delta = {};
+		const count = { ...(tally.quests || {}) };
+		for (const c of on.claimed || []) {
+			if (done[c.id] !== c.key) continue;
+			delete done[c.id];
+			if (count[c.id] > 1) count[c.id]--; else delete count[c.id];
+			for (const [item, n] of Object.entries(c.delta || {})) delta[item] = (delta[item] || 0) - Number(n);
+			quests.questsDone = done;
+			quests.tally = { ...tally, quests: count };
+		}
+		back = mergeApplied(back, { delta, moves: [] });
+	}
 	V.sail = null;
 	V.writing = true;
 	try {
 		const views = { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() };
-		store.applyTrip({ delta: back.delta, moves: back.moves, at: intoHold, profile: { views }, viewKeys: { [VIEW_NS]: ['sail'] },
+		store.applyTrip({ delta: back.delta, moves: back.moves, at: intoHold, profile: { ...quests, views }, viewKeys: { [VIEW_NS]: ['sail'] },
 			label: mode === 'back' ? T('The run dropped: everything put back') : T('The run dropped: what was traded kept') });
 	} finally {
 		V.writing = false;
@@ -549,7 +601,7 @@ export function noteProgress(on, plan, extra = {}) {
 	if (!on || !on.study) return;
 	const send = () => {
 		progressTimer = null;
-		noteSailed(on.study, { at: Date.now(), partial: true, timer: timerNow(), done: on.done.length, ticks: [...on.done], all: plan ? plan.stops.length : null, skipped: [...(V.skipped || [])], planned: plan ? { net: plan.net, hours: plan.hours, trades: plan.trades, parley: plan.parleyUsed, stops: plan.stops.length } : null, shown: on.stops || [], ...extra });
+		noteSailed(on.study, { at: Date.now(), partial: true, timer: timerNow(), done: on.done.length, ticks: [...on.done], all: plan ? plan.stops.length : null, skipped: [...(on.skipped || [])], planned: plan ? { net: plan.net, hours: plan.hours, trades: plan.trades, parley: plan.parleyUsed, stops: plan.stops.length } : null, shown: on.stops || [], ...extra });
 	};
 	if (extra.dropped) send();
 	else progressTimer = setTimeout(send, 3000);
@@ -588,7 +640,7 @@ export function markDone(on, k) {
 	const stop = plan.stops[at];
 	const list = ((stop && stop.quests) || []).filter(handsIn).map(x => x.q).filter(q => !questDone(q) && rewardOf(q));
 	if (list.length) {
-		store.claimQuests(list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) })), T('Handed in {what} at {where}', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }), where: stop.place ? stop.place.name : stop.wharf ? stop.wharf.at : isleOf(npcById.get(stop.npcId)) }));
+		claimOn(on, list, T('Handed in {what} at {where}', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }), where: stop.place ? stop.place.name : stop.wharf ? stop.wharf.at : isleOf(npcById.get(stop.npcId)) }));
 		toast(T('{what} handed in — the rewards are in the bags', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }) }), true);
 	}
 }
@@ -710,7 +762,7 @@ export function planOfSail(on) {
 				const n = Math.max(0, Math.floor((plan * s.giveN - lacks(aboard, s.give)) / Math.max(1, s.giveN) + 1e-9));
 				if (n < s.times) { s.planned = plan; s.parley = s.times > 0 ? s.parley * n / s.times : 0; s.times = n; }
 			}
-			const n = !isTicked && V.skipped && V.skipped.has(stopKey(s, k, stops)) ? 0 : s.times;
+			const n = !isTicked && (on.skipped || []).includes(stopKey(s, k, stops)) ? 0 : s.times;
 			// Traded more often than the run said, the goods for it were
 			// aboard past the count: nobody ahead is short for it.
 			if (trade) { const d = (plan - n) * s.giveN; move(aboard, s.give, d >= 0 ? d : Math.max(d, -Math.max(0, aboard.get(s.give) || 0))); }
@@ -982,7 +1034,7 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 		stops: on.done.length, goal: on.goal || V.goal, item: on.goal ? on.item || '' : V.goal === 'material' ? itemNow() || '' : '',
 		load: moved(-1, SILVER), got: moved(1, SILVER), layout: on.layout !== undefined ? on.layout : (boardNow().combo || {}).id || '',
 		time: on.time || '', port: from ? from.name : '', chains: (on.chains || []).map(c => c.name).slice(0, 12), stops_: stopsLog,
-		...(() => { const isles = []; let done = 0; plan.stops.forEach((s, k) => { if (ticked(on.done, s, k, plan.stops)) done++; if (s.npcId && Number.isFinite(s.chain)) (isles[s.chain] = isles[s.chain] || []).push(s.npcId); }); return done < plan.stops.length ? { cont: { ids: V.routes.ids.slice(0, 20), isles: isles.filter(Boolean), done, all: plan.stops.length } } : {}; })()
+		...(() => { const isles = []; let done = 0; plan.stops.forEach((s, k) => { if (ticked(on.done, s, k, plan.stops)) done++; if (s.npcId && Number.isFinite(s.chain)) (isles[s.chain] = isles[s.chain] || []).push(s.npcId); }); return done < plan.stops.length ? { cont: { ids: on.key === sailKey() ? V.routes.ids.slice(0, 20) : [], isles: isles.filter(Boolean), done, all: plan.stops.length } } : {}; })()
 	}];
 	// What the islands were seen to pay goes into the record, so the
 	// counting can follow the sailor's own runs.
@@ -1080,7 +1132,7 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	V.writing = true;
 	let entry;
 	try {
-		entry = store.applyTrip({ delta: rest.delta, moves: rest.moves, at: intoHold, profile: { runs, ratios, sevens, tally, ...counted, ...spentOf, questProgress: Object.keys(progress).length ? progress : null, questsDone: Object.keys(questsDone).length ? questsDone : null, ...views }, viewKeys, label: `${on.done.length === 1 ? T('Sailed a run: {n} stop', { n: on.done.length }) : T('Sailed a run: {n} stops', { n: on.done.length })}${trip.silver ? `, ${T('{silver} sold', { silver: FC(trip.silver) })}` : ''}` });
+		entry = store.applyTrip({ delta: rest.delta, moves: rest.moves, at: intoHold, short: shortOn(plan, on), profile: { runs, ratios, sevens, tally, ...counted, ...spentOf, questProgress: Object.keys(progress).length ? progress : null, questsDone: Object.keys(questsDone).length ? questsDone : null, ...views }, viewKeys, label: `${on.done.length === 1 ? T('Sailed a run: {n} stop', { n: on.done.length }) : T('Sailed a run: {n} stops', { n: on.done.length })}${trip.silver ? `, ${T('{silver} sold', { silver: FC(trip.silver) })}` : ''}` });
 	} finally {
 		V.writing = false;
 	}
@@ -1093,8 +1145,7 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	V.lastTrip = { entry: entry && entry.t, applied, goal: on.goal || V.goal, stops: on.done.length, trades: Math.round(trip.trades), silver: trip.silver, spent: trip.spent || 0, net: trip.silver - (trip.spent || 0), coins: Math.round(trip.delta[COIN] || 0), parley: parleySpent, vouchers: drawn, gave: moved(-1, SILVER), got: moved(1, SILVER) };
 	setStep('results');
 	V.cursor = null;
-	const skipped = [...(V.skipped || [])];
-	V.skipped = new Set();
+	const skipped = [...(on.skipped || [])];
 	V.packed = new Set();
 	// The run as it went, under the study of the plan it sailed: what the
 	// plan promised beside what the day gave, stop by stop and by the clock,

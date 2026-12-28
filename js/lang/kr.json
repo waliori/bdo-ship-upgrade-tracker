@@ -6508,5 +6508,6 @@
 	"On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.": "직접 짠 항로에서는 섬마다 거래와 횟수를 정할 수 있습니다. 물품이 움직이는 정박지마다 이후 적재량이 나오고, 과적이 되는 정박지는 목록 위에 표시됩니다.",
 	"At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.": "직접 넣은 부두에서는 <i>물품 두기 또는 찾기</i>를 쓸 수 있습니다. 한 곳에 두고 나중에 찾는 물품은 그 사이 적재량에 세지 않습니다.",
 	"Choose your quests in To Get": "‘필요한 것’에서 의뢰 고르기",
-	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "<i>쓸 용의가 있는 방법</i> 아래에서 수행할 의뢰에 체크하세요. 계획은 그것만 셉니다."
+	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "<i>쓸 용의가 있는 방법</i> 아래에서 수행할 의뢰에 체크하세요. 계획은 그것만 셉니다.",
+	"Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.": "항해 중 되돌리기 한 번이면 기항지와 그 물품이 함께 되돌아가고, 지나친 섬은 새로고침 뒤에도 지나친 그대로이며, 늦게 체크한 기항지가 물품을 만들거나 잃지 않습니다. 모두 되돌리기는 완료한 의뢰의 보상도 되돌립니다."
 }

@@ -6508,5 +6508,6 @@
 	"On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.": "在你自己規劃的航線上，可以設定每座島的交易和次數。每個有貨物進出的站之後都會顯示船艙，超載的站會列在清單上方。",
 	"At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.": "在你自己加的碼頭：<i>留下或取回貨物</i>。在一站留下、之後一站取回的貨物，中間不算在船艙裡。",
 	"Choose your quests in To Get": "在「必需品」中選擇你的任務",
-	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "在 <i>你願意使用的方式</i> 下，勾選你要跑的任務。計劃只計算這些。"
+	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "在 <i>你願意使用的方式</i> 下，勾選你要跑的任務。計劃只計算這些。",
+	"Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.": "航行中，一次復原會把停靠點連同貨物一起撤回；跳過的島嶼重新整理後仍是跳過；補勾的停靠點不會憑空多出或遺失貨物。「全部放回」也會收回已交任務的獎勵。"
 }

@@ -150,7 +150,8 @@ export const RELEASES = [
 				title: TT('Runs'),
 				points: [
 					TT('Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.'),
-					TT('Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.')
+					TT('Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.'),
+					TT('Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.')
 				]
 			},
 			{

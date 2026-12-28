@@ -98,7 +98,12 @@ export function instanceOf(opts) {
 		};
 	}
 	const floors = {};
-	for (const name of names) { const f = floorOf(name, orders); if (f > 0) floors[name] = f; }
+	// A floor is about everything the sailor holds, wherever it lies (chainRun's
+	// `owned`): what is in neither the hold nor the harbour counts towards it.
+	// Laid from the hold alone, the wharf step's route kept the few goods just
+	// ticked aboard, 1,800 more ashore, and dropped their trades (2026-12-28).
+	const away = name => (opts.owned ? Math.max(0, (opts.owned[name] || 0) - (stock[name] || 0) - (dock[name] || 0)) : 0);
+	for (const name of names) { const f = floorOf(name, orders) - away(name); if (f > 0) floors[name] = f; }
 
 	// Home: the start harbour's storage when it has one, else the storage
 	// nearest it. The dock goods are the start harbour's, loaded at the start.
@@ -623,11 +628,11 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		else if (e && e.why === 'slots') cut.push({ ...base, why: 'slots', used: e.slotsUsed ?? I.vehicle.slots, slots: I.vehicle.slots, need: 1 });
 		else if (e && e.why === 'over') cut.push({ ...base, why: 'over', over: Math.round((e.W || 0) - I.vehicle.Wfree) });
 		else if (e && e.why === 'parley') cut.push({ ...base, why: 'parley' });
-		else if (e && e.why === 'floor') cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: I.initial.floors[at.give] || 0, owned: 0, want: at.giveN });
+		else if (e && e.why === 'floor') cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: floorOf(at.give, orders), owned: heldAll(at.give) + floorOf(at.give, orders) - (I.initial.floors[at.give] || 0), want: at.giveN });
 		else if (land && G[at.give] && G[at.give].cap !== null && !fromPile) cut.push({ ...base, why: 'market', good: at.give, want: at.giveN, listed: G[at.give].cap, held: land ? 0 : 0 });
 		// A floor that keeps every one held: the run never sails to the
 		// island, so the simulator logs no visit to say so (ccjmne, #18).
-		else if (!land && floorKeeps(at.give)) cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: I.initial.floors[at.give], owned: heldAll(at.give), want: at.giveN });
+		else if (!land && floorKeeps(at.give)) cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: floorOf(at.give, orders), owned: heldAll(at.give) + floorOf(at.give, orders) - I.initial.floors[at.give], want: at.giveN });
 		else cut.push({ ...base, why: 'nothing' });
 	});
 
@@ -741,7 +746,7 @@ export function askOf(opts0 = {}) {
 	const { I } = instanceOf(opts);
 	indexOf(I);
 	const ids = chosen.map(c => c.id).sort().join('|'), day = dayOf(I);
-	const key = JSON.stringify([ids, day, I.initial.hold, homeOf(I).storage, I.start, I.supplies || null, opts0.skipIsles || [], opts.nudge || {}, opts.tripOrder || [], opts.byHand ? 1 : 0, opts.effort ?? 2, opts.session || 0, (opts.orders || PLAIN_ORDERS).way, opts.prices || {}, [...(opts.land || [])]]);
+	const key = JSON.stringify([ids, day, I.initial.hold, homeOf(I).storage, I.start, I.supplies || null, opts0.skipIsles || [], opts.nudge || {}, opts.tripOrder || [], opts.byHand ? 1 : 0, opts.effort ?? 2, opts.session || 0, (opts.orders || PLAIN_ORDERS).way, (opts.orders || PLAIN_ORDERS).landFrom, opts.prices || {}, [...(opts.land || [])]]);
 	const had = [found.get(ids), opts.byHand && byHand.get(ids)].find(m => m && m.day === day);
 	const big = I.stations.length > LONG && (opts.effort ?? 2) >= 2 && (opts.orders || PLAIN_ORDERS).way !== 'chain';
 	return { key, day, long: big && (!had || asPacked(had.plan, had.hold, I).extra) };
@@ -774,7 +779,9 @@ function edits(I, chains, chosen, plan, run, opts) {
 	// the climbs in, not the order they were ticked in.
 	const chainOf = id => { const st = run.stops.find(x => x.npcId && String(x.npcId) === id); return st ? st.chain : -1; };
 	const lotOf = id => { const k = chainOf(id); return run.lots.findIndex(l => l.includes(k)); };
-	let seq = plan.visits.filter(v => station.has(v.at)).map(v => ({ at: v.at, a: v.a }));
+	// An island called at and dealt nothing is no stop of the run shown: it has
+	// no climb and no trip to be moved with.
+	let seq = plan.visits.filter(v => station.has(v.at) && chainOf(v.at) >= 0).map(v => ({ at: v.at, a: v.a }));
 	if (tripOrder.length && run.lots.length > 1) {
 		const keyOf = lot => lot.map(k => run.order[k].id).sort().join('+');
 		const rank = j => { const i = tripOrder.indexOf(keyOf(run.lots[j])); return i < 0 ? tripOrder.length + j : i; };
@@ -794,7 +801,7 @@ function edits(I, chains, chosen, plan, run, opts) {
 	// Nothing moved -- a stop held back by its own climb, or by its trip --
 	// is the plan as it was, not one laid again (2026-11-19: a coin day's
 	// first stop pressed down cut four climbs and emptied the run).
-	const was = plan.visits.filter(v => station.has(v.at)).map(v => v.at);
+	const was = plan.visits.filter(v => station.has(v.at) && chainOf(v.at) >= 0).map(v => v.at);
 	if (seq.every((v, i) => v.at === was[i])) return plan;
 	// Laid again two ways, the better kept: from the order alone -- the
 	// attempts the old order asked for need not suit the new one, and held
@@ -812,7 +819,7 @@ function edits(I, chains, chosen, plan, run, opts) {
 	});
 	const bare = finish(I, seq.map(v => ({ at: v.at })), 0, { must }).plan;
 	const held = finish(I, seq, 0, { calls, must }).plan;
-	return better(rankOf(I, held, must), rankOf(I, bare, must)) ? held : bare;
+	return trimLoads(I, better(rankOf(I, held, must), rankOf(I, bare, must)) ? held : bare);
 }
 // A plan judged in steps, each only between plans the step before finds
 // alike: what it earns (a climb's top it misses and a starved leg costing
@@ -864,7 +871,8 @@ function handPlan(I, chains, how) {
 	const kept = roundOf(I, search(I, { mu: 0, ties: true, timeMs: Infinity, most: WORK, seed: how.seed, pool: chains, fixed: true, warm: { seq: start.visits, calls: start.calls } }), chains);
 	return shortOf(I, better(rankOf(I, kept.plan, must), rankOf(I, fresh.plan, must)) ? kept : fresh, chains);
 }
-// The day it was found for -- the board, the hold, the rations, everything
+// The day it was found for -- the board, the Parley each island takes, what
+// a good sells for, the minutes a stop takes, the hold, the rations, everything
 // but the chains -- with the goods aboard and the goods in the home
 // storage counted together: ticking the start's goods aboard moves them
 // from one to the other, and the plan is the same plan after it.
@@ -882,7 +890,7 @@ const goodsOf = I => {
 // which differs between the search's day and the page's, and the same day read
 // as another threw the found plan away at every tick (2026-11-03).
 const sortedKeys = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
-const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.m]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), goodsOf(I), I.initial.floors, I.depots.filter(d => d !== homeOf(I)).map(d => d.storage), I.vehicle, I.budgets, I.rules, I.quests || null], sortedKeys);
+const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.m, s.c, I.goods[s.in].p, I.goods[s.out].p]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), goodsOf(I), I.initial.floors, I.depots.filter(d => d !== homeOf(I)).map(d => d.storage), I.vehicle, I.budgets, I.rules, I.service, I.quests || null], sortedKeys);
 // The found plan for the day as it is now: what was to be loaded at the
 // start and is aboard already is not loaded again, nor at a later call.
 // `extra` says goods went aboard past the start's load: the plan was not
@@ -992,8 +1000,16 @@ export function seek(I, pool, seed, { light = false } = {}) {
 		others.push(bare);
 		if (others.length > 1) others.push(asWhole(bare));
 	}
-	for (const J of others) { const b = go(J); if (better(b.rank, a.rank)) a = b; }
-	return { ...a, best: roundQuests(I, a.best, { pool, wide: true }) };
+	// The best found with the bag and the best found without it, apart: which
+	// is better shows once the climbs are laid as they are sailed (newPropose).
+	let spare = null;
+	for (const J of others) {
+		const b = go(J);
+		if (I.vehicle.bag && !J.vehicle.bag && (!spare || better(b.rank, spare.rank))) spare = b;
+		if (better(b.rank, a.rank)) a = b;
+	}
+	const round = x => roundQuests(I, x.best, { pool, wide: true });
+	return { ...a, best: round(a), ...(spare && spare !== a ? { spare: round(spare) } : {}) };
 }
 
 export function newPropose(opts0, all0, { seed = 1, session = 0, light = false } = {}) {
@@ -1016,46 +1032,62 @@ export function newPropose(opts0, all0, { seed = 1, session = 0, light = false }
 		const pool = chainsOf(I);
 		// Two rounds of the price of time: a third found nothing more on the
 		// real boards and cost as much again.
-		const { best, rate, trace: steps } = seek(I, pool, seed, { light });
+		const { best: first, spare, rate, trace: steps } = seek(I, pool, seed, { light });
 		trace = steps;
-		const plan = best.plan;
-		const r = simulate(I, planPolicy(plan), { mode: 'robust' });
-		const dealt = new Set(r.log.filter(e => e.kind === 'station' && e.a > 0).map(e => e.at));
-		const picked = [];
-		const covered = new Set();
-		for (const c of [...all].sort((a, b) => b.rungs.length - a.rungs.length)) {
-			const ids = c.rungs.map(x => String(x.npcId));
-			if (!ids.every(id => dealt.has(id)) || ids.every(id => covered.has(id))) continue;
-			picked.push(c);
-			for (const id of ids) covered.add(id);
-		}
-		// An island dealt at whose climb stops short of the top: that climb cut
-		// at the last island it reaches, ticked as a short trip's are.
-		for (const id of dealt) {
-			if (covered.has(id)) continue;
-			let cut = null;
-			for (const c of all) {
+		const way = (opts.orders || PLAIN_ORDERS).way;
+		// The climbs a plan found is ticked as, and the plan laid on them alone.
+		const layOf = best => {
+			const plan = best.plan;
+			const r = simulate(I, planPolicy(plan), { mode: 'robust' });
+			const dealt = new Set(r.log.filter(e => e.kind === 'station' && e.a > 0).map(e => e.at));
+			const picked = [];
+			const covered = new Set();
+			for (const c of [...all].sort((a, b) => b.rungs.length - a.rungs.length)) {
 				const ids = c.rungs.map(x => String(x.npcId));
-				let k = -1;
-				while (k + 1 < ids.length && dealt.has(ids[k + 1])) k++;
-				if (k >= ids.indexOf(id) && ids.indexOf(id) >= 0 && (!cut || k > cut.k)) cut = { c, k };
+				if (!ids.every(id => dealt.has(id)) || ids.every(id => covered.has(id))) continue;
+				picked.push(c);
+				for (const id of ids) covered.add(id);
 			}
-			if (!cut) continue;
-			picked.push(cutAt(cut.c, cut.k));
-			for (const x of cut.c.rungs.slice(0, cut.k + 1)) covered.add(String(x.npcId));
-		}
-		if (!picked.length) return { proposals: [], best: null, partial: false };
-		// The plan laid again on the picked climbs alone: an island it dealt at
-		// whose climb it left short of the top belongs to no climb a sailor can
-		// tick, and the goods loaded for it went straight back ashore at the
-		// first call (2026-10-07). Same islands, same order, same calls.
-		const atPick = instanceOf({ ...opts, chosen: picked }).I;
-		const on = new Set(atPick.stations.map(s => s.id));
-		const lay = { ...atPick, rules: { ...atPick.rules, hours: I.rules.hours } };
-		const kept = (opts.orders || PLAIN_ORDERS).way === 'chain'
-			? { plan: planFor(lay, instanceOf({ ...opts, chosen: picked }).chains, { seed, session, way: 'chain' }) }
-			: finish(lay, best.seq.filter(v => on.has(v.at)), 0, { calls: (best.calls || []).filter(c => on.has(c.before)) });
-		kept.plan = (opts.orders || PLAIN_ORDERS).way === 'chain' ? trimLoads(lay, kept.plan) : laidShort(lay, kept.plan, [], WORKER);
+			// An island dealt at whose climb stops short of the top: that climb cut
+			// at the last island it reaches, ticked as a short trip's are.
+			for (const id of dealt) {
+				if (covered.has(id)) continue;
+				let cut = null;
+				for (const c of all) {
+					const ids = c.rungs.map(x => String(x.npcId));
+					let k = -1;
+					while (k + 1 < ids.length && dealt.has(ids[k + 1])) k++;
+					if (k >= ids.indexOf(id) && ids.indexOf(id) >= 0 && (!cut || k > cut.k)) cut = { c, k };
+				}
+				if (!cut) continue;
+				picked.push(cutAt(cut.c, cut.k));
+				for (const x of cut.c.rungs.slice(0, cut.k + 1)) covered.add(String(x.npcId));
+			}
+			if (!picked.length) return null;
+			// The plan laid again on the picked climbs alone: an island it dealt at
+			// whose climb it left short of the top belongs to no climb a sailor can
+			// tick, and the goods loaded for it went straight back ashore at the
+			// first call (2026-10-07). Same islands, same order, same calls.
+			const atPick = instanceOf({ ...opts, chosen: picked }).I;
+			const on = new Set(atPick.stations.map(s => s.id));
+			const lay = { ...atPick, rules: { ...atPick.rules, hours: I.rules.hours } };
+			// Laid with the bag and as if there were none, the better kept: a bag
+			// can be left empty, so it never costs coins or hours (2026-12-28: 240
+			// coins without one, 120 with).
+			const { bag, ...vehicle } = lay.vehicle;
+			const calls = (best.calls || []).filter(c => on.has(c.before));
+			const kept = (bag ? [lay, { ...lay, vehicle }] : [lay]).map(J => {
+				const x = way === 'chain'
+					? { plan: planFor(J, instanceOf({ ...opts, chosen: picked }).chains, { seed, session, way }) }
+					: finish(J, best.seq.filter(v => on.has(v.at)), 0, { calls: J === lay ? calls : calls.map(({ fromBag, ...c }) => c) });
+				x.plan = way === 'chain' ? trimLoads(J, x.plan) : laidShort(J, x.plan, [], WORKER);
+				return { calls: x.calls, plan: x.plan, rank: rankOf(lay, x.plan, []) };
+			}).reduce((a, b) => (better(b.rank, a.rank) ? b : a));
+			return { best, plan, picked, atPick, lay, kept };
+		};
+		const laid = [first, ...(spare ? [spare] : [])].map(layOf).filter(Boolean);
+		if (!laid.length) return { proposals: [], best: null, partial: false };
+		const { best, plan, picked, atPick, lay, kept } = laid.reduce((a, b) => (better(b.kept.rank, a.kept.rank) ? b : a));
 		const memo = { ids: picked.map(c => c.id).sort().join('|'), plan: kept.plan, calls: kept.calls || [], day: dayOf(atPick), hold: { ...atPick.initial.hold } };
 		keep(memo.ids, memo);
 		const run = solveRun({ ...opts, chosen: picked });

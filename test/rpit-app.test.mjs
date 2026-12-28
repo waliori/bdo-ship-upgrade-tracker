@@ -16,7 +16,7 @@ import { chains } from '../js/barter-chains.js';
 import { boardData } from '../js/barter-board.js';
 import { PLAIN_ORDERS } from '../js/barter-orders.js';
 import { useGame } from '../js/barter-layouts.js';
-import { solveRun } from '../js/barter-solve.js';
+import { solveRun, askOf, newPropose } from '../js/barter-solve.js';
 
 const barterData = JSON.parse(await readFile(new URL('../js/all_barter.json', import.meta.url), 'utf8'));
 const combos = useGame(await import('../js/barter_game.js')).combos;
@@ -376,5 +376,52 @@ test('a run ends at its wharf with nothing of it left in the hold: shortened, it
 		const last = best.run.stops[best.run.stops.length - 1];
 		assert.ok(last.wharf, `layout ${layout} ends at ${last.npc}`);
 		assert.deepEqual(best.run.kept.map(k => k.item), [], `layout ${layout}`);
+	}
+});
+
+test('a floor counts what is held in every storage, as the wharf step lays its route from the hold alone', () => {
+	// Every row ticked but one: the route is laid with no harbour to load
+	// from, and everything else the sailor owns is still theirs.
+	const aboard = { '[Level 4] Old Chest with Gold Coins': 6 };
+	const one = chains(d34, aboard, {}).filter(c => c.item === '[Level 4] Old Chest with Gold Coins' && c.from !== 'land').slice(0, 1);
+	const opts = { ...base, chosen: one, stock: aboard, dock: {}, orders: { ...base.orders, floors: { 4: 20 } } };
+	assert.equal(isles(solveRun(opts)).length, 0, 'six held, twenty kept: nothing to trade');
+	const rich = solveRun({ ...opts, owned: { '[Level 4] Old Chest with Gold Coins': 300 } });
+	assert.ok(isles(rich).length > 0, 'three hundred held, twenty kept: the six aboard are traded');
+});
+
+test('the key a laying is kept by changes with everything the laying depends on', () => {
+	const key = o => askOf({ ...base, byHand: true, ...o }).key, was = key({});
+	assert.equal(key({}), was);
+	assert.notEqual(key({ orders: { ...base.orders, sell: 5 } }), was, 'what a wharf sells');
+	assert.notEqual(key({ orders: { ...base.orders, pause: { isle: 600, call: 600 } } }), was, 'the minutes a stop takes');
+	assert.notEqual(key({ parley: { ...base.parley, rate: 0.9 } }), was, 'the Parley each island takes');
+	assert.notEqual(key({ orders: { ...base.orders, landFrom: 'stock' } }), was, 'where the land goods come from');
+	// The order the chains were ticked in is not a difference: the plan the
+	// search found would be thrown away at every tick.
+	assert.equal(key({ chosen: chosen.slice().reverse() }).replace(/^.*?"\[\[/, ''), was.replace(/^.*?"\[\[/, ''));
+});
+
+test('the floor that stops a climb is said with what is really held', () => {
+	const good = '[Level 4] Old Chest with Gold Coins', one = all.filter(c => c.item === good).slice(0, 1);
+	const run = solveRun({ ...base, chosen: one, stock: {}, dock: { [good]: 10 }, orders: { ...base.orders, floors: { 4: 10 } } });
+	const cut = run.cut.find(c => c.why === 'floor');
+	assert.ok(cut);
+	assert.deepEqual([cut.floor, cut.owned], [10, 10]);
+});
+
+test('trips are moved on a run that calls at an island it deals nothing at', () => {
+	for (const bar of [30000, 60000, 120000, 240000]) {
+		const o = { ...base, parley: { ...base.parley, bar } }, run = solveRun(o);
+		const keys = run.lots.map(l => l.map(k => run.order[k].id).sort().join('+')).reverse();
+		assert.doesNotThrow(() => solveRun({ ...o, tripOrder: keys }));
+	}
+});
+
+test('a bag never costs a day its earnings', () => {
+	for (const way of ['chain', 'sea']) {
+		const o = { ...base, orders: { ...base.orders, way } };
+		const without = newPropose(o, chosen).best, withBag = newPropose({ ...o, bag: { free: 6900, slots: 42 } }, chosen).best;
+		assert.ok(withBag.value >= without.value * 0.998, `${way}: ${withBag.value} < ${without.value}`);
 	}
 });

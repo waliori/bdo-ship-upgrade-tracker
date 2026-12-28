@@ -168,7 +168,7 @@ export function routeHTML(marks) {
 	// as long as the deck allows.
 	const hold = `<div><div class="summary-k">${T('Hold')}</div><div class="summary-v">${F(me.hold.limit)} LT</div>
 				<div class="summary-sub">${T('the limit, as fitted')}${me.hold.aboard ? ` · ${T('{lt} of it {what}', { lt: F(me.hold.aboard), what: said(aboardWhat(me.hold)) })}` : ''} · ${T('{n} of Lv4–5', { n: Math.min(me.hold.slots ?? Infinity, Math.floor(me.hold.free / GOODS[5].weight)) })} · ${T('{n} of Lv6–7 a run', { n: Math.min(me.hold.slots ?? Infinity, Math.floor(me.hold.free / GOODS[6].weight)) })}${Number.isFinite(me.hold.slots) ? ` · ${T('{n} slots', { n: F(me.hold.slots) })}` : ''} · ${T('sails slower to {lt}, by the chart\'s estimate', { lt: F(me.hold.max) })}</div></div>`;
-	const rationsTile = rationsTileHTML(me, rations, legList, lowRow, rRate, rMeasured);
+	const rationsTile = rationsTileHTML(me, rations, legList, lowRow, lowLeg ? lowLeg.k : -1, rRate, rMeasured);
 	const total = pathLength(world);
 	const lastStop = npcById.get(mv.stops[mv.stops.length - 1]);
 	const wharf = lastStop && !mv.returnHome ? nearestWharf(lastStop.x, lastStop.y, 'wharf') : null;
@@ -314,7 +314,7 @@ function rationRate(me = currentShip()) {
  * which it does and the nearest wharf manager to call at, with the
  * detour that costs, and a button that puts the call in.
  */
-function rationsTileHTML(me, plan, legList, lowRow, rate, measured) {
+function rationsTileHTML(me, plan, legList, lowRow, lowK, rate, measured) {
 	if (!legList.length) return '';
 	const aboard = plan.start;
 	const d = rationDrain(me);
@@ -328,12 +328,12 @@ function rationsTileHTML(me, plan, legList, lowRow, rate, measured) {
 		const wharf = nearestWharf(at.x, at.y, 'wharf');
 		// The detour: from the stop to the wharf and on to the next stop,
 		// less the leg that would have been sailed anyway.
-		const nextLeg = legList.find(l => l.k === lowRow.k + 1);
+		const nextLeg = legList.find(l => l.k === lowK + 1);
 		const next = nextLeg ? routeSeq(marksNow())[nextLeg.k] : null;
 		const detour = wharf ? (Math.hypot(wharf.x - at.x, wharf.y - at.y) + (next ? Math.hypot(next.place.x - wharf.x, next.place.y - wharf.y) : 0)) * 0.25 - (nextLeg ? nextLeg.m : 0) : 0;
 		low = `<div class="summary-sub warn">${T('runs low after stop {n}, {place}: under a {pct} % reserve at the slow end of the range', { n: lowRow.n, place: esc(gameName(at.name || at.at)), pct: Math.round(RATION_RESERVE * 100) })}</div>
 			${wharf ? `<div class="summary-sub">${T('nearest wharf manager: {name} at {place}, {dist} off — a detour of about {detour}', { name: esc(gameName(wharf.name)), place: esc(gameName(wharf.at)), dist: esc(fmtDistance(Math.hypot(wharf.x - at.x, wharf.y - at.y) * 0.25)), detour: esc(fmtDistance(Math.max(0, detour))) })}</div>
-			<button class="ghost-btn wide" data-act="map-rations-call" data-k="${lowRow.k}" title="${T('Thread a call at {name} into the run before the pool runs low', { name: esc(gameName(wharf.name)) })}">${T('Put in a rations call after stop {n}', { n: lowRow.n })}</button>` : ''}`;
+			<button class="ghost-btn wide" data-act="map-rations-call" data-k="${lowK}" title="${T('Thread a call at {name} into the run before the pool runs low', { name: esc(gameName(wharf.name)) })}">${T('Put in a rations call after stop {n}', { n: lowRow.n })}</button>` : ''}`;
 	}
 	return `<div>${head}${use}${low}</div>`;
 }
@@ -363,6 +363,8 @@ function heldGoods() {
 
 /** How many of one good are aboard. */
 function aboardOf(name) {
+	// A land good aboard is noted on the ship; in the bags it is to hand too.
+	if (levelOf(name) === null) return store.stockAt(name, '') + store.stockAt(name, store.ABOARD);
 	return aboardStock(store)[name] || 0;
 }
 
@@ -440,9 +442,11 @@ function cargoTile(hold) {
  *  and a good, keyed by the barterer. */
 export function readTrades(rows) {
 	const out = {};
+	// Counts a trade can have: a file edited by hand said 1e300 of them.
+	const count = (n, most) => (Number(n) > 0 ? Math.min(most, Number(n)) : 1);
 	for (const r of Array.isArray(rows) ? rows : []) {
 		if (!Array.isArray(r) || !npcById.has(Number(r[0])) || typeof r[1] !== 'string' || typeof r[3] !== 'string') continue;
-		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: Number(r[5]) || 1, giveN: Number(r[6]) || 1, times: Math.max(1, Number(r[7]) || 1) };
+		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: count(r[5], 1e4), giveN: count(r[6], 1e5), times: Math.max(1, Math.round(count(r[7], 999))) };
 	}
 	return out;
 }
@@ -645,7 +649,7 @@ export function openStashGoods(k) {
 	const set = host.querySelector('[data-goods-set]');
 	if (!set) return;
 	set.addEventListener('click', () => {
-		const read = what => [...host.querySelectorAll(`[data-goods="${what}"]`)].map(i => [i.dataset.item, Number(i.value.replace(',', '.').replace(/[^\d.]/g, '')) || 0]);
+		const read = what => [...host.querySelectorAll(`[data-goods="${what}"]`)].map(i => [i.dataset.item, Math.min(1e6, Number(i.value.replace(/\D/g, '')) || 0)]);
 		const row = stashRowsOf([call])[0];
 		row[5] = read('drops');
 		row[10] = read('takes');
@@ -876,7 +880,8 @@ export function trimRouteToParley() {
 	if (!kept.length || kept.length === mv.stops.length) return;
 	stashRoute();
 	mv.stops = kept;
-	mv.runStash = [];
+	// The sailor's own stops among the islands kept stay; a run's calls go.
+	mv.runStash = mv.runStash.filter(c => c.own && c.i <= kept.length);
 	persist();
 	refreshSide();
 	paintMap();
@@ -1274,14 +1279,20 @@ export function importRoute(text) {
 		else dropped++;
 	}
 	if (!ids.length) throw new Error('None of those stops is on this chart.');
-	if (mv.stops.length && mv.stops.join('.') !== ids.join('.')) stashRoute();
-	mv.stops = ids;
-	mv.runTrades = readTrades(data.stops.filter(s => s && s.trade).map(({ npc, id, trade: t }) => [npc ?? id, t.give, t.giveText, t.item, t.recvText, t.recv, t.giveN, t.times]));
-	mv.runStash = readStash((Array.isArray(data.calls) ? data.calls : [])
-		.map(c => [c.after, c.name, c.at, c.x, c.y, (c.leaves || []).map(d => [d.item, d.n]), c.sells, c.silver, c.quests,
+	// The save keeps sixty stops: the rest would be gone at the next visit.
+	dropped += ids.splice(60).length;
+	// Read whole before anything on the chart is replaced.
+	const goods = list => (Array.isArray(list) ? list : []).filter(Boolean).map(d => [d.item, d.n]);
+	const trades = readTrades(data.stops.filter(s => s && s.trade).map(({ npc, id, trade: t }) => [npc ?? id, t.give, t.giveText, t.item, t.recvText, t.recv, t.giveN, t.times]));
+	const calls = readStash((Array.isArray(data.calls) ? data.calls : []).filter(Boolean)
+		.map(c => [c.after, c.name, c.at, c.x, c.y, goods(c.leaves), c.sells, c.silver, c.quests,
 			// A file from before the calls said what they are for: one that moves
 			// nothing is a stop the sailor put in, to be edited like any other.
-			c.why ?? ((c.leaves || []).length || c.sells ? '' : 'own'), (c.takes || []).map(d => [d.item, d.n])]));
+			c.why ?? (goods(c.leaves).length || c.sells ? '' : 'own'), goods(c.takes)]));
+	if (mv.stops.length && mv.stops.join('.') !== ids.join('.')) stashRoute();
+	mv.stops = ids;
+	mv.runTrades = trades;
+	mv.runStash = calls;
 	mv.stopsPick = mv.mapPick || '';
 	mv.startPort = data.start && ports.some(p => p.id === Number(data.start.id)) ? Number(data.start.id) : 0;
 	mv.returnHome = data.returnHome === true;

@@ -6508,5 +6508,6 @@
 	"On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.": "自分で作った航路では、島ごとに取引と回数を決められます。品が動く寄港地のあとに船倉が表示され、過積載になる寄港地は一覧の上に示されます。",
 	"At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.": "自分で入れた埠頭では <i>品を預ける・引き取る</i> が使えます。残してからあとで引き取るまで、その品は船倉に数えません。",
 	"Choose your quests in To Get": "「必要なもの」で依頼を選ぶ",
-	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "<i>使ってもよい方法</i> の下で、行う依頼にチェックを入れます。計画はそれだけを数えます。"
+	"Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.": "<i>使ってもよい方法</i> の下で、行う依頼にチェックを入れます。計画はそれだけを数えます。",
+	"Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.": "航海中は「元に戻す」1回で寄港とその品がまとめて戻り、飛ばした島は再読み込み後も飛ばしたままで、遅れてチェックした寄港で品が増えたり消えたりしません。「すべて元に戻す」は渡した依頼の報酬も戻します。"
 }

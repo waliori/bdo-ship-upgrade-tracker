@@ -368,8 +368,34 @@ function withViews(profile, fields, viewKeys) {
 	for (const [ns, keys] of Object.entries(viewKeys)) {
 		const src = (fields.views || {})[ns] || {};
 		const dst = { ...(views[ns] || {}) };
-		for (const k of keys) { if (k in src) dst[k] = src[k]; else delete dst[k]; }
+		for (const k of keys) {
+			// `sail.done`: one part of the key, the rest of it left as it stands.
+			const [top, part] = k.split('.');
+			if (part) {
+				if (!dst[top] || !src[top]) continue;
+				dst[top] = { ...dst[top] };
+				if (part in src[top]) dst[top][part] = src[top][part]; else delete dst[top][part];
+			} else if (k in src) dst[k] = src[k]; else delete dst[k];
+		}
 		views[ns] = dst;
+	}
+	return { ...fields, views };
+}
+
+/** A patch's views cut down to the keys the change named: the whole view
+ *  kept with every stop ticked would be most of the save. */
+function slimViews(fields, viewKeys) {
+	if (!viewKeys || !fields.views) return fields;
+	const views = {};
+	for (const [ns, keys] of Object.entries(viewKeys)) {
+		const src = fields.views[ns] || {}, out = {};
+		for (const k of keys) {
+			const [top, part] = k.split('.');
+			if (!(top in src)) continue;
+			if (!part) out[top] = src[top];
+			else if (src[top]) { out[top] = out[top] || {}; if (part in src[top]) out[top][part] = src[top][part]; }
+		}
+		views[ns] = out;
 	}
 	return { ...fields, views };
 }
@@ -585,7 +611,7 @@ function commitReal(type, label, mutate, extra = null) {
 		for (const k of new Set([...Object.keys(beforeProfile), ...Object.keys(state.profile)])) {
 			if (JSON.stringify(beforeProfile[k]) !== JSON.stringify(state.profile[k])) fields[k] = k in beforeProfile ? beforeProfile[k] : null;
 		}
-		if (Object.keys(fields).length) entry.prevProfileFields = fields;
+		if (Object.keys(fields).length) entry.prevProfileFields = slimViews(fields, entry.viewKeys);
 	}
 
 	if (entry.delta || entry.prevTargets || entry.prevStrategy || entry.prevProfileFields) {
@@ -719,7 +745,7 @@ export function redo() {
 		state.profile = entry.nextProfile;
 	}
 	if (entry.nextProfileFields) {
-		hist.prevProfileFields = fieldsOf(state.profile, entry.nextProfileFields);
+		hist.prevProfileFields = slimViews(fieldsOf(state.profile, entry.nextProfileFields), entry.viewKeys);
 		if (entry.viewKeys) hist.viewKeys = entry.viewKeys;
 		state.profile = patchProfile(state.profile, withViews(state.profile, entry.nextProfileFields, entry.viewKeys));
 		replay.profile = fieldsOf(state.profile, entry.nextProfileFields);
@@ -1334,7 +1360,7 @@ export function putAway(town, from = CARRIED) {
  * '' for the ship), and a profile patch, the run's entry in the log.
  * One Undo takes the whole trip back.
  */
-export function applyTrip({ delta = {}, moves = [], profile = null, label = T('Sailed a run'), at = false, viewKeys = null } = {}) {
+export function applyTrip({ delta = {}, moves = [], profile = null, label = T('Sailed a run'), at = false, viewKeys = null, short = null } = {}) {
 	const entries = Object.entries(delta).filter(([, d]) => Number(d));
 	// Moves as far as the stash allows; what could not be made yet is
 	// handed back.
@@ -1367,12 +1393,24 @@ export function applyTrip({ delta = {}, moves = [], profile = null, label = T('S
 		// `at` names the place a good comes off first, or goes onto: the
 		// ship's hold, for a stop ticked on a run under way. A function
 		// answers it good by good.
-		for (const [item, d] of entries) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
+		for (const [item, d0] of entries) {
+			let d = d0;
+			// `short`: what is not there is handed back to the caller instead
+			// of being taken as done. Goods still to come aboard (`of`) are not
+			// taken from a storage ashore either.
+			if (short && d < 0) {
+				const there = short.of(item) ? stockAt(item, '') + stockAt(item, ABOARD) : getStock(item), off = Math.max(0, -Math.floor(d) - there);
+				if (off > 0) { short.delta[item] = -off; d = Math.floor(d) + off; }
+			}
+			if (Math.floor(d)) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
+		}
 		// The rest after the counts, in the trip's order: goods received
 		// are dropped or bagged, and a load short of goods put there
 		// earlier on the way is made now.
-		shift([...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i));
-		state.profile = readProfile({ ...state.profile, ...(profile || {}) });
+		const rest = shift([...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i));
+		if (short) for (const m of rest) short.moves.push({ item: m.item, from: m.from, to: m.to, n: m.n });
+		const fields = typeof profile === 'function' ? profile() : profile;
+		state.profile = readProfile({ ...state.profile, ...(fields || {}) });
 	}, viewKeys ? { viewKeys } : null);
 }
 

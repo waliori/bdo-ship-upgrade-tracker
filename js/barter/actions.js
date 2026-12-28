@@ -35,7 +35,7 @@ import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRoll
 import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
-import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
+import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, claimOn, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
 import { proposeAsync, redrawSoon } from './search.js';
 import { studyOf, noteLaid } from './study.js';
 import { setStep, restore, persist, persistNamed, flushView } from './view.js';
@@ -460,7 +460,6 @@ export function barterAction(act, el, redraw) {
 			if (!barterAction('barter-sail', el, redraw)) return false;
 			setStep('sail');
 			V.cursor = null;
-			V.skipped = new Set();
 			V.lastTrip = null;
 			bringUp('.barter-screen .steps');
 			setTimeout(castOffFx, 0);
@@ -468,6 +467,9 @@ export function barterAction(act, el, redraw) {
 		}
 		case 'barter-sail': {
 			if (!V.shownPlan || V.shownPlan.rough) return false;
+			// Another run is still to be recorded: cast off over it, its trades
+			// left no count and no entry. Asked first (2026-12-28).
+			if (stranded()) { askAbandon(redraw); return false; }
 			// The packing the wharf step wrote goes with the run, for Abandon
 			// to put back; and what the step said, to be read on the way.
 			// An island whose count the board already knows -- read off its
@@ -525,12 +527,12 @@ export function barterAction(act, el, redraw) {
 		case 'barter-sail-jump': V.cursor = String(el.dataset.k); return true;
 		case 'barter-sail-due': V.cursor = null; restFind(); return true;
 		case 'barter-sail-skip': {
-			V.skipped.add(String(el.dataset.k));
+			const on = sailing();
+			if (on) on.skipped = [...new Set([...(on.skipped || []), String(el.dataset.k)])];
 			V.cursor = null;
 			// The ship passes the island skipped: the next leg is timed from
 			// here, not from the Traded before it, or Arrived would time two
 			// legs as one.
-			const on = sailing();
 			const plan = on ? sailedPlan() : null;
 			if (on && plan) {
 				const at = plan.stops.findIndex((s, i) => stopKey(s, i, plan.stops) === String(el.dataset.k));
@@ -571,7 +573,7 @@ export function barterAction(act, el, redraw) {
 			for (let round = 0; V.sailAll.quests && round < 6; round++) {
 				const list = [...(plan.questsHome || []), ...plan.stops.flatMap(s => s.quests || [])].filter(handsIn).map(x => x.q).filter((q, i, a) => a.indexOf(q) === i && !questDone(q) && rewardOf(q));
 				if (!list.length) break;
-				store.claimQuests(list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) })), list.length === 1 ? T('Handed in {n} quest along the run', { n: list.length }) : T('Handed in {n} quests along the run', { n: list.length }));
+				claimOn(on, list, list.length === 1 ? T('Handed in {n} quest along the run', { n: list.length }) : T('Handed in {n} quests along the run', { n: list.length }));
 				claimed += list.length;
 			}
 			const stops = plan.stops;
@@ -942,7 +944,8 @@ export function chartFragment(el) {
 
 /** Abandon, asked: keep what was traded, or put everything back. */
 function askAbandon(redraw) {
-	const on = sailing();
+	// The run on screen, or the one left behind that the banner offers.
+	const on = sailing() || stranded();
 	if (!on) return;
 	const host = openDialog(`
 		<h2>${T('Abandon this run?')}</h2>
@@ -961,12 +964,12 @@ function askAbandon(redraw) {
 		// the run without writing that down left an island the sailor had
 		// traded five times showing its full ten on the next run.
 		if (mode === 'keep' && on.done.some(k => /^n/.test(k))) {
-			recordTrip(sailedPlan(), ports.find(p => p.id === on.port) || fromPort(), on, { abandoned: true });
+			recordTrip(planOfSail(on) || sailedPlan(), ports.find(p => p.id === on.port) || fromPort(), on, { abandoned: true });
 			redraw();
 			return;
 		}
 		const done = abandonRun(mode);
-		V.sailAll.open = false; V.cursor = null; V.skipped = new Set();
+		V.sailAll.open = false; V.cursor = null;
 		setStep('plan');
 		stopTimer();
 		bringUp('.barter-screen .steps');

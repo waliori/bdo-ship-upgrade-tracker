@@ -118,7 +118,7 @@ export function useSuggestedRoute() {
 
 export function reverseMapRoute() {
 	mv.stops = [...mv.stops].reverse();
-	mv.runStash = mv.runStash.filter(c => c.own).map(c => ({ ...c, i: mv.stops.length - c.i })).sort((a, b) => a.i - b.i);
+	mv.runStash = mv.runStash.filter(c => c.own).map(c => ({ ...c, i: mv.stops.length - c.i })).reverse().sort((a, b) => a.i - b.i);
 	persist();
 	refreshSide();
 	paintMap();

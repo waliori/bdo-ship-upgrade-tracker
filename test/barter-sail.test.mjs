@@ -117,7 +117,6 @@ test('fewer trades than planned, or an island passed by: the stops ahead trade, 
 		isle(3, L6, L7, 5),
 		{ wharf: { name: 'Iliya Island', at: 'Iliya Island', x: 0, y: 0 }, dropped: [], loads: [], sale: { n: 5, total: 500, items: [{ item: L7, n: 5, total: 500 }] } }
 	];
-	V.skipped = new Set();
 	const run = (over = {}) => planOfSail({ stops, done: [], seen: {}, did: {}, ...over }).stops;
 	assert.deepEqual(run().filter(s => s.npcId).map(s => s.times), [5, 5, 5], 'as planned, as planned');
 	// Four [Level 5]s handed over of five: four trades from there on, four sold,
@@ -134,12 +133,10 @@ test('fewer trades than planned, or an island passed by: the stops ahead trade, 
 	assert.deepEqual(one[3].fromBag, []);
 	assert.equal(one[4].times, 1);
 	// Passed by: nothing after it has anything to hand over.
-	V.skipped = new Set(['n2']);
-	const none = run({ done: ['n1'] });
+	const none = run({ done: ['n1'], skipped: ['n2'] });
 	assert.equal(none[4].times, 0);
 	assert.equal(none[5].sale, null);
 	assert.deepEqual(none[2].toBag, []);
-	V.skipped = new Set();
 });
 
 test('a shore good bagged at a wharf leaves the ship\'s hold for the bag, and comes back to it', async () => {

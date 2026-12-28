@@ -237,16 +237,19 @@ export function packApply(asked, want, from) {
 	if (!Object.keys(delta).length && !moves.length) return { done: false, ...refused };
 	// Loaded after casting off: the checklist was frozen with this load
 	// still to make, and Record makes whatever loads it still lists.
-	if (V.sail && Array.isArray(V.sail.loaded)) {
+	// The run under way, not one left behind by a harbour changed: what is
+	// packed then is the next run's, for its own Abandon to put back.
+	const on = sailing();
+	if (on && Array.isArray(on.loaded)) {
 		for (const m of moves.filter(x => x.to === '' && from && x.from === from.name)) {
-			V.sail.loaded = V.sail.loaded.map(l => (l.item === m.item ? { ...l, n: Math.max(0, l.n - m.n) } : l)).filter(l => l.n > 0);
-			if (V.sail.applied) V.sail.applied = { ...V.sail.applied, moves: V.sail.applied.moves.map(a => (moveKey(a) === moveKey(m) ? { ...a, n: Math.max(0, a.n - m.n) } : a)).filter(a => a.n > 0) };
+			on.loaded = on.loaded.map(l => (l.item === m.item ? { ...l, n: Math.max(0, l.n - m.n) } : l)).filter(l => l.n > 0);
+			if (on.applied) on.applied = { ...on.applied, moves: on.applied.moves.map(a => (moveKey(a) === moveKey(m) ? { ...a, n: Math.max(0, a.n - m.n) } : a)).filter(a => a.n > 0) };
 		}
 		persist();
 	}
 	// Kept, net, for Abandon to put back: the run's own log once it is
 	// cast off, the wharf step's until then.
-	if (V.sail) V.sail.packLog = mergeApplied(V.sail.packLog, { delta, moves });
+	if (on) on.packLog = mergeApplied(on.packLog, { delta, moves });
 	else V.packLog = mergeApplied(V.packLog, { delta, moves });
 	persist();
 	const n = rows.length;

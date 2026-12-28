@@ -109,7 +109,10 @@ export function restore() {
 			// its shore goods had cost nothing.
 			for (const k of ['loaded', 'bagLoaded', 'bagFromHold', 'bought', 'parleyUsed', 'cost', 'silver', 'net', 'trades', 'questsHome', 'chains', 'goal', 'item', 'time', 'port', 'drawnAt', 'lastTick', 'lastAt', 'weightStart', 'appliedN', 'cal', 'study', 'layout', 'boardOf', 'matOf']) if (s.sail[k] !== undefined) keep[k] = s.sail[k];
 			if (s.sail.applied) keep.applied = cleanApplied(s.sail.applied);
+			if (s.sail.left) keep.left = cleanApplied(s.sail.left);
 			if (s.sail.packLog) keep.packLog = cleanApplied(s.sail.packLog);
+			if (Array.isArray(s.sail.skipped)) keep.skipped = s.sail.skipped.map(String);
+			if (Array.isArray(s.sail.claimed)) keep.claimed = s.sail.claimed.filter(c => c && typeof c.id === 'string' && c.delta && typeof c.delta === 'object');
 			if (Array.isArray(s.sail.known)) keep.known = s.sail.known.map(String);
 			if (Array.isArray(s.sail.told)) keep.told = s.sail.told.filter(x => x && typeof x.item === 'string' && typeof x.g === 'string');
 			V.sail = { key: s.sail.key, done: s.sail.done.map(String), seen: {}, got: {}, kept: Array.isArray(s.sail.kept) ? s.sail.kept.map(String) : [], stops: Array.isArray(s.sail.stops) ? s.sail.stops : [], ...keep };

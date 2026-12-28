@@ -98,3 +98,75 @@ test('a record undone brings the run back, its stops ticked', () => {
 	store.undo();
 	assert.deepEqual(store.getView('barter').sail.done, on.done, 'the run is there again');
 });
+
+// The run as it is sailed: skips, late ticks and Undo, on the hold itself.
+const A = '[Level 1] Naval Ration', B = '[Level 2] Big Stone Slab', C = '[Level 3] Ancient Orders';
+const deal = (npcId, give, item) => ({ npcId, npc: 'X', give, giveN: 1, giveText: '1', item, recv: 1, recvMin: 1, recvMax: 1, recvText: '1', times: 2, parley: 1000, weightAfter: 0, level: 2, chain: 0 });
+async function afloat() {
+	const view = await import('../js/barter/view.js');
+	const flushView = () => { view.persist(); view.flushView(); };
+	V.sail = null;
+	for (const g of [A, B, C]) store.setStockAt(g, '', 0);
+	store.setStockAt(A, '', 2);
+	store.setStockAt(C, 'Velia', 0);
+	V.goal = 'stock'; V.port = 1002; V.routes = { key: 'k', ids: [] };
+	const stops = [deal(58958, A, B), deal(58959, B, C)];
+	V.sail = { key: sailKey(), port: 1002, goal: 'stock', done: [], seen: {}, got: {}, kept: [], stops, loaded: [], bagLoaded: [], bagFromHold: [], weightStart: 0, bought: [], cost: 0, boardOf: boardSig() };
+	flushView();
+	const held = () => [A, B, C].map(g => store.stockAt(g, '') + store.stockAt(g, store.ABOARD));
+	const tick = k => { const key = stopKey(stops[k], k, stops); V.sail.done = V.sail.done.includes(key) ? V.sail.done.filter(x => x !== key) : [...V.sail.done, key]; flushView(); };
+	return { held, tick, stops, flushView };
+}
+
+test('one Undo takes back the tick with its goods', async () => {
+	const { held, tick } = await afloat();
+	tick(0);
+	assert.deepEqual(held(), [0, 2, 0]);
+	store.undo();
+	assert.deepEqual(held(), [2, 0, 0]);
+	assert.deepEqual(store.getView('barter').sail.done, [], 'the stop is no longer ticked');
+	assert.equal(store.getView('barter').sail.stops.length, 2, 'the run itself stays');
+	V.sail = null;
+});
+
+test('a stop ticked before the one that pays its goods makes none and loses none', async () => {
+	const { held, tick, flushView } = await afloat();
+	store.setStockAt(B, 'Velia', 5);
+	tick(1);
+	assert.equal(store.stockAt(B, 'Velia'), 5, 'the storage ashore is left alone');
+	const n = store.getState().history.length;
+	flushView();
+	assert.equal(store.getState().history.length, n, 'what waits is not written again at every press');
+	tick(0);
+	assert.deepEqual(held(), [0, 0, 2]);
+	assert.equal(store.stockAt(B, 'Velia'), 5);
+	tick(0); tick(1);
+	assert.deepEqual(held(), [2, 0, 0], 'both ticks taken back');
+	store.setStockAt(B, 'Velia', 0);
+	V.sail = null;
+});
+
+test('an island passed over is still passed over after a reload', async () => {
+	const { stops, flushView } = await afloat();
+	V.sail.skipped = [stopKey(stops[0], 0, stops)];
+	flushView();
+	assert.deepEqual(store.getView('barter').sail.skipped, V.sail.skipped);
+	assert.ok(V.skipped.has(stopKey(stops[0], 0, stops)));
+	assert.equal(planOfSail(V.sail).stops[1].times, 0, 'nothing to hand over at the next');
+	V.sail = null;
+	assert.equal(V.skipped.size, 0, 'the skips go with the run');
+});
+
+test('everything put back takes the rewards of the quests handed in on the way', async () => {
+	const { claimOn, abandonRun } = await import('../js/barter/sail.js');
+	const { quests } = await import('../js/quests.js');
+	const { rewardOf } = await import('../js/screen-quests.js');
+	const q = quests.find(x => { const r = rewardOf(x); return r && Object.keys(r).length; });
+	await afloat();
+	const [item] = Object.keys(rewardOf(q)), before = store.getStock(item);
+	claimOn(V.sail, [q], 'x');
+	assert.ok(store.getStock(item) > before);
+	abandonRun('back');
+	assert.equal(store.getStock(item), before);
+	assert.ok(!(q.id in (store.getProfile('questsDone', {}) || {})));
+});
