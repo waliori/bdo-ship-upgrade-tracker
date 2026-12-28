@@ -19,6 +19,7 @@
 
 import { esc } from './fmt.js';
 import * as store from './state.js';
+import { RUN_STOPS } from './profile-shape.js';
 import { canReachDevices, subscribePush, putAlerts, clearAlerts, discordDm, setDiscordDm } from './push-sub.js';
 import { toast } from './dialogs.js';
 import { T, TT, said } from './i18n.js';
@@ -59,7 +60,7 @@ export function timerNow() {
 	if (!t || !(Number(t.startedAt) > 0) || !(Number(t.seconds) > 0)) return null;
 	if (Date.now() - Number(t.startedAt) > 24 * 3600 * 1000) return null;
 	const marks = Array.isArray(t.marks)
-		? t.marks.filter(m => m && Number(m.at) > 0).map(m => ({ at: Math.round(Number(m.at)), label: String(m.label || '').slice(0, 40), hold: Math.max(0, Math.round(Number(m.hold) || 0)), ...(Number.isFinite(Number(m.k)) ? { k: Math.floor(Number(m.k)) } : {}) })).slice(0, 40)
+		? t.marks.filter(m => m && Number(m.at) > 0).map(m => ({ at: Math.round(Number(m.at)), label: String(m.label || '').slice(0, 40), hold: Math.max(0, Math.round(Number(m.hold) || 0)), ...(Number.isFinite(Number(m.k)) ? { k: Math.floor(Number(m.k)) } : {}) })).slice(0, RUN_STOPS)
 		: [];
 	return {
 		startedAt: Number(t.startedAt),
@@ -103,7 +104,7 @@ const stopNo = (t, m, i) => (Number.isFinite(m && m.k) ? m.k : i) + 1;
 const stopsOf = t => t.of || t.marks.length;
 
 export function startTimer(seconds, label = '', marks = [], of = 0) {
-	const list = marks.filter(m => m && Number(m.at) > 0).map(m => ({ at: Math.round(Number(m.at)), label: String(m.label || '').slice(0, 40), hold: Math.max(0, Math.round(Number(m.hold) || 0)), ...(Number.isFinite(Number(m.k)) ? { k: Math.floor(Number(m.k)) } : {}) })).slice(0, 40);
+	const list = marks.filter(m => m && Number(m.at) > 0).map(m => ({ at: Math.round(Number(m.at)), label: String(m.label || '').slice(0, 40), hold: Math.max(0, Math.round(Number(m.hold) || 0)), ...(Number.isFinite(Number(m.k)) ? { k: Math.floor(Number(m.k)) } : {}) })).slice(0, RUN_STOPS);
 	// The end of the run is the last mark, or what was asked for.
 	const end = list.length ? list[list.length - 1].at : Number(seconds) || 0;
 	const s = Math.max(30, Math.min(6 * 3600, Math.round(end)));

@@ -15,7 +15,8 @@ import { PARLEY, COIN, COIN_LEVEL, dailyCapacity, parleyPerTrade, parleyRate, le
 import { goodsHeld, landHeld } from '../barter-plan.js';
 import { pickShots } from '../shot-bits.js';
 import { dealsAt } from '../barter-layouts.js';
-import { chainRun } from '../barter-chains.js';
+import { layRun } from './lay.js';
+import { loadingNote } from '../loading.js';
 import { seaDist, routeLength } from '../barter-route.js';
 import { bagFigures, bagRoom, BAG_OVER } from '../bag-shot.js';
 import { toast, openDialog, closeDialog } from '../dialogs.js';
@@ -29,7 +30,7 @@ import { materialParts } from './material.js';
 import { packingCount } from './packing.js';
 import { silverParts } from './parts.js';
 import { STASHES, STORE_NAMES, bagSet, stashes, n1, TIER, runTime, chartData, chartFragmentOf } from './route.js';
-import { sailing } from './sail.js';
+import { sailing, canCastOff } from './sail.js';
 import { VOUCHER, persist } from './view.js';
 import { redrawSoon } from './search.js';
 
@@ -75,7 +76,9 @@ export function planSheetHTML(chartIds) {
 	const figs = [plan.stops.length === 1 ? T('{n} stop', { n: plan.stops.length }) : T('{n} stops', { n: plan.stops.length }),
 		plan.net ? FC(Math.round(plan.net)) : '', legs.total ? `≈ ${esc(runTime(legs, book))}` : '',
 		(n => (n ? `${ico('bread')} ${n === 1 ? T('{n} call for supplies', { n }) : T('{n} calls for supplies', { n })}` : ''))(plan.stops.filter(x => x.refill).length)].filter(Boolean).join(' · ');
-	const ready = !!(V.shownPlan && V.shownPlan.stops && V.shownPlan.stops.length);
+	// Not on a quick laying: the full one is seconds away (lay.js).
+	const rough = !!(V.shownPlan && V.shownPlan.rough);
+	const ready = canCastOff();
 	return `<div class="map-run-head">
 		<div class="map-run-title"><b>${T('The run · planned')}</b><span>${figs}</span></div>
 	</div>
@@ -83,7 +86,7 @@ export function planSheetHTML(chartIds) {
 		<span class="map-plan-aboard">${aboard.all ? T('{n} of {of} aboard', { n: aboard.done, of: aboard.all }) : T('nothing to load')}</span>
 		<button class="linky" data-act="barter-step" data-id="load">${T('Pack at the wharf')}</button>
 		<span class="panel-spacer"></span>
-		<button class="act" data-act="barter-cast-off"${ready ? '' : ' disabled'} title="${ready ? T('Each stop goes into the hold as you tick it; at the end the run is recorded') : T('No stop to sail yet: tick a chain under Plan the run')}">${img(currentShip().name, 'ship-ico')} ${T('Cast off')}</button>
+		<button class="act" data-act="barter-cast-off"${ready ? '' : ' disabled'} title="${ready ? T('Each stop goes into the hold as you tick it; at the end the run is recorded') : rough ? T('Working out the runs…') : T('No stop to sail yet: tick a chain under Plan the run')}">${img(currentShip().name, 'ship-ico')} ${T('Cast off')}</button>${rough ? loadingNote(T('Working out the runs…')) : ''}
 	</div>
 	<div class="map-plan-route">${r.segs}</div>`;
 }
@@ -141,7 +144,10 @@ export const stashAt = () => stashes.find(w => w.at === V.stash) || null;
  * are theirs and stay.
  */
 export function retickIfAuto() {
-	const mine = V.proposed.best && V.proposed.best.ids.length === V.routes.ids.length && V.proposed.best.ids.every(id => V.routes.ids.includes(id));
+	// Nothing ticked is the search's to tick too: the card said it ticks the
+	// chains, and a day whose first way sailed nothing left the next card's
+	// run unticked until the sailor came back to it (the audit, 2026-12-27).
+	const mine = !V.routes.ids.length || (V.proposed.best && V.proposed.best.ids.length === V.routes.ids.length && V.proposed.best.ids.every(id => V.routes.ids.includes(id)));
 	if (mine && V.routes.key) V.routesAuto = V.routes.key;
 }
 
@@ -252,7 +258,7 @@ function roughHours(c, from) {
  */
 export function payRangeHTML(plan, opts, chosen, edits, seen, coining, stocking, base = '') {
 	const open = plan.stops.filter(s => s.npcId && (s.rangeMax ?? s.recvMax) > (s.rangeMin ?? s.recvMin) && !(seen[s.npcId] > 0));
-	if (!open.length || stocking) return '';
+	if (!open.length || stocking || plan.rough) return '';
 	// Keyed on the main search's own key -- the harbour, the stash, the
 	// prices, the bag, the aim -- and on what this laying adds to it: the
 	// chains as the recorded runs left them, the edits, the caps. A key
@@ -263,11 +269,19 @@ export function payRangeHTML(plan, opts, chosen, edits, seen, coining, stocking,
 	const at = pick => {
 		const s2 = { ...seen };
 		for (const s of open) s2[s.npcId] = pick(s.rangeMin ?? s.recvMin, s.rangeMax ?? s.recvMax);
-		return chainRun({ ...opts, seen: s2, chosen, ...edits });
+		return layRun({ ...opts, seen: s2, chosen, ...edits }, { wait: true });
 	};
 	const val = run => (coining ? run.coins || 0 : run.net || 0);
 	const said = v => (coining ? `${F(Math.round(v))} ${T('coins')}` : FC(Math.round(v)));
 	const most = at((a, b) => b);
+	if (!most) return `<div class="pay-range">${loadingNote(T('Working out the other figures…'))}</div>`;
+	// More paid is more to carry, and the run laid for it can come out below
+	// the one laid at the least: no range to show, then. A most under the
+	// least read as a mistake.
+	if (val(most) < val(plan)) {
+		V.payMemo = { key, html: '' };
+		return '';
+	}
 	// The top rung is capped by its island's attempts, so an island that
 	// pays more below it often buys no more silver -- it leaves more
 	// goods over, carried home or left in storage. Said, or the three
@@ -552,6 +566,9 @@ export const keepFrom = lv => SELL_LINES.find(v => v > lv) || NOTHING;
 
 /** The levels a wharf sells under these orders, among those reached. */
 const soldLevelsOf = (o, top) => [3, 4, 5, 6, 7].filter(lv => lv <= top && lv >= o.sell);
+
+/** A silver day whose climb stops below every level a wharf buys. */
+export const sellsNothing = o => V.goal !== 'stock' && V.goal !== 'coin' && !soldLevelsOf(o, topNow()).length;
 
 /** The day in a sentence: where the climb ends and what becomes of it. */
 export function goalLine(o) {
@@ -1250,7 +1267,8 @@ function soloWhy(c, solo) {
  * taken off, so the row says what the chain itself adds.
  */
 export function soloRun(c, opts, from, base) {
-	const run = chainRun({ ...opts, chosen: [c] });
+	// Laid quick: a figure on a card, one for every chain on the board.
+	const run = layRun({ ...opts, chosen: [c], effort: 1 });
 	run.silver = Math.max(0, run.silver - base.silver);
 	run.net = run.silver - run.cost;
 	run.keptWorth = Math.max(0, run.keptWorth - base.keptWorth);

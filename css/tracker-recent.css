@@ -1350,3 +1350,9 @@ img.comm-silver { width: 1.25em; height: 1.25em; vertical-align: -0.25em; object
 .st-pick-rung .leg-fold { flex-basis: 100%; margin-top: 2px; }
 .st-row .st-still { grid-column: 2 / -1; }
 .st-row .st-still .leg-snap { margin: 2px 0 0; }
+
+/* On a phone each part of the day's line wraps in its own cell: kept on one
+   line, the ship ran over the quests beside it and off the page (2026-12-27). */
+@media (max-width: 720px) {
+  .status-bar .status-bit { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+}

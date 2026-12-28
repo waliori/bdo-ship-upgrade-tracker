@@ -22,6 +22,7 @@ import { rows, query } from './ui-state.js';
 import { quests, questById, cadenceOf } from './quests.js';
 import { questIcon } from './quest_icons.js';
 import { periodKey } from './clock.js';
+import { oneEach } from './quest-today.js';
 import { openPicker } from './picker.js';
 import { plannedPick } from './get-way.js';
 
@@ -172,6 +173,14 @@ function payControl() {
 	return `<button class="ghost-btn" data-act="quest-pay-pick" title="${T('Only the quests that pay in the items you choose')}">${payFilter.length ? (payFilter.length === 1 ? T('Paying in {n} item', { n: payFilter.length }) : T('Paying in {n} items', { n: payFilter.length })) : T('Paying in…')}</button>${chips}`;
 }
 
+/** Tick a quest for the batch. The game gives one a day of a set (the Old
+ *  Moon Guild's hunts), so ticking one lets go of the other. */
+function tick(id) {
+	const g = questById[id]?.group;
+	if (g) for (const x of [...selected]) if (questById[x]?.group === g) selected.delete(x);
+	selected.add(id);
+}
+
 /** The named groups, each a chip that ticks its quests; and a × to forget one. */
 function groupsRow() {
 	const g = groups();
@@ -269,11 +278,12 @@ export function renderQuests() {
 		// What a full round of this cadence pays, added up -- the fixed
 		// rewards only; a pick-one is not a sum.
 		const total = {};
-		for (const quest of list) for (const [item, n] of Object.entries(quest.rewards)) total[item] = (total[item] || 0) + n;
+		const round = oneEach(list);
+		for (const quest of round) for (const [item, n] of Object.entries(quest.rewards)) total[item] = (total[item] || 0) + n;
 		const ravinia = id === 'once' ? quests.filter(x => x.id.startsWith('ravinia')) : [];
 		const chain = ravinia.length
 			? `<div class="quest-chain">${T("Ravinia's log: {done} of {total} letters recorded", { done: ravinia.filter(isDone).length, total: ravinia.length })}</div>` : '';
-		const open = list.filter(x => !isDone(x));
+		const open = oneEach(list.filter(x => !isDone(x)), isDone, quests);
 		return `<div class="panel">
 			<div class="panel-head">
 				<h2 class="panel-title ${id === 'daily' ? 'teal' : id === 'weekly' ? 'blue' : 'amber'}">${cadenceLabel(id)}</h2>
@@ -283,7 +293,7 @@ export function renderQuests() {
 			</div>
 			${chain}
 			${list.map(quest => questRow(quest, short, wanted.get(quest.id), isDone(quest))).join('')}
-			${Object.keys(total).length ? `<div class="quest-total"><span>${id === 'daily' ? T('All {n} together, each day:', { n: list.length }) : id === 'weekly' ? T('All {n} together, each week:', { n: list.length }) : T('All {n} together:', { n: list.length })}</span> ${rewardChips(total, short)}</div>` : ''}
+			${Object.keys(total).length ? `<div class="quest-total"><span>${id === 'daily' ? T('All {n} together, each day:', { n: round.length }) : id === 'weekly' ? T('All {n} together, each week:', { n: round.length }) : T('All {n} together:', { n: round.length })}</span> ${rewardChips(total, short)}</div>` : ''}
 		</div>`;
 	}).join('');
 
@@ -291,7 +301,7 @@ export function renderQuests() {
 		<span>${T('Dailies reset in <b data-until="daily"></b>')}</span>
 		<span>${T('weeklies <b data-until="weekly"></b>')}</span>
 		<span>${T('barter refresh <b data-until="barter"></b>')}</span>
-		<span class="quest-clocks-note">${T('00:00 UTC · Thursday 00:00 UTC · 06:00 UTC')}</span>
+		${store.getSetting('resetTimes', null) ? '' : `<span class="quest-clocks-note">${T('00:00 UTC · Thursday 00:00 UTC · 06:00 UTC')}</span>`}
 	</div>`;
 
 	const nothing = q ? T('No quest matches that search.')
@@ -497,7 +507,7 @@ export function questAction(act, el) {
 	}
 	if (act === 'quest-check') {
 		const id = el.dataset.quest;
-		if (selected.has(id)) selected.delete(id); else selected.add(id);
+		if (selected.has(id)) selected.delete(id); else tick(id);
 		return true;
 	}
 	if (act === 'quest-select-none') {
@@ -507,10 +517,7 @@ export function questAction(act, el) {
 	if (act === 'quest-select-shown') {
 		const cadence = el.dataset.cadence;
 		const { shown, isDone } = shownQuests();
-		for (const q of shown) {
-			if (cadenceOf(q) !== cadence || isDone(q)) continue;
-			selected.add(q.id);
-		}
+		for (const q of oneEach(shown.filter(x => cadenceOf(x) === cadence && !isDone(x)), isDone, quests)) tick(q.id);
 		return true;
 	}
 	if (act === 'quest-fav') {
@@ -523,7 +530,7 @@ export function questAction(act, el) {
 		const ids = groups()[el.dataset.name] || [];
 		const done = store.getProfile('questsDone', {}) || {};
 		let n = 0;
-		for (const id of ids) if (questById[id] && !questDone(questById[id], done)) { selected.add(id); n++; }
+		for (const q of oneEach(ids.map(id => questById[id]).filter(q => q && !questDone(q, done)), q => questDone(q, done), quests)) { tick(q.id); n++; }
 		toast(n ? T('{n} of {name} ticked', { n, name: el.dataset.name }) : T('Everything in {name} is done for now', { name: el.dataset.name }));
 		return true;
 	}

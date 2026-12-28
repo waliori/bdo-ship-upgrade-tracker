@@ -59,3 +59,14 @@ test('the diary rides in the profile, written without a history entry', () => {
 	assert.deepEqual(store.getProfile('progress'), { carrack: { '2026-08-01': 100 } });
 	assert.equal(store.getState().history.length, before, 'nothing to undo');
 });
+
+test('pausing a build keeps its diary; resuming it finds the pace still there', () => {
+	resetPace();
+	store.adopt({ stock: {}, targets: [{ id: 'carrack', item: 'Carrack', qty: 1, active: false }], strategy: {}, profile: {} });
+	recordProgress([t(900)], day(0));
+	recordProgress([t(700)], day(4));
+	// Paused: still queued, but the plan holds active builds only.
+	recordProgress([], day(4));
+	assert.equal(paceOf(t(700), day(4)).perDay, 50);
+	store.adopt({ stock: {}, targets: [], strategy: {}, profile: {} });
+});

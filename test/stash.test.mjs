@@ -126,6 +126,46 @@ test('a stop written into the hold comes off the ship first, and the hold as it 
 	store.setStock(W, 0);
 });
 
+test('a load at cast off and the stop that hands it over take the goods off the storage once', () => {
+	const R = '[Level 1] Naval Ration';
+	store.setStock(R, 0);
+	store.setStockAt(R, 'Iliya Island', 10);
+	// Three loaded from Iliya and handed over at the first island, as the
+	// run's first tick writes it (intoHold: a trade good handed over comes
+	// off the ship).
+	const trip = { delta: { [R]: -3 }, moves: [{ item: R, from: 'Iliya Island', to: '', n: 3 }] };
+	store.applyTrip({ ...trip, at: store.ABOARD, label: 'Traded' });
+	assert.equal(store.getStock(R), 7);
+	assert.equal(store.stockAt(R, 'Iliya Island'), 7, 'taken off Iliya once');
+	assert.equal(store.stockAt(R, ''), 0, 'no ration left in the hold');
+	// Unticked: back where they came from.
+	store.applyTrip({ delta: { [R]: 3 }, moves: [{ item: R, from: '', to: 'Iliya Island', n: 3 }], at: false, label: 'Put back' });
+	assert.equal(store.stockAt(R, 'Iliya Island'), 10);
+	assert.equal(store.stockAt(R, ''), 0);
+	store.setStock(R, 0);
+});
+
+test('goods out of the character bag at a wharf are sold or dropped from the hold, never off a storage', () => {
+	const X = '[Level 2] Fine Leather Shoes', Y = '[Level 3] Old Hourglass';
+	store.setStock(X, 0); store.setStock(Y, 0);
+	store.setStockAt(X, 'Iliya Island', 10); store.setStockAt(X, store.BAG, 3);
+	store.setStockAt(Y, store.BAG, 2);
+	// The wharf: three X out of the bag and sold, two Y out of the bag
+	// and put in Velia's storage -- in tripOf's order, drops before the bag.
+	store.applyTrip({
+		delta: { [X]: -3 },
+		moves: [{ item: Y, from: '', to: 'Velia', n: 2 }, { item: X, from: store.BAG, to: '', n: 3 }, { item: Y, from: store.BAG, to: '', n: 2 }],
+		at: store.ABOARD, label: 'Sold at the wharf'
+	});
+	assert.equal(store.stockAt(X, 'Iliya Island'), 10, 'the sale came out of the bag, not off Iliya');
+	assert.equal(store.stockAt(X, store.BAG), 0);
+	assert.equal(store.stockAt(X, ''), 0);
+	assert.equal(store.stockAt(Y, 'Velia'), 2, 'dropped where it was put');
+	assert.equal(store.stockAt(Y, store.BAG), 0);
+	assert.equal(store.stockAt(Y, ''), 0);
+	store.setStock(X, 0); store.setStock(Y, 0);
+});
+
 // The hold's slots are enforced where goods go aboard by hand, and only
 // flagged where what is written already happened (owner, 2026-10-01).
 // A Volante has twenty slots; a [Level 5] takes one each.

@@ -81,7 +81,7 @@ export function restore() {
 		if (s.planDone && s.planDone.day === barterKey() && Array.isArray(s.planDone.ids)) V.planDone = { day: s.planDone.day, board: typeof s.planDone.board === 'string' ? s.planDone.board : '', ids: s.planDone.ids.filter(x => typeof x === 'string').slice(0, 8) };
 		V.ownWay = s.ownWay === true;
 		if (Array.isArray(s.packed)) V.packed = new Set(s.packed.filter(k => typeof k === 'string' && k.startsWith('g|')));
-		if (s.packLog) V.packLog = cleanApplied(s.packLog);
+		if (s.packLog) V.packLog = { ...cleanApplied(s.packLog), of: String(s.packLog.of || ''), mat: String(s.packLog.mat || '') };
 		if (s.routeEdit && typeof s.routeEdit.key === 'string') V.routeEdit = { key: s.routeEdit.key, skip: Array.isArray(s.routeEdit.skip) ? s.routeEdit.skip.map(Number).filter(Number.isFinite).slice(0, 40) : [], nudge: Object.fromEntries(Object.entries(s.routeEdit.nudge || {}).map(([k, v]) => [k, Math.max(-20, Math.min(20, Math.round(Number(v) || 0)))]).filter(([, v]) => v).slice(0, 40)), trips: Array.isArray(s.routeEdit.trips) ? s.routeEdit.trips.filter(x => typeof x === 'string').slice(0, 12) : [] };
 		// The orders start shut on every visit: they are set once and
 		// forgotten, and a page that opens on all ten of them is a page a
@@ -107,9 +107,12 @@ export function restore() {
 			// run that outlived its page -- a phone gone to sleep, a tab
 			// reloaded an hour in, which is most runs -- was recorded as if
 			// its shore goods had cost nothing.
-			for (const k of ['loaded', 'bagLoaded', 'bagFromHold', 'bought', 'parleyUsed', 'cost', 'silver', 'net', 'trades', 'questsHome', 'chains', 'goal', 'item', 'time', 'port', 'drawnAt', 'lastTick', 'lastAt', 'weightStart', 'appliedN', 'cal', 'study']) if (s.sail[k] !== undefined) keep[k] = s.sail[k];
+			for (const k of ['loaded', 'bagLoaded', 'bagFromHold', 'bought', 'parleyUsed', 'cost', 'silver', 'net', 'trades', 'questsHome', 'chains', 'goal', 'item', 'time', 'port', 'drawnAt', 'lastTick', 'lastAt', 'weightStart', 'appliedN', 'cal', 'study', 'layout', 'boardOf', 'matOf']) if (s.sail[k] !== undefined) keep[k] = s.sail[k];
 			if (s.sail.applied) keep.applied = cleanApplied(s.sail.applied);
+			if (s.sail.left) keep.left = cleanApplied(s.sail.left);
 			if (s.sail.packLog) keep.packLog = cleanApplied(s.sail.packLog);
+			if (Array.isArray(s.sail.skipped)) keep.skipped = s.sail.skipped.map(String);
+			if (Array.isArray(s.sail.claimed)) keep.claimed = s.sail.claimed.filter(c => c && typeof c.id === 'string' && c.delta && typeof c.delta === 'object');
 			if (Array.isArray(s.sail.known)) keep.known = s.sail.known.map(String);
 			if (Array.isArray(s.sail.told)) keep.told = s.sail.told.filter(x => x && typeof x.item === 'string' && typeof x.g === 'string');
 			V.sail = { key: s.sail.key, done: s.sail.done.map(String), seen: {}, got: {}, kept: Array.isArray(s.sail.kept) ? s.sail.kept.map(String) : [], stops: Array.isArray(s.sail.stops) ? s.sail.stops : [], ...keep };
@@ -152,10 +155,12 @@ export function restore() {
 			else delete V.matBoard.used;   // kept before attempts were: read back from today's runs
 			// The rolled islands were asked about once this list: not again.
 			if (s.matBoard.asked === true) V.matBoard.asked = true;
+			if (Number(s.matBoard.freshAt) > 0) V.matBoard.freshAt = Number(s.matBoard.freshAt);
 		}
 		if (s.board && Array.isArray(s.board.answers)) {
 			V.board = {
 				day: String(s.board.day || ''),
+				...(typeof s.board.since === 'string' && s.board.since ? { since: s.board.since } : {}),
 				answers: s.board.answers.filter(a => a && npcById.has(Number(a.npcId)) && typeof a.give === 'string' && typeof a.recv === 'string').map(a => ({ npcId: Number(a.npcId), give: a.give, recv: a.recv, ...(Number(a.paid) > 0 ? { paid: Math.floor(Number(a.paid)) } : {}) })),
 				// A board sailed on the sailor's own word rather than on
 				// one of the forty layouts.

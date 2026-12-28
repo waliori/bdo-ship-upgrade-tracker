@@ -168,7 +168,7 @@ async function flush() {
 	if (flushing) { again = true; return; }
 	flushing = true;
 	clearTimeout(timer);
-	let failed = false;
+	let failed;
 	try {
 		do {
 			again = false;

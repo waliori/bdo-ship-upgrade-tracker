@@ -39,9 +39,9 @@ function tallyRow(tally, n = 9) {
  * layout); `ticked` every island on today's list; `onTake(page)` ticks a
  * layout's islands onto it.
  */
-export function openMaterialBook({ pages = [], answers = [], ticked = [], onTake = null } = {}) {
+export function openMaterialBook({ pages = [], answers = [], ticked = [], onTake = null, barters = Infinity } = {}) {
 	const onList = new Set(ticked.map(Number));
-	const fit = fitOf(answers, pages);
+	const fit = fitOf(answers, pages, barters);
 	let query = '';
 	let open = null;     // a page's id
 

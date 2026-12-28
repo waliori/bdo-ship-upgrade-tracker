@@ -234,8 +234,11 @@ test('a drop is named and never timed', () => {
 test('a weekly counts once a week, and fewer days at sea mean more days', () => {
 	const q = weekly('croc', [{ C: 5 }]);
 	const barter = barterer({ X: { per: 2, list: 'material' } });
-	const full = wayToGet({ missing: { C: 10 }, sources: { quests: [q] }, state: { purse: { coins: 0 }, capacity } });
-	assert.equal(full.days, 8);
+	// Twice is this week's and the next: on a Wednesday the Thursday reset
+	// is the next day, on a Thursday a week off -- not whole weeks either way.
+	const on = now => wayToGet({ missing: { C: 10 }, sources: { quests: [q] }, state: { purse: { coins: 0 }, capacity, now } }).days;
+	assert.equal(on(Date.parse('2026-12-23T12:00:00Z')), 2);
+	assert.equal(on(Date.parse('2026-12-24T12:00:00Z')), 8);
 	const daysOff = wayToGet({ missing: { X: 12 }, sources: { barter }, state: { purse: { coins: 0 }, capacity }, orders: { days: 3 } });
 	const daysOn = wayToGet({ missing: { X: 12 }, sources: { barter }, state: { purse: { coins: 0 }, capacity }, orders: { days: 7 } });
 	assert.ok(daysOff.days > daysOn.days, `${daysOff.days} > ${daysOn.days}`);
@@ -304,4 +307,35 @@ test('a quest is said at the reward the game gives, with the part the plan needs
 	const whole = wayToGet({ missing: { S: 45 }, sources: { quests: [weekly('otters', undefined, { S: 45 })] }, state: { purse: { coins: 0 }, capacity } });
 	assert.deepEqual(whole.quests[0].pays, [{ item: 'S', qty: 45, gives: 45 }]);
 	assert.doesNotMatch(legsOf(whole, 'S')[0].lines[0], /of them/);
+});
+
+test('one draw is a draw, as the To Get step says it', async () => {
+	// The barter step wrote "1 draws of the material list" (audit, Dec 2026).
+	const { listDraws } = await import('../js/get-plan.js');
+	assert.equal(listDraws(1, 'material'), '1 draw of the material list');
+	assert.equal(listDraws(3, 'trade'), '3 draws of the trade list');
+	assert.match(await readFile(new URL('../js/screen-get.js', import.meta.url), 'utf8'), /listDraws\(Math\.ceil\(r\.material\), 'material'\)/);
+});
+
+test('a Market good none list and none ever sold is not sent to the Market', () => {
+	// To Get sent players to buy plywood the Market never had (ccjmne, Dec 2026).
+	const acquisition = { P: { Market: ['Central Market'] } };
+	const at = unlisted => legsOf(wayToGet({ missing: { P: 10 }, sources: { acquisition, unlisted }, state: { purse: { coins: 0 }, capacity } }), 'P')[0];
+	assert.equal(at({}).kind, 'market');
+	const leg = at({ P: true });
+	assert.equal(leg.kind, 'find');
+	assert.match(leg.why, /none listed on the Central Market/);
+});
+
+test('a quest left out is not counted, and the row says why', () => {
+	const args = skip => ({
+		missing: { Seal: 10 }, state: { purse: { coins: 0, silver: 0 }, capacity },
+		sources: { quests: [daily('hunt', null, { Seal: 5 }), daily('fetch', null, { Seal: 1 })] }, orders: { skip }
+	});
+	assert.equal(wayToGet(args([])).days, 2);
+	const way = wayToGet(args(['hunt']));
+	assert.deepEqual(way.quests.map(q => q.id), ['fetch']);
+	assert.equal(way.days, 10);
+	assert.match(JSON.stringify(wayToGet(args(['hunt', 'fetch'])).residual.concat(wayToGet(args(['hunt', 'fetch'])).legs)), /switched off/);
+	assert.deepEqual(readGetOrders({ skip: ['a', 'a', 3, ''] }).skip, ['a']);
 });

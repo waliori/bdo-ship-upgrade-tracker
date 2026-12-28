@@ -12,15 +12,16 @@ import { npcById, ports } from '../barter_npcs.js';
 import { nearestWharf, wharves } from '../wharves.js';
 import { gradeById } from '../crystals.js';
 import { openDialog, closeDialog, toast } from '../dialogs.js';
+import { openPicker } from '../picker.js';
 import * as store from '../state.js';
 import { legLengths, pathLength, sailRange, fmtRange, calibrate, fmtDistance, DEFAULT_CAL } from '../sailing.js';
 import { rationPlan, calibrateRations, fmtRations, fmtRationRange, drainRate, RATION_RESERVE } from '../rations.js';
 import { looksLikeGameXML } from '../worldmap.js';
 import { parleyPerTrade, PARLEY, GOODS, amount, bestExchange, levelOf, triesFor } from '../barter.js';
-import { aboardStock } from '../barter-plan.js';
+import { aboardStock, weightOf } from '../barter-plan.js';
 import { SAVED_MAX, PREVIOUS, keepNamed, replaceAt } from '../saved-routes.js';
 import { marketPrice } from '../market.js';
-import { routeLedger, perHour } from '../route-ledger.js';
+import { routeLedger, holdAlong, perHour } from '../route-ledger.js';
 import { barterData, barterProfile } from '../ui-state.js';
 import { mv, persist, restore } from './state.js';
 import { gameImportRead, openGameImport } from './game-map.js';
@@ -71,8 +72,8 @@ export function routeHTML(marks) {
 	const costs = mv.stops.map(id => stopParley(id, marks, prof));
 	const ledger = routeLedger({
 		stops: mv.stops,
-		tradesAt: id => (mv.runTrades[id] ? [mv.runTrades[id]] : stopTrades(id, marks)),
-		timesAt: id => (mv.runTrades[id] ? mv.runTrades[id].times : mv.tradesMode === 'all' ? triesAt(id, marks) : 1),
+		tradesAt: id => tradesHere(id, marks),
+		timesAt: id => timesHere(id, marks),
 		aboard: heldGoods().reduce((a, g) => a + g.weight, 0),
 		price: marketPrice,
 		hold: me.hold
@@ -83,17 +84,15 @@ export function routeHTML(marks) {
 	// fall leg by leg. `k` is the row the leg arrives at; the leg home
 	// arrives at no row.
 	const seq = routeSeq(marks);
+	const along = holdOf(seq, marks, me.hold);
+	const holdBefore = k => (k ? along.rows[k - 1] : along.start);
 	const legList = [];
-	let isles = 0;
 	seq.forEach((s, k) => {
 		const m = legTo(k);
-		const before = isles ? ledger.stops[isles - 1] : null;
-		if (m != null) legList.push({ k, m, holdAt: before ? before.after : ledger.start, slow: before ? before.slow : ledger.slowStart });
-		if (s.kind === 'npc') isles++;
+		if (m != null) legList.push({ k, m, holdAt: holdBefore(k).weight, slow: holdBefore(k).slow });
 	});
 	if (port && mv.returnHome && legs.length > legList.length) {
-		const last = ledger.stops[ledger.stops.length - 1];
-		legList.push({ k: seq.length, m: legs[legs.length - 1], holdAt: last ? last.after : ledger.start, slow: last ? last.slow : ledger.slowStart });
+		legList.push({ k: seq.length, m: legs[legs.length - 1], holdAt: holdBefore(seq.length).weight, slow: holdBefore(seq.length).slow });
 	}
 	for (const l of legList) l.secs = secsOf(l.m, l.slow);
 	const legAt = k => legList.find(l => l.k === k) || null;
@@ -136,7 +135,8 @@ export function routeHTML(marks) {
 	const list = seq.map((s, k) => {
 		const leg = legChip(legAt(k));
 		const lowHere = lowRow && lowRow.n === s.n ? `<span class="map-row-sub warn">${T('rations run low after this stop — {left} left of {full}, an estimate', { left: esc(fmtRationRange(rations.legs[rations.lowAfter - 1].left)), full: esc(fmtRations(me.rations)) })}</span>` : '';
-		if (s.kind === 'stash') return stashRow(s, leg, k, lowHere);
+		const after = holdAfter(holdBefore(k), along.rows[k], me.hold);
+		if (s.kind === 'stash') return stashRow(s, leg, k, after + lowHere);
 		const id = s.id, n = s.place;
 		isle++;
 		const has = marks.get(id);
@@ -150,7 +150,7 @@ export function routeHTML(marks) {
 				<span class="map-row-sub">${esc(gameName(n.name))}${mv.runTrades[id]
 					? ''
 					: has ? ' · ' + esc([...has.items.keys()].map(gameName).join(', ')) : ` · ${T('nothing on your list here')}`}</span>
-				${mv.runTrades[id] ? runLine(mv.runTrades[id]) : cargoLine(id, has)}${holdAfter(ledger.stops[isle], me.hold)}${lowHere}${over ? `<span class="map-row-sub warn">${T('past what your Parley covers')}</span>` : ''}
+				${mv.runTrades[id] ? runLine(mv.runTrades[id]) : cargoLine(id, has)}${tradeSet(id, n)}${after}${lowHere}${over ? `<span class="map-row-sub warn">${T('past what your Parley covers')}</span>` : ''}
 			</span>
 			<span class="map-row-right">${mv.runTrades[id] ? img(mv.runTrades[id].item, 'map-icon') : has ? iconStrip([...has.items.keys()]) : ''}</span>
 			${gripHTML(k, gameName(n.at))}<button class="map-x" data-act="map-stop" data-npc="${id}"
@@ -168,7 +168,7 @@ export function routeHTML(marks) {
 	// as long as the deck allows.
 	const hold = `<div><div class="summary-k">${T('Hold')}</div><div class="summary-v">${F(me.hold.limit)} LT</div>
 				<div class="summary-sub">${T('the limit, as fitted')}${me.hold.aboard ? ` · ${T('{lt} of it {what}', { lt: F(me.hold.aboard), what: said(aboardWhat(me.hold)) })}` : ''} · ${T('{n} of Lv4–5', { n: Math.min(me.hold.slots ?? Infinity, Math.floor(me.hold.free / GOODS[5].weight)) })} · ${T('{n} of Lv6–7 a run', { n: Math.min(me.hold.slots ?? Infinity, Math.floor(me.hold.free / GOODS[6].weight)) })}${Number.isFinite(me.hold.slots) ? ` · ${T('{n} slots', { n: F(me.hold.slots) })}` : ''} · ${T('sails slower to {lt}, by the chart\'s estimate', { lt: F(me.hold.max) })}</div></div>`;
-	const rationsTile = rationsTileHTML(me, rations, legList, lowRow, rRate, rMeasured);
+	const rationsTile = rationsTileHTML(me, rations, legList, lowRow, lowLeg ? lowLeg.k : -1, rRate, rMeasured);
 	const total = pathLength(world);
 	const lastStop = npcById.get(mv.stops[mv.stops.length - 1]);
 	const wharf = lastStop && !mv.returnHome ? nearestWharf(lastStop.x, lastStop.y, 'wharf') : null;
@@ -192,7 +192,7 @@ export function routeHTML(marks) {
 		: '';
 	const mid = world.length > 1 ? (totalSecs[0] + totalSecs[1]) / 2 : 0;
 	const worth = worthTile(ledger, mid);
-	const carry = carryBlock(ledger);
+	const carry = carryBlock(along.need);
 	const sailingAs = mv.stops.length ? `<p class="map-hint map-as">${T('Sailing as <b>{name}</b>', { name: esc(gameName(me.name)) })} <button class="linky" data-act="map-setup-pick" title="${T('Sail a saved setup instead — the times follow its speed')}">${T('switch setup ▾')}</button> · ${speed.total}% · ${T('limit {lt} LT', { lt: F(me.hold.limit) })}${me.crew.seated ? ` · ${T('crew|{n} aboard', { n: me.crew.seated })}` : ''} · <button class="linky" data-act="view" data-id="crew">${T('change')}</button></p>` : '';
 	const stats = mv.stops.length ? `<div class="map-stats">
 			<div><div class="summary-k">${T('Stops')}</div><div class="summary-v">${mv.stops.length}</div>
@@ -248,7 +248,7 @@ export function routeHTML(marks) {
 		<details class="map-run-fold tools"><summary>${T('Route tools')}</summary>${stats}${savedHTML()}</details>`;
 	}
 	return `${empty}${sailingAs}
-		${startRow}${seedBtn}<div class="map-list">${list}</div>${mv.stops.length ? `<button class="ghost-btn wide" data-act="map-own-add">+ ${T('A stop at a wharf or a habitat')}</button>` : ''}${stats}${savedHTML()}`;
+		${startRow}${seedBtn}${overfullNote(seq, along)}<div class="map-list">${list}</div>${mv.stops.length ? `<button class="ghost-btn wide" data-act="map-own-add">+ ${T('A stop at a wharf or a habitat')}</button>` : ''}${stats}${savedHTML()}`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -266,6 +266,8 @@ export function routeHTML(marks) {
  */
 function stopParley(id, marks, prof) {
 	const mm = marks.get(id);
+	const set = mv.runTrades[id];
+	if (set) return parleyPerTrade({ ...prof, kind: barterKind(set.item) }) * set.times;
 	const times = mv.tradesMode === 'all' ? triesAt(id, marks) : 1;
 	if (mm && mm.items.size) {
 		// One exchange per kind you are there for: a material and a
@@ -312,7 +314,7 @@ function rationRate(me = currentShip()) {
  * which it does and the nearest wharf manager to call at, with the
  * detour that costs, and a button that puts the call in.
  */
-function rationsTileHTML(me, plan, legList, lowRow, rate, measured) {
+function rationsTileHTML(me, plan, legList, lowRow, lowK, rate, measured) {
 	if (!legList.length) return '';
 	const aboard = plan.start;
 	const d = rationDrain(me);
@@ -326,12 +328,12 @@ function rationsTileHTML(me, plan, legList, lowRow, rate, measured) {
 		const wharf = nearestWharf(at.x, at.y, 'wharf');
 		// The detour: from the stop to the wharf and on to the next stop,
 		// less the leg that would have been sailed anyway.
-		const nextLeg = legList.find(l => l.k === lowRow.k + 1);
+		const nextLeg = legList.find(l => l.k === lowK + 1);
 		const next = nextLeg ? routeSeq(marksNow())[nextLeg.k] : null;
 		const detour = wharf ? (Math.hypot(wharf.x - at.x, wharf.y - at.y) + (next ? Math.hypot(next.place.x - wharf.x, next.place.y - wharf.y) : 0)) * 0.25 - (nextLeg ? nextLeg.m : 0) : 0;
 		low = `<div class="summary-sub warn">${T('runs low after stop {n}, {place}: under a {pct} % reserve at the slow end of the range', { n: lowRow.n, place: esc(gameName(at.name || at.at)), pct: Math.round(RATION_RESERVE * 100) })}</div>
 			${wharf ? `<div class="summary-sub">${T('nearest wharf manager: {name} at {place}, {dist} off — a detour of about {detour}', { name: esc(gameName(wharf.name)), place: esc(gameName(wharf.at)), dist: esc(fmtDistance(Math.hypot(wharf.x - at.x, wharf.y - at.y) * 0.25)), detour: esc(fmtDistance(Math.max(0, detour))) })}</div>
-			<button class="ghost-btn wide" data-act="map-rations-call" data-k="${lowRow.k}" title="${T('Thread a call at {name} into the run before the pool runs low', { name: esc(gameName(wharf.name)) })}">${T('Put in a rations call after stop {n}', { n: lowRow.n })}</button>` : ''}`;
+			<button class="ghost-btn wide" data-act="map-rations-call" data-k="${lowK}" title="${T('Thread a call at {name} into the run before the pool runs low', { name: esc(gameName(wharf.name)) })}">${T('Put in a rations call after stop {n}', { n: lowRow.n })}</button>` : ''}`;
 	}
 	return `<div>${head}${use}${low}</div>`;
 }
@@ -361,6 +363,8 @@ function heldGoods() {
 
 /** How many of one good are aboard. */
 function aboardOf(name) {
+	// A land good aboard is noted on the ship; in the bags it is to hand too.
+	if (levelOf(name) === null) return store.stockAt(name, '') + store.stockAt(name, store.ABOARD);
 	return aboardStock(store)[name] || 0;
 }
 
@@ -376,17 +380,20 @@ export const n1 = v => F(Math.round(v * 10) / 10);
 /** A wharf call on the route list: what is left in storage there, and
  *  what the [Level 7]s aboard fetch, with none of a barterer's
  *  furniture -- there is nothing to trade at a wharf. */
+const isWharf = c => wharves.some(w => w.x === c.x && w.y === c.y) || ports.some(p => p.x === c.x && p.y === c.y);
+/** What a call leaves ashore, and what it brings aboard. */
+const goodsLine = c => [['drops', '−'], ['takes', '+']].filter(([k]) => c[k].length).map(([k, sign]) => `<span class="map-drops" title="${k === 'drops' ? T('leaves in storage') : T('comes aboard')}">${c[k].map(d => `<span class="map-drop">${img(d.item, 'map-icon')}<b>${sign} ${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('')}</span>`).join('');
 function stashRow(s, leg, k = -1, extra = '') {
 	const c = s.place;
 	if (c.own) return `<div class="map-stop-row stash${k === mv.stepIdx ? ' on' : ''}" data-act="map-step" data-i="${k}" data-step-row role="button" tabindex="0" title="${T('Step to {place}', { place: esc(gameName(c.name)) })}">
 		<span class="map-stop-n stash" title="${T('A stop of your own')}">${ico('anchor')}</span>
 		<span class="map-row-main">
 			<span class="map-row-name"><span class="map-row-name-t">${esc(gameName(c.name))}</span>${leg}</span>
-			<span class="map-row-sub">${T('stop {n}', { n: s.n })} · ${T('a stop of your own')}</span>${extra}
+			<span class="map-row-sub">${T('stop {n}', { n: s.n })} · ${T('a stop of your own')}</span>
+			${goodsLine(c)}${isWharf(c) ? `<span class="map-row-sub map-set"><button class="linky" data-act="map-own-goods" data-k="${s.k}">${T('Leave or pick up goods')}</button></span>` : ''}${extra}
 		</span>
 		${gripHTML(k, gameName(c.name))}<button class="map-x" data-act="map-own-del" data-k="${s.k}" aria-label="${T('Remove {place} from the route', { place: esc(gameName(c.name)) })}">×</button>
 	</div>`;
-	const drops = c.drops.map(d => `<span class="map-drop">${img(d.item, 'map-icon')}<b>${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('');
 	const questsHere = (c.quests || []).length ? `<span class="map-quests">${c.quests.map(q => `<span class="map-quest">${ico('scroll')} ${esc(gameName(q))}</span>`).join('')}</span>` : '';
 	const questOnly = questsHere && !c.drops.length && !c.sale;
 	return `<div class="map-stop-row stash${questOnly ? ' quest' : ''}${k === mv.stepIdx ? ' on' : ''}"${k >= 0 ? ` data-act="map-step" data-i="${k}" data-step-row role="button" tabindex="0" title="${T('Step to {place}', { place: esc(gameName(c.at)) })}"` : ''}>
@@ -394,7 +401,7 @@ function stashRow(s, leg, k = -1, extra = '') {
 		<span class="map-row-main">
 			<span class="map-row-name"><span class="map-row-name-t">${esc(gameName(c.name))}</span>${leg}</span>
 			<span class="map-row-sub">${T('stop {n}', { n: s.n })} · ${questOnly ? esc(gameName(c.at)) : T('{place} wharf', { place: esc(gameName(c.at)) })}${questOnly ? ` · ${c.fetch ? T('a quest picked up here') : T('a quest handed in here')}` : c.rations ? ` · ${T('rations bought here, the pool full again')}` : c.drops.length ? ` · ${T('the hold is lightened here')}` : ` · ${T('the hold is sold down here')}`}</span>
-			${drops ? `<span class="map-drops">${drops}</span>` : ''}
+			${goodsLine(c)}
 			${c.sale ? `<span class="map-row-sub ok">${c.silver ? T('sells {n} [Level 7] for {silver}', { n: n1(c.sale), silver: FC(c.silver) }) : T('sells {n} [Level 7]', { n: n1(c.sale) })}</span>` : ''}
 			${questsHere}${extra}
 		</span>
@@ -435,9 +442,11 @@ function cargoTile(hold) {
  *  and a good, keyed by the barterer. */
 export function readTrades(rows) {
 	const out = {};
+	// Counts a trade can have: a file edited by hand said 1e300 of them.
+	const count = (n, most) => (Number(n) > 0 ? Math.min(most, Number(n)) : 1);
 	for (const r of Array.isArray(rows) ? rows : []) {
 		if (!Array.isArray(r) || !npcById.has(Number(r[0])) || typeof r[1] !== 'string' || typeof r[3] !== 'string') continue;
-		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: Number(r[5]) || 1, giveN: Number(r[6]) || 1, times: Math.max(1, Number(r[7]) || 1) };
+		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: count(r[5], 1e4), giveN: count(r[6], 1e5), times: Math.max(1, Math.round(count(r[7], 999))) };
 	}
 	return out;
 }
@@ -449,11 +458,14 @@ export function readTrades(rows) {
  * lightened into storage and the [Level 7]s are sold -- so it carries
  * no npc and lives beside the stops rather than among them.
  */
+const readGoods = list => (Array.isArray(list) ? list : [])
+	.filter(d => Array.isArray(d) && typeof d[0] === 'string' && Number(d[1]) > 0)
+	.map(d => ({ item: d[0], n: Number(d[1]) })).slice(0, 40);
 export function readStash(rows) {
 	const out = [];
 	for (const r of Array.isArray(rows) ? rows : []) {
 		if (!Array.isArray(r)) continue;
-		const [i, name, at, x, y, drops, sale, silver, quests, why] = r;
+		const [i, name, at, x, y, drops, sale, silver, quests, why, takes] = r;
 		if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) continue;
 		out.push({
 			// A call put in for rations: nothing is dropped or sold, the
@@ -470,9 +482,10 @@ export function readStash(rows) {
 			name: String(name || 'Wharf').slice(0, 40),
 			at: String(at || '').slice(0, 40),
 			x: Number(x), y: Number(y),
-			drops: (Array.isArray(drops) ? drops : [])
-				.filter(d => Array.isArray(d) && typeof d[0] === 'string' && Number(d[1]) > 0)
-				.map(d => ({ item: d[0], n: Number(d[1]) })).slice(0, 12),
+			drops: readGoods(drops),
+			// What comes aboard here: a planned run's loads, or what the
+			// sailor picks up again.
+			takes: readGoods(takes),
 			sale: Math.max(0, Number(sale) || 0),
 			silver: Math.max(0, Number(silver) || 0)
 		});
@@ -482,9 +495,11 @@ export function readStash(rows) {
 
 /** The wharf calls as readStash takes them back: what a link, a saved
  *  route and the browser's own copy all carry. */
-function stashRows() {
-	return mv.runStash.map(c => [c.i, c.name, c.at, c.x, c.y, c.drops.map(d => [d.item, d.n]), c.sale, c.silver, c.quests || [], c.own ? 'own' : c.rations ? 'rations' : c.fetch ? 'fetch' : '']);
+export function stashRowsOf(calls) {
+	const goods = list => (list || []).map(d => [d.item, d.n]);
+	return calls.map(c => [c.i, c.name, c.at, c.x, c.y, goods(c.drops), c.sale, c.silver, c.quests || [], c.own ? 'own' : c.rations ? 'rations' : c.fetch ? 'fetch' : '', goods(c.takes)]);
 }
+const stashRows = () => stashRowsOf(mv.runStash);
 
 /** Whether the run's wharf calls belong to the route as it stands.
  *  They are the Barter tab's reading of one plotted run: edit the
@@ -531,12 +546,119 @@ function stopTrades(id, marks) {
 	return [...best.values()];
 }
 
-/** The hold after this stop's exchanges, on a stop's row. */
-function holdAfter(entry, hold) {
-	if (!entry || !entry.trades || !entry.change) return '';
-	const over = entry.after > hold.free;
-	const dead = entry.after > hold.max;
-	return `<span class="map-row-sub${dead ? ' warn' : over ? ' amber' : ''}" title="${T('Goods only: what this stop takes aboard and hands over, on top of what was there')}">${dead ? T('hold after: {lt} LT — more than the hull will move under', { lt: F(Math.max(0, entry.after)) }) : over ? T('hold after: {lt} LT — overweight, slower', { lt: F(Math.max(0, entry.after)) }) : T('hold after: {lt} LT', { lt: F(Math.max(0, entry.after)) })}</span>`;
+/** What a stop is sailed for: the trade the run or the sailor set there,
+ *  else the best on offer for what is on the list. */
+const tradesHere = (id, marks) => (mv.runTrades[id] ? [mv.runTrades[id]] : stopTrades(id, marks));
+const timesHere = (id, marks) => (mv.runTrades[id] ? mv.runTrades[id].times : mv.tradesMode === 'all' ? triesAt(id, marks) : 1);
+
+/** The hold at every row of the route as sailed. */
+const holdOf = (seq, marks, hold) => holdAlong({
+	rows: seq.map(s => (s.kind === 'npc' ? { trades: tradesHere(s.id, marks), times: timesHere(s.id, marks) } : s.place)),
+	aboard: aboardStock(store), hold
+});
+
+/** The hold after this row, where the row moves goods. */
+function holdAfter(before, now, hold) {
+	if (now.weight === before.weight && now.slots === before.slots) return '';
+	const lt = F(Math.round(now.weight));
+	return `<span class="map-row-sub${now.dead || now.full ? ' warn' : now.over ? ' amber' : ''}" title="${T('Goods only: what this stop takes aboard and hands over, on top of what was there')}">${now.dead ? T('hold after: {lt} LT — more than the hull will move under', { lt }) : now.over ? T('hold after: {lt} LT — overweight, slower', { lt }) : T('hold after: {lt} LT', { lt })}${now.full ? ` · ${T('{used} / {cap} slots', { used: F(now.slots), cap: F(hold.slots) })}` : ''}</span>`;
+}
+
+/** Where the hold is overfull, said once above the list. */
+function overfullNote(seq, along) {
+	const bad = r => r.over || r.full;
+	const at = seq.filter((_, k) => bad(along.rows[k])).map(s => s.n);
+	const out = bad(along.start) ? `<p class="map-hint warn">${T('The hold is overfull leaving port, with what this route needs loaded.')}</p>` : '';
+	// Stops in a row are said as one stretch: 3–9, 12.
+	const runs = [];
+	for (const n of at) { const last = runs[runs.length - 1]; if (last && last[1] === n - 1) last[1] = n; else runs.push([n, n]); }
+	return out + (at.length ? `<p class="map-hint warn">${at.length === 1 ? T('The hold is overfull after stop {n}.', { n: at[0] }) : T('The hold is overfull after stops {list}.', { list: runs.map(([a, b]) => (a === b ? a : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`)).join(', ') })}</p>` : '');
+}
+
+/** The trade made at an island, to be set by hand: which, and how many times. */
+function tradeSet(id, n) {
+	if (!goodsOf(id).some(g => g.give)) return '';
+	const t = mv.runTrades[id];
+	return `<span class="map-row-sub map-set">${t ? `<label>× <input class="purse-inline" type="text" inputmode="numeric" value="${F(t.times)}" data-act="map-trade-times" data-npc="${id}" aria-label="${T('How many times, at {place}', { place: esc(gameName(n.at)) })}"></label> ` : ''}<button class="linky" data-act="map-trade-pick" data-npc="${id}">${t ? T('change') : T('Set the trade')}</button></span>`;
+}
+
+/** Choose what is traded at an island: what the hold can pay for by then first. */
+export function openTradePick(id) {
+	const npc = npcById.get(id);
+	if (!npc) return;
+	const marks = marksNow(), seq = routeSeq(marks), k = seq.findIndex(s => s.id === id);
+	if (k < 0) return;
+	const along = holdOf(seq, marks, currentShip().hold);
+	const held = (k ? along.rows[k - 1] : along.start).held;
+	const now = mv.runTrades[id];
+	const items = goodsOf(id).filter(g => g.give).map((g, i) => ({ g, i, giveN: amount(g.giveQty) || 1, tries: triesFor(g.item, Number(g.tries) || 0) || 1 }))
+		.map(o => ({ ...o, can: Math.floor((held.get(o.g.give) || 0) / o.giveN + 1e-9) }));
+	const row = o => ({
+		id: String(o.i),
+		label: `${o.g.giveQty}× ${gameName(o.g.give)} → ${o.g.recvQty}× ${gameName(o.g.item)}`,
+		icon: img(o.g.item, 'map-icon'), meta: `×${o.tries}`,
+		group: o.can ? T('What the hold can pay for by then') : T('The island\'s other offers')
+	});
+	openPicker({
+		title: T('What do you trade at {place}?', { place: gameName(npc.at) }),
+		selected: now ? String((items.find(o => o.g.give === now.give && o.g.item === now.item) || {}).i) : undefined,
+		items: [...(now ? [{ id: 'none', label: T('No trade set here') }] : []), ...items.filter(o => o.can).map(row), ...items.filter(o => !o.can).map(row)],
+		onPick: pick => {
+			const o = items.find(x => String(x.i) === pick);
+			if (o) mv.runTrades[id] = readTrades([[id, o.g.give, o.g.giveQty, o.g.item, o.g.recvQty, amount(o.g.recvQty), o.giveN, o.can ? Math.min(o.can, o.tries) : o.tries]])[id];
+			else delete mv.runTrades[id];
+			persist();
+			refreshSide();
+			paintMap();
+		}
+	});
+}
+
+/** How many times the trade set at an island is made. */
+export function setTradeTimes(id, value) {
+	const t = mv.runTrades[id], n = Math.floor(Number(String(value).replace(/[^\d]/g, '')));
+	if (t && n > 0) mv.runTrades[id] = { ...t, times: Math.min(999, n) };
+	persist();
+	refreshSide();
+	paintMap();
+}
+
+/** What is left at a wharf of the sailor's own, and what is picked up there. */
+export function openStashGoods(k) {
+	const call = mv.runStash[k];
+	if (!call) return;
+	const marks = marksNow(), seq = routeSeq(marks), at = seq.findIndex(s => s.kind === 'stash' && s.k === k);
+	if (at < 0) return;
+	const along = holdOf(seq, marks, currentShip().hold);
+	const held = (at ? along.rows[at - 1] : along.start).held;
+	const count = (list, item) => (list.find(d => d.item === item) || { n: 0 }).n;
+	// What can be moved here: what is aboard by then, what the islands after
+	// it take, and what an earlier call left ashore.
+	const names = [...new Set([
+		...call.drops.map(d => d.item), ...call.takes.map(d => d.item), ...held.keys(),
+		...seq.slice(at + 1).filter(s => s.kind === 'npc').flatMap(s => tradesHere(s.id, marks).map(t => t.give)),
+		...seq.slice(0, at).filter(s => s.kind === 'stash').flatMap(s => s.place.drops.map(d => d.item))
+	])].filter(n => n && (weightOf(n) > 0 || levelOf(n) !== null));
+	const field = (what, item, n, label) => `<label>${label} <input class="field" type="text" inputmode="numeric" data-goods="${what}" data-item="${esc(item)}" value="${n || ''}" placeholder="0"></label>`;
+	const host = openDialog(`<h2>${T('Goods at {place}', { place: esc(gameName(call.name)) })}</h2>
+		<p class="dialog-copy">${names.length ? T('What you leave in storage here, and what you pick up again. The hold is counted with it for the rest of the route.') : T('Set the trades at your islands first: the goods they move are listed here.')}</p>
+		<div class="map-goods">${names.map(item => `<div class="map-goods-row">${img(item, 'map-icon')}
+			<span class="map-row-main"><span class="map-row-name">${tierName(item)}</span><span class="map-row-sub">${T('{n} aboard by then', { n: n1(held.get(item) || 0) })}</span></span>
+			${field('drops', item, count(call.drops, item), T('Leave ashore'))}${field('takes', item, count(call.takes, item), T('Pick up'))}</div>`).join('')}</div>
+		<div class="dialog-actions"><button class="ghost-btn" data-close>${T('Cancel')}</button>${names.length ? `<button class="act" data-goods-set>${T('Set')}</button>` : ''}</div>`);
+	const set = host.querySelector('[data-goods-set]');
+	if (!set) return;
+	set.addEventListener('click', () => {
+		const read = what => [...host.querySelectorAll(`[data-goods="${what}"]`)].map(i => [i.dataset.item, Math.min(1e6, Number(i.value.replace(/\D/g, '')) || 0)]);
+		const row = stashRowsOf([call])[0];
+		row[5] = read('drops');
+		row[10] = read('takes');
+		mv.runStash = mv.runStash.map((c, i) => (i === k ? readStash([row])[0] : c));
+		closeDialog();
+		persist();
+		refreshSide();
+		paintMap();
+	});
 }
 
 /**
@@ -577,9 +699,9 @@ function worthTile(l, seconds) {
  * are aboard already, and where the rest are dealt -- the island that
  * hands the good over and what it takes for it, from the same table.
  */
-function carryBlock(l) {
-	if (!l.carry.size) return '';
-	const rows = [...l.carry].sort((a, b) => (levelOf(b[0]) || 0) - (levelOf(a[0]) || 0) || a[0].localeCompare(b[0])).map(([give, n]) => {
+function carryBlock(need) {
+	if (!need.size) return '';
+	const rows = [...need].sort((a, b) => (levelOf(b[0]) || 0) - (levelOf(a[0]) || 0) || a[0].localeCompare(b[0])).map(([give, n]) => {
 		const need = Math.ceil(n);
 		const have = aboardOf(give);
 		const short = Math.max(0, need - have);
@@ -591,8 +713,8 @@ function carryBlock(l) {
 				<span class="map-row-sub">${have ? T('goods|{n} aboard', { n: F(have) }) : T('none aboard')}${short ? ` · ${T('{n} to get — {from}', { n: F(short), from: esc(from) })}` : ` · ${T('enough')}`}</span></span>
 		</div>`;
 	}).join('');
-	const kinds = l.carry.size;
-	const short = [...l.carry].filter(([give, q]) => aboardOf(give) < Math.ceil(q)).length;
+	const kinds = need.size;
+	const short = [...need].filter(([give, q]) => aboardOf(give) < Math.ceil(q)).length;
 	return `<details class="map-carry"${kinds <= 6 ? ' open' : ''}><summary class="summary-k">${T('Carry out of port')} <span class="map-courses-credit">${kinds === 1 ? T('{n} kind the loop hands over', { n: kinds }) : T('{n} kinds the loop hands over', { n: kinds })}${short ? T(', {n} not aboard', { n: short }) : T(', all aboard')}</span></summary>${rows}</details>`;
 }
 
@@ -758,7 +880,8 @@ export function trimRouteToParley() {
 	if (!kept.length || kept.length === mv.stops.length) return;
 	stashRoute();
 	mv.stops = kept;
-	mv.runStash = [];
+	// The sailor's own stops among the islands kept stay; a run's calls go.
+	mv.runStash = mv.runStash.filter(c => c.own && c.i <= kept.length);
 	persist();
 	refreshSide();
 	paintMap();
@@ -1106,14 +1229,18 @@ export function exportRoute() {
 		returnHome: mv.returnHome,
 		stops: ids.map(id => {
 			const n = npcById.get(id);
-			return { npc: id, name: n ? n.name : null, at: n ? n.at : null };
+			return { npc: id, name: n ? n.name : null, at: n ? n.at : null, ...(mv.runTrades[id] ? { trade: mv.runTrades[id] } : {}) };
 		}),
 		// The pauses a planned run makes between those stops: a wharf,
 		// how many islands are sailed before it, and what is left there.
 		calls: stashLive() ? mv.runStash.map(c => ({
 			after: c.i, name: c.name, at: c.at, x: c.x, y: c.y,
 			leaves: c.drops.map(d => ({ item: d.item, n: d.n })),
-			sells: c.sale, silver: c.silver
+			takes: c.takes.map(d => ({ item: d.item, n: d.n })),
+			sells: c.sale, silver: c.silver,
+			// What the call is for (a stop of the sailor's own, rations, a
+			// quest to fetch) and the quests handed in there.
+			quests: c.quests || [], why: c.own ? 'own' : c.rations ? 'rations' : c.fetch ? 'fetch' : ''
 		})) : []
 	}, null, 2);
 }
@@ -1152,11 +1279,20 @@ export function importRoute(text) {
 		else dropped++;
 	}
 	if (!ids.length) throw new Error('None of those stops is on this chart.');
+	// The save keeps sixty stops: the rest would be gone at the next visit.
+	dropped += ids.splice(60).length;
+	// Read whole before anything on the chart is replaced.
+	const goods = list => (Array.isArray(list) ? list : []).filter(Boolean).map(d => [d.item, d.n]);
+	const trades = readTrades(data.stops.filter(s => s && s.trade).map(({ npc, id, trade: t }) => [npc ?? id, t.give, t.giveText, t.item, t.recvText, t.recv, t.giveN, t.times]));
+	const calls = readStash((Array.isArray(data.calls) ? data.calls : []).filter(Boolean)
+		.map(c => [c.after, c.name, c.at, c.x, c.y, goods(c.leaves), c.sells, c.silver, c.quests,
+			// A file from before the calls said what they are for: one that moves
+			// nothing is a stop the sailor put in, to be edited like any other.
+			c.why ?? (goods(c.leaves).length || c.sells ? '' : 'own'), goods(c.takes)]));
 	if (mv.stops.length && mv.stops.join('.') !== ids.join('.')) stashRoute();
 	mv.stops = ids;
-	mv.runTrades = {};
-	mv.runStash = readStash((Array.isArray(data.calls) ? data.calls : [])
-		.map(c => [c.after, c.name, c.at, c.x, c.y, (c.leaves || []).map(d => [d.item, d.n]), c.sells, c.silver]));
+	mv.runTrades = trades;
+	mv.runStash = calls;
 	mv.stopsPick = mv.mapPick || '';
 	mv.startPort = data.start && ports.some(p => p.id === Number(data.start.id)) ? Number(data.start.id) : 0;
 	mv.returnHome = data.returnHome === true;

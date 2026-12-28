@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routeLedger, perHour } from '../js/route-ledger.js';
+import { routeLedger, holdAlong, perHour } from '../js/route-ledger.js';
 import { GOODS } from '../js/barter.js';
 
 const trades = {
@@ -75,4 +75,35 @@ test('given the hull, the ledger says how much speed each leg keeps', () => {
 	assert.equal(heavy.stops[0].slow, 0.75);
 	// Without the hull nothing is slowed and the entries are as they were.
 	assert.equal('slow' in routeLedger({ stops: [1], tradesAt: () => [] }).stops[0], false);
+});
+
+test('the hold along a hand-made route: what comes out of port, what a wharf takes and gives back', () => {
+	const A = '[Level 4] Shell', B = '[Level 5] Pearl', wA = GOODS[4].weight, wB = GOODS[5].weight;
+	const hold = { free: 6 * wA, max: 10 * wA, slots: 4 };
+	const deal = (give, item, times) => ({ trades: [{ give, giveN: 1, item, recv: 1 }], times });
+	const h = holdAlong({
+		rows: [
+			deal('[Level 3] Rope', A, 5),                        // the ropes come out of port
+			{ drops: [{ item: A, n: 3 }], takes: [] },           // three left ashore
+			deal(A, B, 2),
+			{ drops: [], takes: [{ item: A, n: 3 }] },           // and picked up again
+			deal(A, B, 3)
+		],
+		aboard: { '[Level 3] Rope': 2 }, hold
+	});
+	assert.deepEqual([...h.need], [['[Level 3] Rope', 5]], 'only what no island or wharf hands over first');
+	assert.equal(h.start.weight, 5 * GOODS[3].weight);
+	assert.equal(h.rows[0].weight, 5 * wA);
+	assert.equal(h.rows[1].weight, 2 * wA);
+	assert.equal(h.rows[2].weight, 2 * wB);
+	assert.equal(h.rows[3].weight, 2 * wB + 3 * wA);
+	assert.equal(h.rows[4].slots, 5);
+	assert.equal(h.rows[4].full, true, 'five [Level 5] in four slots');
+});
+
+test('the hold says where it is over its limit, and a sale empties it', () => {
+	const wA = GOODS[7].weight, hold = { free: 2 * wA, max: 3 * wA };
+	const h = holdAlong({ rows: [{ takes: [{ item: '[Level 7] Crown', n: 3 }] }, { takes: [{ item: '[Level 7] Crown', n: 1 }] }, { sale: 4 }], hold });
+	assert.deepEqual(h.rows.map(r => [r.over, r.dead]), [[true, false], [true, true], [false, false]]);
+	assert.equal(h.rows[2].weight, 0);
 });

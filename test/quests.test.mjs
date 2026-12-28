@@ -52,3 +52,12 @@ test('every quest has a cadence the screen can group by', () => {
 	assert.equal(cadenceOf(questById['khan']), 'weekly');
 	assert.equal(cadenceOf(questById['omg-nineshark']), 'daily');
 });
+
+test('every weekly enters the day’s errands, the Thursday ones too', async () => {
+	// The guild weeklies read 'weekly, resets Thursday' and were matched
+	// by the whole string, so the Map's loop never took them.
+	const { todaysQuests } = await import('../js/quest-today.js');
+	const got = new Set(todaysQuests({ kinds: ['weekly'], done: {} }).map(q => q.id));
+	const missing = quests.filter(q => cadenceOf(q) === 'weekly' && !q.group && !got.has(q.id)).map(q => q.id);
+	assert.deepEqual(missing, []);
+});

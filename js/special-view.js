@@ -36,7 +36,9 @@ export function specialNow() {
 	const sp = special();
 	if (!sp.since) return null;
 	const runs = store.getProfile('runs', []) || [];
-	const recorded = countsSince(runs, sp.since, sp.skip);
+	// The runs kept are the last sixty; what older ones counted since
+	// the last one was folded into `rolled` as they were let go.
+	const recorded = plus(countsSince(runs, sp.since, sp.skip), sp.rolled);
 	const counts = plus(recorded, sp.plus);
 	// Reported part-way through the run still being sailed: its first
 	// stops belong to the one reported, until the run is recorded.
@@ -113,7 +115,8 @@ export function specialFigHTML(stops, at) {
 		${crosses ? `<span class="run-note">${T('From this stop on a Special Barter can come: watch for the message, and look at the island the Barter Information window names.')}</span>` : ''}</div>`;
 }
 
-const write = (next, label) => store.setProfile('special', { ...special(), ...next }, label);
+// A new `since` starts the count again: what rolled off belongs to the old one.
+const write = (next, label) => store.setProfile('special', { ...special(), ...(next.since ? { rolled: {} } : {}), ...next }, label);
 
 /** The gauge started again from now; the stops ticked on the run being
  *  sailed are left out of the next. */

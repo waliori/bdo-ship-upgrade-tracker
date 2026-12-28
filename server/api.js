@@ -100,7 +100,7 @@ export function apiRoutes({ build = null } = {}) {
 	/** Who is signed in, if anyone. Answers 200 either way -- being signed
 	 *  out is a normal state for this app, not an error. */
 	router.get('/me', wrap(async (req, res) => {
-		const uid = sessionUser(req);
+		const uid = sessionUser(req, res);
 		if (!uid) return res.json({ signedIn: false });
 		const user = await cachedUser(uid);
 		if (!user) {

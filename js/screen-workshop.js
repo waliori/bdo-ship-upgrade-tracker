@@ -49,14 +49,14 @@ export function outlook(e) {
  */
 export function attemptsFor(base, stoneName) {
 	const out = { won: 0, lost: 0, stones: 0 };
-	const won = `${base} reached +`;
-	const lost = ` ${base}`;
 	for (const e of store.getState().history) {
-		if (e.type !== 'enhance' || !e.label) continue;
-		if (e.label.startsWith(won)) out.won++;
-		else if (e.label.startsWith(`Failed attempt at +`) && e.label.endsWith(lost)) out.lost++;
-		else if (e.label.startsWith(`${base} fell to +`)) out.lost++;
-		else continue;
+		// By what moved, not by the words: the label is kept in the
+		// language it was written in, and no part's name holds another's.
+		if (e.type !== 'enhance' || !e.label || !e.label.includes(base)) continue;
+		const moved = Object.entries(e.delta || {}).map(([item, n]) => ({ n, at: parseEnhanced(item) })).filter(x => x.at.base === base);
+		const got = moved.find(x => x.n > 0), gone = moved.find(x => x.n < 0);
+		if (got && !(gone && gone.at.level > got.at.level)) out.won++;
+		else out.lost++;
 		if (e.delta && e.delta[stoneName] < 0) out.stones -= e.delta[stoneName];
 	}
 	return out;

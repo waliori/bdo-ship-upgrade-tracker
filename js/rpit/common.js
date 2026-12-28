@@ -95,8 +95,24 @@ export function fillOfRun(I, r) {
 	return v;
 }
 
+// A plan sailed once is not sailed again: half the plans a search judges it
+// has judged before (28,000 of 53,000 on a heavy day), and the sailing is
+// nearly all the search costs. Kept by the instance, let go with it. The
+// run handed back is shared: read, never written.
+const KEPT = 4000;
+export function sailed(I, plan) {
+	if (!I.__sailed) Object.defineProperty(I, '__sailed', { value: new Map(), enumerable: false });
+	const key = JSON.stringify([plan.buy, plan.load, plan.bag, plan.store, plan.visits]);
+	let r = I.__sailed.get(key);
+	if (!r) {
+		if (I.__sailed.size >= KEPT) I.__sailed.clear();
+		I.__sailed.set(key, r = simulate(I, planPolicy(plan), { mode: 'robust' }));
+	}
+	return r;
+}
+
 export function robustEval(I, plan, mu = 0) {
-	const r = simulate(I, planPolicy(plan), { mode: 'robust' });
+	const r = sailed(I, plan);
 	// A session of so many hours: each hour past it costs more than any
 	// hour can earn, so the search pulls a long plan back inside it. Hours
 	// under way, as the sailor's order says and chainRun counts them -- the
@@ -167,12 +183,21 @@ export const endVisit = I => ({ at: I.rules.end, sell: 'spare', drop: 'spare' })
 export function startOf(I, visits) {
 	const { station, storage } = indexOf(I);
 	const G = I.goods;
-	const buy = {}, load = {};
+	const buy = {}, load = {}, bag = {};
 	const made = new Map(), held = new Map(Object.entries(I.initial.hold));
 	const limit = I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree;
 	let W = Object.entries(I.initial.hold).reduce((a, [g, n]) => a + n * (G[g] ? G[g].w : 0), 0);
+	// With a bag, a stored good the hold cannot take at the start rides in
+	// it to a wharf call before the island -- every call can bring the
+	// bag's goods aboard (simulate.js withBag). Before the first call there
+	// is no such wharf, and nothing goes into the bag for those islands;
+	// nor when that call is at the harbour itself, where the storage loads
+	// them (a bag filled at home to be emptied at home).
+	const B = I.vehicle.bag || null;
+	let bagW = 0, lastCall = null;
 	for (const v of visits) {
 		const s = station.get(v.at);
+		if (!s) lastCall = v.at;
 		// A call that loads at the harbour later: what it brings aboard is
 		// not loaded at the start as well.
 		if (!s && v.load && v.at === I.rules.home) for (const [g, n] of Object.entries(v.load)) held.set(g, (held.get(g) || 0) + n);
@@ -186,8 +211,13 @@ export function startOf(I, visits) {
 				const n = Math.min(short, cap - (buy[s.in] || 0));
 				if (n > 0) { buy[s.in] = (buy[s.in] || 0) + n; held.set(s.in, (held.get(s.in) || 0) + n); W += n * G[s.in].w; }
 			} else {
-				const n = Math.min(short, (storage.get(s.in) || 0) - (load[s.in] || 0), Math.floor((limit - W) / Math.max(G[s.in].w, 1e-9)));
+				const n = Math.min(short, (storage.get(s.in) || 0) - (load[s.in] || 0) - (bag[s.in] || 0), Math.floor((limit - W) / Math.max(G[s.in].w, 1e-9)));
 				if (n > 0) { load[s.in] = (load[s.in] || 0) + n; held.set(s.in, (held.get(s.in) || 0) + n); W += n * G[s.in].w; }
+				const rest = short - Math.max(0, n);
+				if (B && lastCall && lastCall !== I.rules.home && rest > 0) {
+					const m = Math.min(rest, (storage.get(s.in) || 0) - (load[s.in] || 0) - (bag[s.in] || 0), Math.floor((B.free - bagW) / Math.max(G[s.in].w, 1e-9)));
+					if (m > 0) { bag[s.in] = (bag[s.in] || 0) + m; held.set(s.in, (held.get(s.in) || 0) + m); bagW += m * G[s.in].w; }
+				}
 			}
 		}
 		const use = Math.min(need, (held.get(s.in) || 0) + (made.get(s.in) || 0));
@@ -196,7 +226,7 @@ export function startOf(I, visits) {
 		held.set(s.in, (held.get(s.in) || 0) - (use - fromMade));
 		made.set(s.out, (made.get(s.out) || 0) + v.a * s.ymin);
 	}
-	return { buy, load };
+	return { buy, load, ...(Object.keys(bag).length ? { bag } : {}) };
 }
 
 /** The depot that bends the leg from `a` to `b` least. */
@@ -233,7 +263,19 @@ export function nearestCall(I, a, b) {
  *  any run earns. */
 export const MISSED = 1e15;
 
+/** What `finish` made of an order, kept as `sailed` keeps a run: a third of
+ *  the orders a search asks about it has asked about before. */
 export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {}) {
+	if (!I.__made) Object.defineProperty(I, '__made', { value: new Map(), enumerable: false });
+	const key = JSON.stringify([stationVisits, mu, calls, must, I.rules.hours]);
+	let out = I.__made.get(key);
+	if (!out) {
+		if (I.__made.size >= KEPT) I.__made.clear();
+		I.__made.set(key, out = finished(I, stationVisits, mu, { calls, must }));
+	}
+	return { ...out };
+}
+function finished(I, stationVisits, mu, { calls, must }) {
 	// `must`: islands the plan has to deal at -- the tops of the sailor's own
 	// climbs. A plan that misses one is worth less than any that does not,
 	// whatever it earns: the search lays the climbs, it does not drop them.
@@ -261,18 +303,38 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 	const withCalls = (vs, cs) => {
 		const out = [];
 		for (const v of vs) {
-			for (const c of cs) if (c.before === v.at) out.push({ at: c.at, sell: 'spare', drop: 'spare', ...(c.load ? { load: c.load } : {}), ...(c.fromBag ? { fromBag: c.fromBag } : {}) });
+			for (const c of cs) if (c.before === v.at) out.push({ at: c.at, sell: 'spare', drop: c.drop || 'spare', ...(c.load ? { load: c.load } : {}), ...(c.fromBag ? { fromBag: c.fromBag } : {}) });
 			out.push(v);
 		}
 		return [...out, endVisit(I)];
 	};
 	let cs = calls.filter(c => visits.some(v => v.at === c.before));
+	// A hold recorded past the hull's limit cannot cast off at all, and every
+	// plan came out empty (the audit, 2026-12-27): the heaviest goods are
+	// left at the harbour first, as far as the islands can deal again.
+	{
+		// The bag takes its share of it first (simulate.js withBag).
+		const spare = I.vehicle.bag ? I.vehicle.bag.free : 0;
+		const G = I.goods, lim = (I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree) + spare;
+		let W = Object.entries(I.initial.hold).reduce((a, [g, n]) => a + n * (G[g] ? G[g].w : 0), 0);
+		if (W > I.vehicle.Wmax + spare + 1e-6 && visits.length && !cs.some(c => c.drop)) {
+			const drop = {};
+			for (const [g, n] of Object.entries(I.initial.hold).filter(([g]) => G[g] && G[g].w > 0).sort((a, b) => G[b[0]].w - G[a[0]].w)) {
+				if (W <= lim + 1e-6) break;
+				const k = Math.min(n, Math.ceil((W - lim) / G[g].w - 1e-9));
+				drop[g] = k; W -= k * G[g].w;
+			}
+			cs = [{ before: visits[0].at, at: I.rules.home, drop }, ...cs];
+		}
+	}
 	const build = (vs, list) => {
 		const all = withCalls(vs, list);
 		// What the calls take out of the bag goes into it before casting off.
-		const bag = {};
+		const st = startOf(I, all);
+		const bag = { ...(st.bag || {}) };
 		for (const c of list) for (const [g, n] of Object.entries(c.fromBag || {})) bag[g] = (bag[g] || 0) + n;
-		return { ...startOf(I, all), visits: all, ...(Object.keys(bag).length ? { bag } : {}) };
+		delete st.bag;
+		return { ...st, visits: all, ...(Object.keys(bag).length ? { bag } : {}) };
 	};
 	let plan = build(visits, cs);
 	let best = judge(plan);
@@ -298,7 +360,15 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			// Or, with a bag, the goods ride in it from the start and come
 			// aboard at the wharf nearest the way -- no sail home for them
 			// (the sailor's trick, 2026-09-25).
-			if (short && I.vehicle.bag) trials.push([...cs, { before: at, at: nearestWharf(I, prev ? prev.at : 'start', at), fromBag: want }]);
+			// startOf puts them in the bag, the call brings them aboard.
+			if (short && I.vehicle.bag) trials.push([...cs, { before: at, at: nearestWharf(I, prev ? prev.at : 'start', at) }]);
+			// Or, the hold in the way, a call at the wharf nearest the way --
+			// a supply wharf too -- where what the islands ahead do not take
+			// goes into the bag and what they do comes out of it.
+			if (!short && I.vehicle.bag) {
+				const wf = nearestWharf(I, prev ? prev.at : 'start', at);
+				if (wf !== d) trials.push([...cs, { before: at, at: wf }]);
+			}
 			// Or the hold was full of later climbs' goods, loaded at the start
 			// as far as it carried them: those left at home and brought aboard
 			// on a call there before the first island that takes each -- a
@@ -323,7 +393,10 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
 			for (const trial of trials) {
 				const p = build(visits, trial);
 				const e = judge(p);
-				if (e.f > best.f + 1e-6) { cs = trial; plan = p; best = e; changed = true; kept = true; }
+				// As much, sooner, is better too: on a day judged at μ = 0 a
+				// call to the bag that saves the sail home earned the same and
+				// was never kept (14 h where 7 did, the audit 2026-12-27).
+				if (e.f > best.f + 1e-6 || (I.vehicle.bag && e.f > best.f - 1e-6 && e.T < best.T - 1e-9)) { cs = trial; plan = p; best = e; changed = true; kept = true; }
 			}
 			// Kept or not, this island is not asked about again this round.
 			if (!kept) cs = [...cs, { before: at, at: d, tried: true }];
@@ -443,7 +516,56 @@ export function finish(I, stationVisits, mu = 0, { calls = [], must = null } = {
  * enough: an island may not be left with none while another makes more.
  */
 export function trimLoads(I, plan0) {
-	return loadLate(I, trimmed(I, plan0));
+	return boughtOnly(I, loadLate(I, trimmed(I, dealtOnly(I, plan0))));
+}
+/**
+ * The islands the run sails to and deals nothing at, left out: more climbs
+ * ticked than the Parley pays for kept every island of them on the way, up
+ * to thirteen, their legs in the run's hours (2026-12-28). What stopped each
+ * is kept in `tried`, for the run to say why the climb is cut.
+ */
+function dealtOnly(I, plan) {
+	const e = robustEval(I, plan), { station } = indexOf(I);
+	const none = e.run.log.filter(x => x.kind === 'station' && !(x.a > 0));
+	if (!none.length) return plan;
+	const out = new Set(none.map(x => x.at));
+	// Nor what was taken aboard for them alone, which was sold off a storage
+	// for want of an island to take it.
+	const kept = plan.visits.filter(v => !out.has(v.at)), takes = new Set(kept.filter(v => station.has(v.at)).map(v => station.get(v.at).in));
+	const theirs = new Set([...out].map(id => station.get(id).in).filter(g => !takes.has(g)));
+	const strip = h => { const c = { ...h }; for (const k of ['buy', 'load', 'bag', 'store', 'fromBag']) if (h[k]) c[k] = Object.fromEntries(Object.entries(h[k]).filter(([g]) => !theirs.has(g))); return c; };
+	// Two calls at one wharf with no island left between them are one.
+	const visits = [];
+	for (const v of kept.map(strip)) {
+		const last = visits[visits.length - 1];
+		if (last && last.at === v.at && !station.has(v.at)) {
+			for (const k of ['load', 'fromBag']) if (v[k]) { last[k] = { ...(last[k] || {}) }; for (const [g, n] of Object.entries(v[k])) last[k][g] = (last[k][g] || 0) + n; }
+		} else visits.push(v);
+	}
+	const less = { ...strip(plan), visits, tried: { ...(plan.tried || {}), ...Object.fromEntries(none.map(x => [x.at, { why: x.why, W: x.W, slotsUsed: x.slotsUsed }])) } };
+	const was = robustEval(I, less);
+	const sold = e.run.log.reduce((a, x) => a + Object.entries(x.sold || {}).reduce((m, [g, n]) => m + (theirs.has(g) ? n * I.goods[g].p : 0), 0), 0);
+	// Judged by what the run brings, not by f: a session's overtime made a few
+	// seconds by a longer leg weigh more than an island sailed to for nothing.
+	return was.R >= e.R - sold - 1e-6 && (was.fill || 0) >= (e.fill || 0) - 1e-6 && was.T <= e.T + 0.05 && was.run.trades >= e.run.trades && was.run.deviations.starved <= e.run.deviations.starved ? less : plan;
+}
+/** No more bought ashore than the islands take of it. */
+function boughtOnly(I, plan) {
+	const e = robustEval(I, plan), used = {};
+	for (const x of e.run.log) if (x.kind === 'station' && x.a > 0) used[x.in] = (used[x.in] || 0) + x.a * x.q;
+	const over = Object.keys(plan.buy || {}).filter(g => plan.buy[g] > (used[g] || 0) + 1e-9);
+	if (!over.length) return plan;
+	const cap = (m, left) => Object.fromEntries(Object.entries(m || {}).map(([g, n]) => {
+		if (!over.includes(g)) return [g, n];
+		const k = Math.min(n, left[g]);
+		left[g] -= k;
+		return [g, k];
+	}).filter(([, n]) => n > 1e-9));
+	const full = () => Object.fromEntries(over.map(g => [g, used[g] || 0]));
+	const loads = full();
+	const less = { ...plan, buy: cap(plan.buy, full()), ...(plan.store ? { store: cap(plan.store, full()) } : {}), visits: plan.visits.map(v => (v.load ? { ...v, load: cap(v.load, loads) } : v)) };
+	const was = robustEval(I, less);
+	return was.f >= e.f - 1e-6 && was.run.trades >= e.run.trades ? less : plan;
 }
 function trimmed(I, plan0) {
 	let best = robustEval(I, plan0);
@@ -654,9 +776,9 @@ export function refuel(I, plan, { near = 5 } = {}) {
 	const base = { ...plan, visits };
 	// The route sailed once, for the weight leaving each point.
 	const off = plan.buy || plan.load ? 1 : 0;
-	const sailed = simulate(I, planPolicy(base), { mode: 'robust' });
-	const log = sailed.log.slice(off);
-	const startW = off ? sailed.log[0].W : (log[0] ? log[0].W : 0);
+	const once = sailed(I, base);
+	const log = once.log.slice(off);
+	const startW = off ? once.log[0].W : (log[0] ? log[0].W : 0);
 	const phi = W => (W <= V.Wfree || V.Wmax <= V.Wfree ? 1 : 1 - Math.min(1, (W - V.Wfree) / (V.Wmax - V.Wfree)) * (1 - V.slowAtMax));
 	// The points of the route; leg k arrives at visit k, from point k - 1
 	// (the start before the first). The weight a leg is sailed at is the

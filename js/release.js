@@ -5,8 +5,8 @@
 // themselves stay in about.js, imported when they are opened.
 
 /** The release this build is; what the What's New dialog is keyed on. */
-export const RELEASE = "1.7.3";
+export const RELEASE = "1.7.4";
 
 /** The newest diary entry, as the "seen" key and as its title. */
-export const LATEST = "2026-12-22:1.7.3: loads you trade, supplies in time";
-export const LATEST_TITLE = "1.7.3: loads you trade, supplies in time";
+export const LATEST = "2026-12-28:1.7.4: your bag, and a full check";
+export const LATEST_TITLE = "1.7.4: your bag, and a full check";

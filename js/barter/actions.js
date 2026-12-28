@@ -25,17 +25,17 @@ import { toast, openDialog, closeDialog } from '../dialogs.js';
 import { cheer } from '../cheer.js';
 import { V, STEPS } from './state.js';
 import { timerAction, timerState, timerNow, startTimer, stopTimer, passedStop, arrivedAt, spanText } from '../sail-timer.js';
-import { fromPort, setOutPort, sailCal, itemNow, readWindow, takeFleetBoard, openBook, tellTheFleet, pickOffer, pickIsland, showGated, pickAnyIsland, boardNow, boardPaid } from './board.js';
+import { fromPort, setOutPort, sailCal, itemNow, readWindow, takeFleetBoard, openBook, tellTheFleet, pickOffer, pickIsland, showGated, pickAnyIsland, boardNow, boardPaid, boardSig } from './board.js';
 import { openRolls } from './rolls.js';
 import { bringUp, patchPaid, restFind, sailLocked } from './cockpit.js';
 import { castOffFx } from './setsail.js';
 import { aboardStock, unloadTo, held, openSheet, shoreAboard } from './hold.js';
 import { fitAboard, refusedSaid, inHoldAt } from '../hold-room.js';
-import { matBoardNow, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
-import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
+import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
+import { packedNow, unloadMoves, packApply, packLogNow, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
-import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, unsyncHold, abandonRun, markDone, noteProgress, sailRecord, planOfSail, stranded, sailedPlan, recordTrip } from './sail.js';
+import { canCastOff, cleanApplied, sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, claimOn, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
 import { proposeAsync, redrawSoon } from './search.js';
 import { studyOf, noteLaid } from './study.js';
 import { setStep, restore, persist, persistNamed, flushView } from './view.js';
@@ -58,9 +58,18 @@ function aboardFit(item, n) {
 
 /** A click on the tab. Returns true when it was one of ours, with the
  *  screen to be redrawn by the caller. */
+// What the day is for and how it is sailed: any of these changed, the run
+// worth sailing is another run. The chains ticked for the last one, when
+// the search ticked them, go back to the search (retickIfAuto) -- only a
+// few of these did it, and a goal changed from a stock to silver kept two
+// of the stock's nine chains ticked beside a proposal of 2.7 billion, and
+// that is what was sailed (GodSpeedGT's save, 2026-12-27).
+const REPLANS = new Set(['barter-goal', 'barter-rung', 'barter-fate', 'barter-side', 'barter-saved', 'barter-aim', 'barter-fill-from', 'barter-sail-preset', 'barter-pace', 'barter-pace-set', 'barter-port', 'barter-port-set', 'barter-way', 'barter-buy', 'barter-land-from', 'barter-vouchers', 'barter-hours', 'barter-stash', 'barter-min-coins', 'barter-pause', 'barter-floor', 'barter-floor-clear', 'barter-stock-coins', 'barter-target']);
+
 export function barterAction(act, el, redraw) {
 	restore();
 	V.lastRoute = null;
+	if (REPLANS.has(act) && !V.sail) retickIfAuto();
 	if (act.startsWith('barter-timer-')) return timerAction(act, el, redraw);
 	switch (act) {
 		// A choice made on the day card shuts its cell: the card says what
@@ -188,7 +197,7 @@ export function barterAction(act, el, redraw) {
 		// them: what the ladder set stays exactly as the ladder left it.
 		case 'barter-sail-preset': {
 			const p = SAIL_PRESETS.find(x => x.id === el.dataset.id);
-			if (p) { V.ownWay = false; retickIfAuto(); setOrders({ ...p.orders }); persist(); }
+			if (p) { V.ownWay = false; setOrders({ ...p.orders }); persist(); }
 			return false;
 		}
 		case 'barter-homemade': {
@@ -300,7 +309,7 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-mat-clear':
-			V.matBoard = { day: barterKey(), answers: [], on: matBoardNow().on, used: {} };
+			V.matBoard = { day: barterKey(), answers: [], on: matBoardNow().on, used: {}, freshAt: Date.now() };
 			// A refresh deals both lists anew: the trade board goes too.
 			if (!el.dataset.keepParley && !V.sail) V.board = { day: barterKey(), answers: [], own: false, fresh: true, freshAt: Date.now() };
 			// A refresh in game fills the Parley bar again; clearing the
@@ -451,14 +460,16 @@ export function barterAction(act, el, redraw) {
 			if (!barterAction('barter-sail', el, redraw)) return false;
 			setStep('sail');
 			V.cursor = null;
-			V.skipped = new Set();
 			V.lastTrip = null;
 			bringUp('.barter-screen .steps');
 			setTimeout(castOffFx, 0);
 			return true;
 		}
 		case 'barter-sail': {
-			if (!V.shownPlan) return false;
+			if (!canCastOff()) return false;
+			// Another run is still to be recorded: cast off over it, its trades
+			// left no count and no entry. Asked first (2026-12-28).
+			if (stranded()) { askAbandon(redraw); return false; }
 			// The packing the wharf step wrote goes with the run, for Abandon
 			// to put back; and what the step said, to be read on the way.
 			// An island whose count the board already knows -- read off its
@@ -466,7 +477,10 @@ export function barterAction(act, el, redraw) {
 			// the checklist does not ask it again.
 			const rec = sailRecord(V.shownPlan), paid = boardPaid();
 			const known = Object.fromEntries(rec.stops.filter(s => s.npcId && paid[s.npcId] && rangeOf(s).hi > rangeOf(s).lo).map(s => [s.npcId, paid[s.npcId]]));
-			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: V.packLog, told: toldOf(V.shownPlan, fromPort()) };
+			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: cleanApplied(packLogNow()), told: toldOf(V.shownPlan, fromPort()) };
+			// The board it is sailed on, for the record: a board refreshed
+			// before the run is recorded is another board (2026-12-27).
+			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); V.sail.matOf = matSig(); }
 			// The study of the plan cast off, for the run's outcome to go under.
 			// A run laid other than as proposed goes as a study of its own.
 			{ const of = studyOf(V.routes.ids), b = boardNow(); const study = noteLaid(V.shownPlan.laid, of, { layout: b.combo ? b.combo.id : null, day: V.board.day, port: V.port }) || of; if (study) { V.sail.study = study; noteProgress(V.sail, V.shownPlan); } }
@@ -513,12 +527,12 @@ export function barterAction(act, el, redraw) {
 		case 'barter-sail-jump': V.cursor = String(el.dataset.k); return true;
 		case 'barter-sail-due': V.cursor = null; restFind(); return true;
 		case 'barter-sail-skip': {
-			V.skipped.add(String(el.dataset.k));
+			const on = sailing();
+			if (on) on.skipped = [...new Set([...(on.skipped || []), String(el.dataset.k)])];
 			V.cursor = null;
 			// The ship passes the island skipped: the next leg is timed from
 			// here, not from the Traded before it, or Arrived would time two
 			// legs as one.
-			const on = sailing();
 			const plan = on ? sailedPlan() : null;
 			if (on && plan) {
 				const at = plan.stops.findIndex((s, i) => stopKey(s, i, plan.stops) === String(el.dataset.k));
@@ -542,9 +556,6 @@ export function barterAction(act, el, redraw) {
 			// would land after the Undo and mark the islands traded again.
 			flushView();
 			const label = store.undo();
-			// The stops written into the hold as they were ticked go back
-			// with the rest of the run.
-			if (label && V.lastTrip && V.lastTrip.applied) unsyncHold({ applied: V.lastTrip.applied });
 			V.lastTrip = null;
 			toast(label ? T('Reverted: {what}', { what: label }) : T('Nothing to undo'));
 			return true;
@@ -562,7 +573,7 @@ export function barterAction(act, el, redraw) {
 			for (let round = 0; V.sailAll.quests && round < 6; round++) {
 				const list = [...(plan.questsHome || []), ...plan.stops.flatMap(s => s.quests || [])].filter(handsIn).map(x => x.q).filter((q, i, a) => a.indexOf(q) === i && !questDone(q) && rewardOf(q));
 				if (!list.length) break;
-				store.claimQuests(list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) })), list.length === 1 ? T('Handed in {n} quest along the run', { n: list.length }) : T('Handed in {n} quests along the run', { n: list.length }));
+				claimOn(on, list, list.length === 1 ? T('Handed in {n} quest along the run', { n: list.length }) : T('Handed in {n} quests along the run', { n: list.length }));
 				claimed += list.length;
 			}
 			const stops = plan.stops;
@@ -739,6 +750,13 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-record': { const on = sailing(); recordTrip(sailedPlan(), (on && ports.find(p => p.id === on.port)) || fromPort()); return false; }
+		case 'barter-resume-stranded': {
+			if (!resumeRun()) return false;
+			V.cursor = null;
+			setStep('sail');
+			persist();
+			return true;
+		}
 		case 'barter-record-stranded': {
 			const on = stranded();
 			if (!on) return false;
@@ -849,12 +867,12 @@ export function barterChange(el, parseAmount) {
 			store.addStock(el.dataset.item, to - have, T('{item}: {before} → {after} aboard', { item: el.dataset.item, before: F(have), after: F(to) }), false);
 			return true;
 		}
-		case 'barter-pace': retickIfAuto(); setOrders({ pace: el.value === 'full' ? 'full' : el.value === 'steady' ? 'steady' : 'fast' }); return true;
+		case 'barter-pace': setOrders({ pace: el.value === 'full' ? 'full' : el.value === 'steady' ? 'steady' : 'fast' }); return true;
 		case 'barter-way': setOrders({ way: el.value === 'chain' ? 'chain' : 'sea' }); return true;
 		case 'barter-sail-all-pick': V.sailAll[el.dataset.id === 'quests' ? 'quests' : 'stops'] = !!el.checked; return false;
 		case 'barter-quests': setOrders({ quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }); return true;
 		case 'barter-mat-quests': V.matOrders = { ...V.matOrders, quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }; persist(); return true;
-		case 'barter-buy': retickIfAuto(); setOrders({ buy: el.value !== 'no', landFrom: el.value === 'stock' ? 'stock' : 'buy' }); return true;
+		case 'barter-buy': setOrders({ buy: el.value !== 'no', landFrom: el.value === 'stock' ? 'stock' : 'buy' }); return true;
 		case 'barter-land-from': setOrders({ buy: true, landFrom: el.dataset.id === 'stock' ? 'stock' : 'buy' }); return true;
 		case 'barter-vouchers': setOrders({ vouchers: el.value === 'keep' ? 'keep' : 'use' }); return true;
 		case 'barter-breezy': store.setProfile('breezy', el.value === 'on'); return true;
@@ -926,7 +944,8 @@ export function chartFragment(el) {
 
 /** Abandon, asked: keep what was traded, or put everything back. */
 function askAbandon(redraw) {
-	const on = sailing();
+	// The run on screen, or the one left behind that the banner offers.
+	const on = sailing() || stranded();
 	if (!on) return;
 	const host = openDialog(`
 		<h2>${T('Abandon this run?')}</h2>
@@ -945,12 +964,12 @@ function askAbandon(redraw) {
 		// the run without writing that down left an island the sailor had
 		// traded five times showing its full ten on the next run.
 		if (mode === 'keep' && on.done.some(k => /^n/.test(k))) {
-			recordTrip(sailedPlan(), ports.find(p => p.id === on.port) || fromPort(), on, { abandoned: true });
+			recordTrip(planOfSail(on) || sailedPlan(), ports.find(p => p.id === on.port) || fromPort(), on, { abandoned: true });
 			redraw();
 			return;
 		}
 		const done = abandonRun(mode);
-		V.sailAll.open = false; V.cursor = null; V.skipped = new Set();
+		V.sailAll.open = false; V.cursor = null;
 		setStep('plan');
 		stopTimer();
 		bringUp('.barter-screen .steps');

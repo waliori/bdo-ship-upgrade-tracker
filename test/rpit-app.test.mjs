@@ -16,7 +16,8 @@ import { chains } from '../js/barter-chains.js';
 import { boardData } from '../js/barter-board.js';
 import { PLAIN_ORDERS } from '../js/barter-orders.js';
 import { useGame } from '../js/barter-layouts.js';
-import { solveRun } from '../js/barter-solve.js';
+import { solveRun, askOf, newPropose } from '../js/barter-solve.js';
+import { trimLoads, robustEval } from '../js/rpit/common.js';
 
 const barterData = JSON.parse(await readFile(new URL('../js/all_barter.json', import.meta.url), 'utf8'));
 const combos = useGame(await import('../js/barter_game.js')).combos;
@@ -97,8 +98,26 @@ test('the bag is tried where a run goes home for a later trip\'s goods, and kept
 	const plain = solveRun(base);
 	const bagged = solveRun({ ...base, bag: { free: 20000, slots: 10 } });
 	assert.ok(bagged.net >= plain.net - 1e-6 && bagged.hours <= plain.hours + 1e-6);
-	const inBag = Object.fromEntries(bagged.bagLoaded.map(l => [l.item, l.n]));
-	for (const s of bagged.stops) for (const l of s.fromBag || []) assert.ok((inBag[l.item] || 0) >= l.n - 1e-9, `${l.item} out of the bag but never put in`);
+	// Followed stop by stop: nothing comes out of the bag that was not put in,
+	// at the harbour or at an earlier wharf.
+	const inBag = new Map();
+	for (const l of [...bagged.bagLoaded, ...bagged.bagFromHold]) inBag.set(l.item, (inBag.get(l.item) || 0) + l.n);
+	for (const s of bagged.stops) {
+		for (const l of s.toBag || []) inBag.set(l.item, (inBag.get(l.item) || 0) + l.n);
+		for (const l of s.fromBag || []) { assert.ok((inBag.get(l.item) || 0) >= l.n - 1e-9, `${l.item} out of the bag but never put in`); inBag.set(l.item, inBag.get(l.item) - l.n); }
+	}
+});
+
+test('the bag carries a later trip so the ship does not sail home for it (ccjmne, 2026-12-27)', () => {
+	// The same board: three trips home to load without the bag; with it the
+	// planner moved goods hold <-> bag at no wharf at all.
+	const plain = solveRun(base);
+	const bagged = solveRun({ ...base, bag: { free: 20000, slots: 10 } });
+	assert.ok(bagged.stops.some(s => (s.toBag || []).length || (s.fromBag || []).length), 'the bag is used at a wharf');
+	assert.ok(bagged.bagPeak > 0 && !bagged.bagNote);
+	assert.ok(bagged.net >= plain.net - 1e-6 && bagged.hours < plain.hours - 0.25, `${bagged.hours} h with the bag, ${plain.hours} h without`);
+	const home = r => r.stops.filter(s => s.wharf && s.wharf.at === 'Iliya Island' && (s.loads || []).length).length;
+	assert.ok(home(bagged) < home(plain));
 });
 
 test('the worker answers for the new planner, and the plan it found, remembered on the page, is the run laid', async () => {
@@ -215,6 +234,22 @@ test('a run loaded at one port finishes at the storage asked for', () => {
 	assert.notEqual(base.start.name, 'Velia', 'and it is not where the run set out from');
 });
 
+test('a storage chosen to finish at is the only one called at besides home (ccjmne, #15)', () => {
+	// He keeps everything at Iliya; the run dropped at Velia on the way.
+	// Layout 1, four climbs from land goods to [Level 5] and up: left
+	// alone it calls at Oquilla's Eye and Velia too.
+	const iliya = stashes.find(w => w.at === 'Iliya Island');
+	const d1 = boardData(combos.find(c => c.id === '1'), barterData, npcById);
+	const land = chains(d1, {}, {}).filter(x => x.from === 'land' && x.top >= 5).slice(0, 4);
+	const run = { chosen: land, stock: {}, dock: {}, hold: { free: 18000, deal: 25000, max: 30000 }, parley: { bar: 900000, perTrade: 10512 }, npcById, start: ports.find(p => p.name === 'Iliya Island'), stashes, pace: 'full', orders: { ...PLAIN_ORDERS, way: 'sea', sell: 5 } };
+	const free = solveRun(run), pinned = solveRun({ ...run, prefer: iliya });
+	const callsAt = r => r.stops.filter(s => s.wharf).map(s => s.wharf.at);
+	assert.ok(callsAt(free).some(a => a !== 'Iliya Island'), `left alone the run calls elsewhere: ${callsAt(free)}`);
+	assert.ok(callsAt(pinned).length >= 1);
+	assert.deepEqual([...new Set(callsAt(pinned))], ['Iliya Island'], 'every call at the storage asked for');
+	assert.ok(isles(pinned).length >= isles(free).length - 1, 'the run still sails its climbs');
+});
+
 test('the search weighs the quests the run takes in: none more left out, a shorter way with them, as much earned', async () => {
 	// Liara, 2026-11-22: the quest stops went in after the islands were laid,
 	// and her run went out to Nineshark early, back south, and to Candidum and
@@ -251,4 +286,161 @@ test('each stop costs its own exchange\'s Parley: a Crow Coin trade more than a 
 	assert.ok(at, 'the dearer island is sailed');
 	assert.equal(at.parley, at.times * Math.floor(21650 * rate));
 	for (const s of run.stops.filter(x => x.npcId && x.times > 0 && x !== at)) assert.equal(s.parley, s.times * Math.floor((s.parleyBase || 14286) * rate));
+});
+
+test('a run ticked on another board does not seed this one: the same ticks lay the same run (the audit, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	// A page of its own, that has laid nothing before.
+	const { solveRun: alone } = await import('../js/barter-solve.js?alone');
+	const tick = (id, lay = solveRun) => {
+		const S = setupOf({ layout: id, start: 'Iliya Island', home: 'Iliya Island', hold: 4894, pace: 'fast', storage: 'auto', rations: false });
+		const picked = S.app.chainsAll.filter(c => c.from === 'dock' && c.rungs.length >= 2).slice(0, 2);
+		return lay({ ...S.app.opts, chosen: picked, bag: null, byHand: true });
+	};
+	const first = tick('13', alone);
+	// Layout 16's two stored climbs, ticked first, laid layout 13's at 300M
+	// where a page that had ticked nothing laid them at 200M.
+	tick('16');
+	const after = tick('13');
+	assert.equal(after.net, first.net);
+	assert.deepEqual(isles(after), isles(first));
+});
+
+test('a climb the hold\'s slots shut out says so, not "nothing to hand over" (the audit, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const { levelOf } = await import('../js/barter.js');
+	const S = setupOf({ layout: '25', start: 'Velia', home: 'Velia', hold: 20000, pace: 'full', storage: 'auto', rations: false });
+	// A stored [Level 4] to [Level 5] and up: each unit made takes a slot.
+	const c = S.app.chainsAll.find(x => x.from === 'dock' && levelOf(x.rungs[0].give) === 4 && x.rungs.length >= 2);
+	// One slot is enough for one unit at a time, and that is sailed.
+	const one = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 1 }, chosen: [c] });
+	assert.equal(one.cut.length, 0);
+	assert.ok(one.stops.filter(s => s.npcId).every(s => s.times === 1));
+	// None to give at all: said.
+	const run = solveRun({ ...S.app.opts, hold: { ...S.app.opts.hold, slots: 0.5 }, chosen: [c] });
+	assert.equal(run.cut.length, 1);
+	assert.equal(run.cut[0].why, 'slots');
+});
+
+test('a long run is asked of the worker, and what it answers is the run the page then lays without a search', async () => {
+	const { layFor, askOf, memosOf, rememberFound, solveRun: page } = await import('../js/barter-solve.js?page');
+	const worker = await import('../js/barter-solve.js?worker');
+	const many = [];
+	const on = new Set();
+	for (const c of chains(d34, stock, dock).filter(x => x.from !== 'land').sort((a, b) => b.rungs.length - a.rungs.length)) {
+		if (c.rungs.some(r => on.has(r.npcId))) continue;
+		c.rungs.forEach(r => on.add(r.npcId));
+		many.push(c);
+	}
+	assert.ok(on.size > 5, `${on.size} islands`);
+	const opts = { ...base, chosen: many, byHand: true };
+	const asked = askOf(opts);
+	assert.equal(asked.long, true);
+	assert.equal(askOf({ ...opts, chosen: many.slice(0, 1) }).long, false, 'one climb is laid between two frames');
+	const { run, kept } = worker.layFor(structuredClone(opts), memosOf(asked.day));
+	assert.ok(run.net > 0 && kept && kept.hand);
+	rememberFound(structuredClone(kept));
+	assert.equal(askOf(opts).long, false, 'and known, it is not asked again');
+	const t = performance.now();
+	const again = page(opts);
+	assert.ok(performance.now() - t < 150);
+	assert.equal(again.net, run.net);
+	assert.deepEqual(isles(again), isles(run));
+	void layFor;
+});
+
+test('a climb the hold does not carry whole is laid as far as it does: two trips of a Sailboat, not one unit each (ccjmne, 2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const S = setupOf({ layout: '13', start: 'Iliya Island', home: 'Iliya Island', hold: 4894, pace: 'fast', storage: 'auto', rations: false });
+	const picked = S.app.chainsAll.filter(c => c.from === 'dock' && c.rungs.length >= 2).slice(0, 2);
+	for (const seed of [1, 2, 3]) {
+		const run = solveRun({ ...S.app.opts, chosen: picked, bag: null, seed });
+		assert.ok(run.net >= 400e6, `${run.net / 1e6}M; 200M before, one [Level 7] a climb where the hold carries two`);
+	}
+});
+
+test('without a worker the search answers from its starts alone, soon', async () => {
+	const { newPropose } = await import('../js/barter-solve.js');
+	const light = newPropose(base, all, { light: true }), full = newPropose(base, all);
+	assert.ok(light.best && light.best.value > 0);
+	assert.ok(full.best.value >= light.best.value - 1e-6);
+});
+
+test('a run ends at its wharf with nothing of it left in the hold: shortened, it still unloads (2026-12-27)', async () => {
+	const { setupOf } = await import('../tools/rpit/setup.mjs');
+	const { newPropose } = await import('../js/barter-solve.js');
+	for (const layout of ['13', '16', '34', '7A']) {
+		const S = setupOf({ layout, start: 'Iliya Island', home: 'Iliya Island', hold: 11500, pace: 'fast', storage: 'auto', rations: false });
+		const targets = { 1: 40, 2: 40, 3: 40, 4: 40 }, held = Object.entries(S.app.opts.dock);
+		const best = newPropose({ ...S.app.opts, orders: { ...S.app.opts.orders, sell: 5 }, aim: { kind: 'fill', targets, held } }, S.app.chainsAll).best;
+		if (!best) continue;
+		const last = best.run.stops[best.run.stops.length - 1];
+		assert.ok(last.wharf, `layout ${layout} ends at ${last.npc}`);
+		assert.deepEqual(best.run.kept.map(k => k.item), [], `layout ${layout}`);
+	}
+});
+
+test('a floor counts what is held in every storage, as the wharf step lays its route from the hold alone', () => {
+	// Every row ticked but one: the route is laid with no harbour to load
+	// from, and everything else the sailor owns is still theirs.
+	const aboard = { '[Level 4] Old Chest with Gold Coins': 6 };
+	const one = chains(d34, aboard, {}).filter(c => c.item === '[Level 4] Old Chest with Gold Coins' && c.from !== 'land').slice(0, 1);
+	const opts = { ...base, chosen: one, stock: aboard, dock: {}, orders: { ...base.orders, floors: { 4: 20 } } };
+	assert.equal(isles(solveRun(opts)).length, 0, 'six held, twenty kept: nothing to trade');
+	const rich = solveRun({ ...opts, owned: { '[Level 4] Old Chest with Gold Coins': 300 } });
+	assert.ok(isles(rich).length > 0, 'three hundred held, twenty kept: the six aboard are traded');
+});
+
+test('the key a laying is kept by changes with everything the laying depends on', () => {
+	const key = o => askOf({ ...base, byHand: true, ...o }).key, was = key({});
+	assert.equal(key({}), was);
+	assert.notEqual(key({ orders: { ...base.orders, sell: 5 } }), was, 'what a wharf sells');
+	assert.notEqual(key({ orders: { ...base.orders, pause: { isle: 600, call: 600 } } }), was, 'the minutes a stop takes');
+	assert.notEqual(key({ parley: { ...base.parley, rate: 0.9 } }), was, 'the Parley each island takes');
+	assert.notEqual(key({ orders: { ...base.orders, landFrom: 'stock' } }), was, 'where the land goods come from');
+	// The order the chains were ticked in is not a difference: the plan the
+	// search found would be thrown away at every tick.
+	assert.equal(key({ chosen: chosen.slice().reverse() }).replace(/^.*?"\[\[/, ''), was.replace(/^.*?"\[\[/, ''));
+});
+
+test('the floor that stops a climb is said with what is really held', () => {
+	const good = '[Level 4] Old Chest with Gold Coins', one = all.filter(c => c.item === good).slice(0, 1);
+	const run = solveRun({ ...base, chosen: one, stock: {}, dock: { [good]: 10 }, orders: { ...base.orders, floors: { 4: 10 } } });
+	const cut = run.cut.find(c => c.why === 'floor');
+	assert.ok(cut);
+	assert.deepEqual([cut.floor, cut.owned], [10, 10]);
+});
+
+test('trips are moved on a run that calls at an island it deals nothing at', () => {
+	for (const bar of [30000, 60000, 120000, 240000]) {
+		const o = { ...base, parley: { ...base.parley, bar } }, run = solveRun(o);
+		const keys = run.lots.map(l => l.map(k => run.order[k].id).sort().join('+')).reverse();
+		assert.doesNotThrow(() => solveRun({ ...o, tripOrder: keys }));
+	}
+});
+
+test('a bag never costs a day its earnings', () => {
+	for (const way of ['chain', 'sea']) {
+		const o = { ...base, orders: { ...base.orders, way } };
+		const without = newPropose(o, chosen).best, withBag = newPropose({ ...o, bag: { free: 6900, slots: 42 } }, chosen).best;
+		assert.ok(withBag.value >= without.value * 0.998, `${way}: ${withBag.value} < ${without.value}`);
+	}
+});
+
+test('climbs the Parley does not pay for: no island is sailed to for nothing, nothing bought or loaded for one (2026-12-28)', () => {
+	// The plan of a full bar, trimmed for a bar that pays for a few trades.
+	const long = solveRun(base).laid, buys = { ...long.plan, buy: { ...(long.plan.buy || {}) } };
+	for (const bar of [15000, 60000, 240000]) {
+		const I = { ...long.instance, budgets: { P: bar, H: null } };
+		const plan = trimLoads(I, buys), was = robustEval(I, buys).run, run = robustEval(I, plan).run;
+		const idle = r => r.log.filter(e => e.kind === 'station' && !(e.a > 0)).length;
+		assert.ok(idle(was) > 0, 'the case is one');
+		assert.equal(idle(run), 0, `Parley ${bar}`);
+		assert.equal(run.trades, was.trades, 'and the trades are the same');
+		assert.ok(run.T < was.T, 'in less time');
+		const takes = new Set(plan.visits.map(v => (I.stations.find(s => s.id === v.at) || {}).in));
+		for (const g of Object.keys(plan.load || {})) assert.ok(takes.has(g), `${g} loaded for no island`);
+	}
+	const run = solveRun({ ...base, parley: { ...base.parley, bar: 60000 } });
+	assert.ok(run.cut.some(c => c.why === 'parley'), 'the climbs left out say it was the Parley');
 });

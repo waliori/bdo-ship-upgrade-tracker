@@ -6,8 +6,7 @@ import { T, said, gameName } from '../i18n.js';
 import * as store from '../state.js';
 import { img } from '../ui-bits.js';
 import { barterProfile, snapshot } from '../ui-state.js';
-import { shownHold, shownSlots, aboardWhat, rationDrain, currentShip } from '../ship.js';
-import { drainRate } from '../rations.js';
+import { shownHold, shownSlots, aboardWhat, rationDrain } from '../ship.js';
 import { npcById, ports, isleOf, isleShort } from '../barter_npcs.js';
 import { fmtRange, fmtDistance } from '../sailing.js';
 import { PARLEY_UNIT, NOTHING, SAIL_PRESETS, sailPresetOf, stockOrders, yardsticks } from '../barter-orders.js';
@@ -15,20 +14,21 @@ import { landPrices } from '../land-cost.js';
 import { marketStatus, marketBusy } from '../market.js';
 import { PARLEY, COIN, COIN_LEVEL, levelOf } from '../barter.js';
 import { exchanges, landHeld } from '../barter-plan.js';
-import { chains, chainRun as classicRun, tailOf } from '../barter-chains.js';
-import { solveRun, unsupported, rememberFound } from '../barter-solve.js';
+import { chains, tailOf } from '../barter-chains.js';
+import { unsupported, rememberFound } from '../barter-solve.js';
 import { shortTrades, cutOf, cutAt } from '../barter-short.js';
 import { V } from './state.js';
 import { fromPort, layCal, sailLag, spendUsed, continueHTML, keepRoute, boardPaid } from './board.js';
-import { narrow, lvTag } from './cockpit.js';
+import { narrow, lvTag, stepNow } from './cockpit.js';
 import { aboardStock, everythingHeld, floorsShut, cashFloorNow, dockStock } from './hold.js';
 import { heldOf } from './material.js';
 import { packedNow, sparesOf, packingOf, packingLT, packingSlots, packingCount, tripsOf, stagedRun, tripsHTML, leaveHomeHTML, packingHTML, afterShelfHTML } from './packing.js';
-import { chartButton, parleyGuessed, parleyOf, stashAt, ordersNow, levelFull, payRangeHTML, perUnitText, perHourText, stockGains, aheadHTML, goalLine, ladderHTML, howLine, howHTML, parleyLine, parleyHTML, marketDead, chainRow, soloRun } from './plan.js';
-import { docks, supplies, bagNow, stashes, withWaits, withRations, rationsLine, legsOf, preLegHours, questPlan, questLayer, questsLine, questsPanels, n1, TIER, ledgerOf, runTime, routeEditBar, castOffRow, stopRows, cutsHTML } from './route.js';
+import { chartButton, parleyGuessed, parleyOf, stashAt, ordersNow, levelFull, payRangeHTML, perUnitText, perHourText, stockGains, aheadHTML, goalLine, sellsNothing, ladderHTML, howLine, howHTML, parleyLine, parleyHTML, marketDead, chainRow, soloRun } from './plan.js';
+import { docks, bagNow, stashes, withWaits, withRations, rationsLine, legsOf, questPlan, questLayer, questsLine, questsPanels, n1, TIER, ledgerOf, runTime, routeEditBar, castOffRow, stopRows, cutsHTML } from './route.js';
 import { sailing, planSeen, castOffCaps, castOffLand, digest } from './sail.js';
 import { SEARCH_BUDGET_MS, presetSearch, proposeAsync, searching, redrawSoon, expectedBest } from './search.js';
 import { noteFound } from './study.js';
+import { layRun, layNow, withShip, afterPreLeg, newPlanner } from './lay.js';
 import { loadingNote } from '../loading.js';
 import { coinsOf, coinRange, bonusNote, coinPurseHTML, shortSummary, shortHTML, canAppearHTML, shortWhy } from './short.js';
 import { takenNote } from './today.js';
@@ -36,6 +36,8 @@ import { editsBy, persist } from './view.js';
 import { lvChips } from '../lv-chips.js';
 
 import { ico } from '../icons.js';
+// What the chains' own figures were last laid from.
+let soloKey = '';
 // Each card's figure for the chains ticked by hand, by its inputs.
 const mineBy = new Map();
 // The run as laid, by its inputs: a press on the way draws the tab again
@@ -43,34 +45,15 @@ const mineBy = new Map();
 // its own, since the page writes on them.
 const laidBy = new Map();
 function laidOnce(key, lay) {
-	if (!laidBy.has(key)) {
-		laidBy.set(key, lay());
+	let run = laidBy.get(key);
+	if (!run) {
+		run = lay();
+		// A quick laying stands in until the full one is back: not kept.
+		if (!run.rough) laidBy.set(key, run);
 		if (laidBy.size > 8) laidBy.delete(laidBy.keys().next().value);
 	}
-	const run = laidBy.get(key);
 	return { ...run, stops: run.stops.map(x => ({ ...x })) };
 }
-
-// The planner: the new one (barter-solve.js), unless this browser's storage
-// says 'classic' -- chainRun and the beam search, kept to fall back on and
-// to compare against. `planner-hours` is the comparison harness's session.
-const sessionHours = () => { try { return Number(localStorage.getItem('bdo-tracker/planner-hours')) || 0; } catch { return 0; } };
-// The hours left for the chains once the sail to the goods is made; none
-// given stays none. A quarter hour at least, so a session is never zero.
-const afterPreLeg = h => (h > 0 ? Math.max(h - preLegHours(), 0.25) : 0);
-const newPlanner = () => { try { return localStorage.getItem('bdo-tracker/planner') !== 'classic'; } catch { return true; } };
-// A run laid by the new planner, by chainRun where it cannot lay it.
-// The ship's rations ride along, so its refills are laid with the run.
-const withShip = o => {
-	const me = currentShip(), d = rationDrain(me);
-	return { ...o, rations: me.rations > 0 ? { full: me.rations, perMinute: drainRate(d), perMinuteOver: drainRate(d, { overweight: true }) } : null, supplies, session: afterPreLeg(sessionHours() || (o.orders && o.orders.hours) || 0) };
-};
-const chainRun = o => {
-	if (!newPlanner()) return classicRun(o);
-	const w = withShip(o);
-	if (unsupported(w).length) return classicRun(o);
-	return solveRun(w);
-};
 
 export function silverParts(me, b) {
 	const from = fromPort();
@@ -187,7 +170,9 @@ export function silverParts(me, b) {
 		});
 	}
 	// The ticks belong to one board, and on a short trip to its trades.
-	const key = `${V.board.day}|${b.combo.id}|${V.reach}${short ? '|short' : ''}`;
+	// The day the board was first read, not today's: a board kept across
+	// the refill is the same board, and so is the run sailed on it (lutta2).
+	const key = `${V.board.since || V.board.day}|${b.combo.id}|${V.reach}${short ? '|short' : ''}`;
 	const fullAll = all;
 	const shortSet = short ? shortTrades(all, V.routes.key === key ? V.routes.ids : []) : null;
 	if (short) all = [...shortSet.picked, ...shortSet.first, ...shortSet.next];
@@ -250,15 +235,14 @@ export function silverParts(me, b) {
 	const drain = rationDrain(me);
 	const pkey = JSON.stringify([V.minCoins, V.board.day, b.combo.id, V.board.answers, stock, dock, owned, [...land], o, V.port, V.setOut, V.stash, opts.bag, Object.values(prices).map(x => x.each), me.hold, ship, opts.parley, opts.seen, V.reach, prof.barterCount, aim, ceiling, b.shut, b.rolled || [], V.board.usedFor === b.combo.id ? V.board.used || {} : {}, drain.cal, drain.breezy, opts.quests]);
 	const search = { chains: all, opts, ship, timeCap: afterPreLeg(o.hours), aim };
+	// Nothing worth sailing found: a new sailor, with an empty storage, still
+	// sees a run laid, the first chain's. Not where no chain could be one --
+	// a climb that stops below what a wharf buys, or no Parley for a trade.
+	const standIn = () => (all.length && !sellsNothing(o) && opts.parley.bar >= opts.parley.perTrade ? [all[0].id] : []);
 	// The search goes to the worker and the page draws meanwhile; asked
 	// again when the inputs change, or when an answer is owed and no
 	// request is out for it -- a fill superseded it, or the worker went.
 	if (!short && (V.proposed.key !== pkey || (V.proposed.working && !searching(pkey)))) {
-		let solos = V.proposed.solos;
-		if (V.proposed.key !== pkey) {
-			const base = chainRun({ ...opts, chosen: [] });
-			solos = new Map(all.map(c => [c.id, soloRun(c, opts, from, base)]));
-		}
 		// The new planner, under test, searches in the worker as the classic
 		// search does, its runs in propose()'s shape; what it cannot lay yet
 		// is searched as before. The plan it found comes back with them.
@@ -284,9 +268,9 @@ export function silverParts(me, b) {
 			if (V.proposed.key !== pkey) return;
 			study(result);
 			V.proposed = { ...V.proposed, ...result, working: false };
-			if (V.routesAuto === V.routes.key) {
+			if (V.routesAuto === V.routes.key && !V.sail) {
 				V.routesAuto = '';
-				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+				V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : standIn() };
 				persist();
 			}
 			redrawSoon();
@@ -296,8 +280,8 @@ export function silverParts(me, b) {
 		const onBoard = new Set(all.map(c => c.id));
 		if (found) { rememberFound(found.kept); study(found); }
 		V.proposed = found
-			? { key: pkey, solos, ...found, working: false }
-			: { key: pkey, solos, proposals: V.proposed.proposals.filter(p => p.ids.every(id => onBoard.has(id))), best: V.proposed.key === pkey ? V.proposed.best : null, partial: false, working: true };
+			? { key: pkey, solos: V.proposed.solos, ...found, working: false }
+			: { key: pkey, solos: V.proposed.solos, proposals: V.proposed.proposals.filter(p => p.ids.every(id => onBoard.has(id))), best: V.proposed.key === pkey ? V.proposed.best : null, partial: false, working: true };
 	}
 	V.lastSearch = search;
 	// The ways of sailing, each searched on its own: the chains it may
@@ -330,14 +314,30 @@ export function silverParts(me, b) {
 		const asked = newPlanner() && !unsupported({ ...w, chosen: list }).length ? { planner: 'new', opts: w, chains: list, session: w.session } : { chains: list, opts: oopts, ship, timeCap: afterPreLeg(oo.hours), aim };
 		return { id: p.id, args: asked };
 	}));
+	// Ticks from another part of the day -- a short trip's pick -- tick
+	// nothing on the whole board, and the card that says it ticks its
+	// chains left the list empty: the board is left to the search, as when
+	// nothing is ticked (the audit, 2026-12-27).
+	// Never under sail: the run is known by its ticks.
+	if (!short && !V.sail && V.routes.ids.length && !V.routes.ids.some(id => all.some(c => c.id === cutOf(id).base))) { V.routes = { key: V.routes.key, ids: [] }; V.routesAuto = V.routes.key; }
 	// Ticks left to the search -- a new board, or a way of sailing just
 	// changed under ticks that were the search's own -- take its answer
 	// as soon as there is one, whether it came from the worker or was
 	// already in hand.
+	if (V.sail) V.routesAuto = '';
 	if (!short && !V.proposed.working && V.routesAuto && V.routesAuto === V.routes.key) {
 		V.routesAuto = '';
-		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+		V.routes = { key: V.routes.key, ids: V.proposed.best ? V.proposed.best.ids : standIn() };
 		persist();
+	}
+	// What each chain pays sailed on its own, for the cards of the Plan step:
+	// laid again there when what they are laid from moved, and not at every
+	// good ticked aboard at the wharf or stop pressed at sea, where no card is
+	// on the page and laying sixty of them held it for half a second.
+	if (!short && ((soloKey !== pkey && stepNow() === 'plan') || !all.every(c => V.proposed.solos.has(c.id)))) {
+		const base = layRun({ ...opts, chosen: [] });
+		V.proposed.solos = new Map(all.map(c => [c.id, soloRun(c, opts, from, base)]));
+		soloKey = pkey;
 	}
 	const solos = V.proposed.solos;
 	if (!short) all.sort((x, y) => y.top - x.top || (solos.get(y.id).yard.perUnit - solos.get(x.id).yard.perUnit) || x.rungs.length - y.rungs.length || isleOf(npcById.get(x.rungs[0].npcId)).localeCompare(isleOf(npcById.get(y.rungs[0].npcId))));
@@ -345,7 +345,7 @@ export function silverParts(me, b) {
 	// being found nothing is ticked, and the answer ticks it. A short
 	// trip starts from nothing: the trade to go for is the sailor's.
 	if (V.routes.key !== key) {
-		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : all.length ? [all[0].id] : [] };
+		V.routes = { key, ids: short || V.proposed.working ? [] : V.proposed.best ? V.proposed.best.ids : standIn() };
 		V.routesAuto = !short && V.proposed.working ? key : '';
 	}
 	// Sent here from To Get: the chains that end at a material the builds
@@ -566,7 +566,7 @@ export function silverParts(me, b) {
 	const pin = castOffCaps(sailing(), opts.dock);
 	const bought = castOffLand(sailing(), o);
 	const laid = pin ? { ...opts, loadCap: pin, ...(bought ? { landCap: bought, bought } : {}) } : opts;
-	const plan = laidOnce(JSON.stringify([pkey, marketStatus().at, chosen.map(c => c.id), edits, spares, pin && [...pin], bought && [...bought]]), () => chainRun({ ...laid, chosen, ...edits, byHand: true }));
+	const plan = laidOnce(JSON.stringify([pkey, marketStatus().at, chosen.map(c => c.id), edits, spares, pin && [...pin], bought && [...bought]]), () => layRun({ ...laid, chosen, ...edits, byHand: true }));
 	plan.spares = spares;
 	const payRange = payRangeHTML(plan, laid, chosen, edits, seen, coining, stocking, pkey);
 	// Two chains ticked on one pile: the Golden Fish Scales at Iliya start
@@ -719,23 +719,26 @@ export function silverParts(me, b) {
 		const own = p.id === sailPresetOf(o) && !V.proposed.working;
 		const ready = V.presetState.res.has(p.id) || own;
 		const best = V.presetState.res.has(p.id) ? V.presetState.res.get(p.id) : V.proposed.best;
-		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: T('nothing sails this way today') };
-		if (handPicked) {
+		const f = !ready ? { big: '…', sub: loadingNote(T('searching this way…'), { status: false }), wait: true } : best ? figOf(best.run) : { big: '—', sub: opts.parley.bar < opts.parley.perTrade ? T('nothing sails this way: the Parley left does not pay for one trade') : sellsNothing(o) ? T('nothing sails this way: your climb stops below the level a wharf buys') : shutByFloor.length && !stocking ? T('nothing sails this way: your floors keep back all you hold of a level') : T('nothing sails this way today') };
+		// Not under sail: the way is chosen, and the checklist is on the page.
+		if (handPicked && !sailing()) {
 			// Laid once for these inputs and kept: a press on the way --
 			// Arrived, Traded -- draws the tab again, and laying the run
 			// for every card each time stalled the page under the ship.
 			const mkey = `${pkey}|${marketStatus().at}|${p.id}|${chosen.map(c => c.id).join(',')}`;
 			if (!mineBy.has(mkey)) {
 				const oo = { ...o, ...p.orders };
-				const mine = chainRun({ ...opts, pace: oo.pace, orders: oo, chosen });
-				mineBy.set(mkey, coining ? (mine.coins ? `${F(mine.coins)}+` : '—') : stocking ? (() => { const g = stockGains(mine, stock); return g.total ? `+${F(g.total)}` : '—'; })() : mine.silver ? FC(Math.round(mine.net)) : '—');
+				const mine = layRun({ ...opts, pace: oo.pace, orders: oo, chosen }, { wait: true });
+				if (!mine) { f.mine = '…'; return [p.id, f]; }
+				const figure = coining ? (mine.coins ? `${F(mine.coins)}+` : '—') : stocking ? (() => { const g = stockGains(mine, stock); return g.total ? `+${F(g.total)}` : '—'; })() : mine.silver ? FC(Math.round(mine.net)) : '—';
+				mineBy.set(mkey, figure);
 				if (mineBy.size > 24) mineBy.delete(mineBy.keys().next().value);
 			}
 			f.mine = mineBy.get(mkey);
 		}
 		return [p.id, f];
 	}));
-	const runFigures = `<div class="run-as-ticked"><div class="plan-sub-head"><b>${T('The run')}</b><span>${short ? (chosen.length === 1 ? T('{n} trade picked', { n: chosen.length }) : T('{n} trades picked', { n: chosen.length })) : chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length })} · ${T('aboard {ship}: the limit is {lt} LT', { ship: esc(gameName(me.name)), lt: F(peak.limit) })}${peak.aboard ? `, ${T('{n} of it {what}', { n: F(peak.aboard), what: said(aboardWhat(peak)) })}` : ''}, ${T('barters to {n}', { n: F(peak.deal) })} · ${T('goods counted at the least, weighed at the most')}${stagedRun(plan) ? ` · <b>${T('{n} trips out of {port}', { n: plan.lots.length, port: from ? esc(gameName(from.name)) : T('the harbour') })}</b>` : ''}</span></div>${tiles}${payRange}${notice}</div>`;
+	const runFigures = `<div class="run-as-ticked${plan.rough ? ' rough' : ''}"><div class="plan-sub-head"><b>${T('The run')}</b><span>${plan.rough ? `${loadingNote(T('a first draft: the best order is being worked out…'))} · ` : ''}${short ? (chosen.length === 1 ? T('{n} trade picked', { n: chosen.length }) : T('{n} trades picked', { n: chosen.length })) : chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length })} · ${T('aboard {ship}: the limit is {lt} LT', { ship: esc(gameName(me.name)), lt: F(peak.limit) })}${peak.aboard ? `, ${T('{n} of it {what}', { n: F(peak.aboard), what: said(aboardWhat(peak)) })}` : ''}, ${T('barters to {n}', { n: F(peak.deal) })} · ${T('goods counted at the least, weighed at the most')}${stagedRun(plan) ? ` · <b>${T('{n} trips out of {port}', { n: plan.lots.length, port: from ? esc(gameName(from.name)) : T('the harbour') })}</b>` : ''}</span></div>${tiles}${payRange}${notice}</div>`;
 	const worthSaid = coining ? (plan.coins ? T('{n} coins', { n: coinRange(purse.min, purse.max) }) : '') : stocking ? (gains.total ? `+${F(gains.total)}` : '') : plan.silver ? FC(Math.round(plan.net)) : '';
 	const chainsSummary = chosen.length
 		? [chosen.length === 1 ? T('{n} chain ticked', { n: chosen.length }) : T('{n} chains ticked', { n: chosen.length }), worthSaid, plan.stops.length === 1 ? T('{n} stop', { n: plan.stops.length }) : T('{n} stops', { n: plan.stops.length })].filter(Boolean).join(' · ')
@@ -830,7 +833,7 @@ export function silverParts(me, b) {
 	const ready = sailing() || allPacked || staged ? chosen : chosen.filter(packedChain);
 	let rPlan = plan, rLegs = legs, rBook = book, rQp = qp;
 	if (ready.length !== chosen.length) {
-		rPlan = chainRun({ ...opts, dock: {}, chosen: ready, ...edits });
+		rPlan = layRun({ ...opts, dock: {}, chosen: ready, ...edits });
 		for (const x of rPlan.stops) x.hold = me.hold;
 		rQp = questPlan(rPlan.stops, o.quests, me.hold, rPlan.weightStart);
 		rPlan.stops = withRations(withWaits(rQp.stops, rPlan.weightStart), rPlan.weightStart);
@@ -852,7 +855,7 @@ export function silverParts(me, b) {
 			['parley', T('Before you sail'), esc(parleyLine(prof)), parleyHTML(prof)],
 			['ladder', T('Your goal'), esc(goalLine(o)), ladderHTML(o, { fits: all.length, tickedN: chosen.length })],
 			...(short
-				? [['chains', T('Your short trip'), esc(shortSummary(chosen, worthSaid, plan)), shortHTML({ set: shortSet, picked: chosen, opts, aim, ship, from, stock, plan, pkey, stocking, coining, runFigures, heldNote, shutNote, lay: chainRun })]]
+				? [['chains', T('Your short trip'), esc(shortSummary(chosen, worthSaid, plan)), shortHTML({ set: shortSet, picked: chosen, opts, aim, ship, from, stock, plan, pkey, stocking, coining, runFigures, heldNote, shutNote, lay: layNow })]]
 				: [['how', T('How to sail it'), esc(howLine(o)), howHTML(o, presetFigs)],
 					['chains', T('Chains on offer'), esc(chainsSummary), `${chosen.length ? runFigures : ''}${chainsBody}`]])
 		],

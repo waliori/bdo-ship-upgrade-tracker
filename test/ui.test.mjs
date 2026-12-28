@@ -2576,6 +2576,42 @@ test('a chain card opens its climb step by step: every island in full, what it t
 	await context.close();
 });
 
+test('a run under way when the daily refill passes is still the run on screen, the board kept (lutta2)', async () => {
+	// The run's key held the day the board was read as "today". The refill
+	// moved the kept board to the new day, the key moved with it, and the
+	// checklist came back as "A run you sailed is not recorded yet", with no
+	// way to go on sailing it.
+	const { page, context, errors } = await open('#barter');
+	await page.waitForSelector('.barter-screen', { timeout: 15000 }); await wait(600);
+	const r = await page.evaluate(async () => {
+		const { V } = await import('/js/barter/state.js');
+		const { barterKey } = await import('/js/clock.js');
+		const { sailKey, sailing, stranded } = await import('/js/barter/sail.js');
+		const { renderBarter } = await import('/js/screen-barter.js');
+		const { boardNow } = await import('/js/barter/board.js');
+		const yesterday = barterKey(Date.now() - 864e5);
+		const answers = [{ npcId: 58901, give: 'Powder of Time', recv: '[Level 1] Cherry Tree Seed Pouch' }];
+		V.goal = 'silver'; V.port = 1002;
+		V.board = { day: barterKey(), answers, own: false };
+		const combo = boardNow().combo;
+		// The run laid and cast off on the board as read yesterday.
+		V.board = { day: yesterday, answers, own: false };
+		V.routes = { key: `${yesterday}|${combo.id}|${V.reach}`, ids: [] };
+		const stop = { npcId: 58901, npc: 'x', give: 'Powder of Time', giveN: 1, item: '[Level 1] Cherry Tree Seed Pouch', recv: 2, recvMin: 2, recvMax: 2, recvText: '2', times: 1, parley: 1, weightAfter: 0, level: 1, chain: 0 };
+		V.sail = { key: sailKey(), done: ['n58901'], seen: {}, got: {}, kept: [], stops: [stop, { ...stop, npcId: 58902 }], loaded: [], bagLoaded: [], bagFromHold: [], weightStart: 0, bought: [], cost: 0 };
+		const before = V.sail.key;
+		// The refill passes; the page is drawn again.
+		renderBarter();
+		return { rolled: V.board.day === barterKey(), same: sailKey() === before, sailing: !!sailing(), stranded: !!stranded() };
+	});
+	assert.equal(r.rolled, true, 'the board moved to the new barter day');
+	assert.equal(r.same, true, 'the run keeps its key');
+	assert.equal(r.sailing, true, 'and is still the one on screen');
+	assert.equal(r.stranded, false, 'not offered back as a run never recorded');
+	assert.deepEqual(errors, []);
+	await context.close();
+});
+
 test('a layout that rolls a good or coins asks which, with the likelier picked, and the board follows the answer', async () => {
 	const { page, context, errors } = await open('#barter');
 	await page.waitForSelector('.barter-screen', { timeout: 15000 }); await wait(600);
@@ -2964,7 +3000,9 @@ test('the running clock draws the sailor’s own ship crossing the leg', async (
 	const glanced = await count(page, '.cockpit.glance');
 	const moving = await page.evaluate(() => { document.querySelector('[data-act="barter-glance"]').click(); return document.getAnimations().length; });
 	assert.ok(moving > 0, `the parts travel: ${moving} animations`);
-	await wait(1500);
+	// Until the morph is over, however slow the machine is at it.
+	await page.waitForFunction(() => !document.querySelector('section.panel.cockpit')?.getAttribute('style'), { timeout: 15000, polling: 100 }).catch(() => {});
+	await wait(300);
 	assert.notEqual(await count(page, '.cockpit.glance'), glanced, 'the view changed');
 	assert.equal(await page.$eval('section.panel.cockpit', el => el.getAttribute('style') || ''), '', 'nothing left on the panel');
 	assert.equal(await count(page, 'section.panel.cockpit > div[style*="z-index"]'), 0, 'and its stand-in face is gone');

@@ -337,3 +337,25 @@ test('the bag as a second hold keeps whether it is on and the Inventory window\'
 	assert.deepEqual(readProfile({ bag: { on: true, max: 1e9, slots: 5000 } }).bag, { on: true, now: 0, max: 99999, used: 0, slots: 999 });
 	assert.equal('bag' in readProfile({ bag: 'full' }), false);
 });
+
+test('what was measured by hand travels with the save: the pace, the ration drain, the reset times', () => {
+	// They were this browser's preferences: a sailor who timed a leg on the
+	// computer read other hours on the phone (the audit, 2026-12-27).
+	reset();
+	store.setSetting('sailCal', 9.4);
+	store.setSetting('rationCal', { 'Carrack (Advance)': 1500 });
+	store.setSetting('resetTimes', { zone: 'UTC', daily: 0, barter: 6, weekly: { day: 4, hour: 0 } });
+	const save = JSON.parse(JSON.stringify(store.saveShape()));
+	reset();
+	store.adopt(save, 'the other device');
+	assert.equal(store.getSetting('sailCal'), 9.4);
+	assert.deepEqual(store.getSetting('rationCal'), { 'Carrack (Advance)': 1500 });
+	assert.deepEqual(store.getSetting('resetTimes'), { zone: 'UTC', daily: 0, barter: 6, weekly: { day: 4, hour: 0 } });
+	// Cleared here is cleared, not the old preference back.
+	store.setSetting('sailCal', null);
+	assert.equal(store.getSetting('sailCal', null), null);
+	// And a save from before the field changes nothing.
+	reset();
+	assert.equal(store.saveShape().profile, undefined);
+	assert.deepEqual(readProfile({ measured: { sailCal: 'x', rationCal: 4, resetTimes: { daily: 99 } } }).measured, { sailCal: null, rationCal: null, resetTimes: null });
+});

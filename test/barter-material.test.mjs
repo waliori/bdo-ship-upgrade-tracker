@@ -256,3 +256,29 @@ test('a departure is loaded to the hold’s slots as well as its weight: a [Leve
 	const free = materialRun({ picks, wants: { [SCALE]: 999 }, reach: 'all', dock: { [L5]: 10 }, hold: { free: 20000, deal: 25000, max: 30000 }, start: velia, startWharf: veliaWharf, npcById });
 	assert.equal(free.stops.filter(s => s.wharf && s.loads.length).length, 1, 'without slots, one departure');
 });
+
+test('a land good the Market lists none of is not bought, and a wanted material is never spent for another (ccjmne, #16)', () => {
+	// Two islands that swap Rock Salt for Plywood and Plywood for Rock
+	// Salt, both wanted, neither on the Market: the run bought a hundred
+	// of each, traded them for each other and came home as it left.
+	const WOOD = 'Island Tree Coated Plywood';
+	const swap = [pick(1, WOOD, { give: SALT, giveN: 50, recv: '50' }), pick(2, SALT, { give: WOOD, giveN: 50, recv: '50' })];
+	const none = { [SALT]: { each: 6000, how: 'market', stock: 0 }, [WOOD]: { each: 6000, how: 'market', stock: 0 } };
+	const plan = materialRun({ picks: swap, wants: { [WOOD]: 100, [SALT]: 97 }, bags: { [SALT]: 3 }, prices: none, assume: false, hold, start: velia, startWharf: veliaWharf, npcById });
+	assert.deepEqual(plan.bought, [], 'nothing bought the Market does not list');
+	assert.equal(plan.trades, 0, 'no swap of one wanted material for the other');
+	// Listed, still never bought to be handed over for the other.
+	const listed = { [SALT]: { each: 6000, how: 'market', stock: 500 }, [WOOD]: { each: 6000, how: 'market', stock: 500 } };
+	const both = materialRun({ picks: swap, wants: { [WOOD]: 100, [SALT]: 97 }, bags: { [SALT]: 3 }, prices: listed, assume: false, hold, start: velia, startWharf: veliaWharf, npcById });
+	assert.deepEqual(both.bought, []);
+	assert.equal(both.trades, 0);
+	// A listed land good that is not wanted is still bought, up to the listing.
+	const one = materialRun({ picks: [swap[0]], wants: { [WOOD]: 100 }, reach: 'want', prices: { [SALT]: { each: 6000, how: 'market', stock: 60 } }, assume: false, hold, start: velia, startWharf: veliaWharf, npcById });
+	assert.deepEqual(one.bought.map(b => [b.item, b.n]), [[SALT, 50]], 'one trade of fifty, within the sixty listed');
+});
+
+test('goods held but not paid for by the Parley are not said to be missing', () => {
+	const plan = materialRun({ picks: [pick(1)], wants: { [SCALE]: 99 }, reach: 'all', stock: { [L5]: 10 }, hold, start: velia, startWharf: veliaWharf, npcById, parley: { budget: 1, costOf: () => 1000 } });
+	assert.equal(plan.trades, 0);
+	assert.equal([...(plan.missing || [])].length, 0);
+});

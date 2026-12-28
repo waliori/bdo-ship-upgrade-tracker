@@ -128,3 +128,20 @@ test('the margins are laid by the planner the tab hands over, as the trip is', a
 	assert.equal(other.why, '');
 	assert.ok(other.run.coins > 0 && other.minutes > 0);
 });
+
+test('a trade whose stored goods a floor keeps says the floor keeps them, not that there is nothing to hand over', async () => {
+	// ccjmne (#18): five Old Chests under a stock target of forty read
+	// "nothing to hand over" beside "5 in storage". The planner never
+	// sails to the island, so the simulator logged no visit to say why.
+	const { solveRun } = await import('../js/barter-solve.js');
+	const lay = o => solveRun({ ...o, ship });
+	const bino = '[Level 3] Scout Binoculars';
+	const fopts = { ...opts, orders: { ...opts.orders, floors: { 3: 30 } } };
+	const s = shortTrades(all.filter(c => c.from !== 'land'), []);
+	const cands = s.first.filter(c => c.rungs[0].give === bino);
+	assert.ok(cands.length >= 1);
+	const kept = margins({ picked: [], cands, opts: fopts, aim: null, ship, start, lay });
+	for (const r of kept.rows) assert.equal(r.why, 'floor', `${r.c.id}: ${r.why}`);
+	const free = margins({ picked: [], cands, opts, aim: null, ship, start, lay });
+	assert.ok(free.rows.some(r => r.why === ''), 'without the floor the trade is made');
+});

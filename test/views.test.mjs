@@ -48,15 +48,15 @@ test('each list is held to what its screen draws', () => {
 	// Each cap on its own: with every list full at once the byte cap
 	// below would be the one deciding.
 	const map = readView('map', {
-		savedRoutes: many(12).map(i => ({ name: `r${i}`, stops: many(50) })),
+		savedRoutes: many(12).map(i => ({ name: `r${i}`, stops: many(70) })),
 		traces: many(25).map(() => ({ notes: 'n'.repeat(500), texts: many(50), strokes: many(30).map(() => ({ pts: many(4) })) })),
 		stops: many(80),
 		done: { day: '2026-09-06', ids: many(300) },
 		runTrades: Object.fromEntries(many(70).map(i => [i, { give: 'a' }])),
-		runStash: many(30)
+		runStash: many(70)
 	});
 	assert.equal(map.savedRoutes.length, 9);
-	assert.equal(map.savedRoutes[0].stops.length, 40);
+	assert.equal(map.savedRoutes[0].stops.length, 60);
 	assert.equal(map.traces.length, 20);
 	assert.equal(map.traces[0].strokes.length, 24);
 	assert.equal(map.traces[0].texts.length, 40);
@@ -64,7 +64,7 @@ test('each list is held to what its screen draws', () => {
 	assert.equal(map.stops.length, 60);
 	assert.equal(map.done.ids.length, 200);
 	assert.equal(Object.keys(map.runTrades).length, 60);
-	assert.equal(map.runStash.length, 20);
+	assert.equal(map.runStash.length, 64);
 	const heavy = readView('map', { trace: { points: many(3000).map(i => ({ x: i, y: i })), strokes: [{ pts: many(2500) }] } });
 	assert.equal(heavy.trace.points.length, 2000);
 	assert.equal(heavy.trace.strokes[0].pts.length, 2000);

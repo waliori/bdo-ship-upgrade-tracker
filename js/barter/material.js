@@ -49,7 +49,10 @@ import { ico } from '../icons.js';
 export function matBoardNow() {
 	// A new barter day, a new list: and what was typed for the old one
 	// goes with it, the wants back to what the builds need.
-	if (V.matBoard.day !== barterKey()) { V.matBoard = { day: barterKey(), answers: [], on: [], used: {} }; V.wants = {}; V.matAt = 0; persist(); }
+	// Not under a run, though (2026-12-27): a material run sailing across
+	// the 06:00 refill keeps the list it was laid on, its wants and where
+	// the ship is; the new day's list starts once the run is over.
+	if (V.matBoard.day !== barterKey() && !V.sail) { V.matBoard = { day: barterKey(), answers: [], on: [], used: {} }; V.wants = {}; V.matAt = 0; persist(); }
 	// A list read before its islands' attempts were kept: what today's
 	// recorded material runs traded on it, taken from their logs once.
 	if (!V.matBoard.used) {
@@ -66,6 +69,9 @@ export function matBoardNow() {
 	}
 	return V.matBoard;
 }
+
+/** Which material list this is: its day, and when it was last cleared. */
+export const matSig = () => `${matBoardNow().day}|${V.matBoard.freshAt || 0}`;
 
 /* ------------------------------------------------------------------ *
  * the material book: the game's own layouts of the material list
@@ -85,7 +91,7 @@ const matRead = () => matBoardNow().answers.filter(a => a.took !== 'book');
 
 /** Which layout today's material list is, as far as can be told. */
 export function matFitNow() {
-	const fit = matFitOf(matRead(), matBookNow().pages);
+	const fit = matFitOf(matRead(), matBookNow().pages, bartersNow());
 	// what the layout would add is what is not on today's list at all,
 	// read or already taken
 	const have = new Set(matBoardNow().answers.map(a => a.npcId));
@@ -128,10 +134,14 @@ export function takeMatOffers(offers, took) {
 	return n;
 }
 
+/** The sailor's barter count, or no limit where it was never given. */
+const bartersNow = () => { const n = Number(barterProfile().barterCount); return Number.isFinite(n) ? n : Infinity; };
+
 /** The book, opened from the material bar. */
 export function openMatBook(then) {
 	openMaterialBook({
 		pages: matBookNow().pages,
+		barters: bartersNow(),
 		answers: matRead(),
 		ticked: matBoardNow().answers.map(a => a.npcId),
 		onTake: page => {
@@ -273,7 +283,7 @@ function noteMatRolls(page) {
 		all[key] = { day, pick: optKey(x.said), seen: Object.fromEntries(Object.entries(seen).filter(([, n]) => n > 0)) };
 		changed = true;
 	}
-	if (changed) store.setProfile('rolls', Object.fromEntries(Object.entries(all).slice(-400)));
+	if (changed) store.setProfileQuiet('rolls', Object.fromEntries(Object.entries(all).slice(-400)));
 }
 
 /** The dialog: each rolled island, what it can show side by side. */
@@ -922,6 +932,8 @@ function pickOf(a) {
  */
 export function noteMatUsed(plan, on) {
 	const mb = matBoardNow();
+	// Not onto a list read since the run cast off, as noteUsed.
+	if (on.matOf !== undefined && on.matOf !== matSig()) return;
 	const used = { ...(mb.used || {}) };
 	plan.stops.forEach((s, k) => {
 		if (!s.npcId || !ticked(on.done, s, k, plan.stops)) return;

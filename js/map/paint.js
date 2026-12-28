@@ -1270,7 +1270,7 @@ function runTip(t, id) {
  * storage, and what the [Level 7]s aboard fetch at the counter.
  */
 function paintStashTip(host, tip, size, g, pinned) {
-	const key = ['stash', g.key, pinned, g.calls.map(s => `${s.n}:${s.place.drops.length}:${s.place.sale}:${(s.place.quests || []).length}:${s.place.rations ? 'r' : ''}`).join(',')].join('|');
+	const key = ['stash', g.key, pinned, g.calls.map(s => `${s.n}:${JSON.stringify([s.place.drops, s.place.takes])}:${s.place.sale}:${(s.place.quests || []).length}:${s.place.rations ? 'r' : ''}`).join(',')].join('|');
 	if (tip._for !== key) {
 		tip._for = key;
 		// Each call is its own block -- the stop, what it sells, what it
@@ -1278,16 +1278,18 @@ function paintStashTip(host, tip, size, g, pinned) {
 		// eight calls, not one long list of goods.
 		const visit = s => {
 			const c = s.place;
-			const rows = c.drops.map(d => `<div class="map-tip-row">
+			const goods = list => list.map(d => `<div class="map-tip-row">
 				<span class="map-tip-side ashore" data-peek="${esc(d.item)}"><span class="map-io ashore">${img(d.item, 'map-icon')}</span><span>${esc(gameName(d.item))}</span></span>
 				<span class="map-tip-tries">${n1(d.n)}×</span>
 			</div>`).join('');
+			const rows = goods(c.drops), got = goods(c.takes);
 			const questRows = (c.quests || []).map(q => `<div class="map-tip-sub quest">${ico('scroll')} ${esc(gameName(q))}</div>`).join('');
 			return `<div class="map-tip-call">
 				<div class="map-tip-call-head"><span class="map-tip-k stash">${T('Stop {n}', { n: s.n })}</span>${c.sale ? `<span class="map-tip-sub sell">${c.silver ? T('sells {n} [Level 7] for {silver}', { n: n1(c.sale), silver: FC(c.silver) }) : T('sells {n} [Level 7]', { n: n1(c.sale) })}</span>` : ''}</div>
 				${questRows}
 				${c.rations ? `<div class="map-tip-sub">${ico('bread')} ${T('rations bought here — the pool is full again')}</div>` : ''}
-				${rows ? `<div class="map-tip-sub ashore-k">${T('leaves in storage')}</div><div class="map-tip-drops">${rows}</div>` : (c.sale || questRows || c.rations ? '' : `<div class="map-tip-sub none">${T('Nothing left ashore this time.')}</div>`)}
+				${rows ? `<div class="map-tip-sub ashore-k">${T('leaves in storage')}</div><div class="map-tip-drops">${rows}</div>` : (got || c.sale || questRows || c.rations ? '' : `<div class="map-tip-sub none">${T('Nothing left ashore this time.')}</div>`)}
+				${got ? `<div class="map-tip-sub ashore-k">${T('comes aboard')}</div><div class="map-tip-drops">${got}</div>` : ''}
 			</div>`;
 		};
 		tip.innerHTML = `<div class="map-tip-head"><span class="map-tip-name">${ico('anchor')} ${esc(gameName(g.name))}</span>

@@ -7,6 +7,7 @@
 
 import { readOrders, readStock } from './barter-orders.js';
 import { readGetOrders } from './get-plan.js';
+import { countsSince, plus } from './special-barter.js';
 
 /**
  * The profile, keyed and bounded.
@@ -201,6 +202,11 @@ export function readProfile(raw) {
 		}
 		if (Object.keys(picks).length) out.questPicks = picks;
 	}
+	// The good last handed to a quest that takes one (quest id -> item).
+	if (isProfile(raw.questGave)) {
+		const gave = Object.entries(raw.questGave).filter(([id, g]) => id.length <= 40 && typeof g === 'string' && g && g.length <= 120).slice(0, 100);
+		if (gave.length) out.questGave = Object.fromEntries(gave);
+	}
 	if (Array.isArray(raw.questFavs)) {
 		const favs = [...new Set(raw.questFavs.filter(id => typeof id === 'string' && id && id.length <= 40))].slice(0, 100);
 		if (favs.length) out.questFavs = favs;
@@ -254,6 +260,24 @@ export function readProfile(raw) {
 			if (log.length) pace[ship] = { log };
 		}
 		if (Object.keys(pace).length) out.shipPace = pace;
+	}
+	// Set by hand or watched: the pace, the ration drain by hull, the reset
+	// times (state.js MEASURED). A null is kept: cleared here is cleared
+	// everywhere, not this browser's old figure back again.
+	if (isProfile(raw.measured)) {
+		const m = {}, src = raw.measured;
+		if ('sailCal' in src) m.sailCal = Number(src.sailCal) > 0 && Number(src.sailCal) < 1000 ? Number(src.sailCal) : null;
+		if ('rationCal' in src) {
+			const all = isProfile(src.rationCal) ? Object.fromEntries(Object.entries(src.rationCal).filter(([k, v]) => k.length <= 80 && Number(v) >= 0 && Number(v) < 1e7).slice(0, 30).map(([k, v]) => [k, Math.round(Number(v))])) : {};
+			m.rationCal = Object.keys(all).length ? all : null;
+		}
+		if ('resetTimes' in src) {
+			const r = src.resetTimes, hour = v => Number.isInteger(v) && v >= 0 && v < 24;
+			m.resetTimes = isProfile(r) && hour(r.daily) && hour(r.barter)
+				? { ...(typeof r.zone === 'string' && r.zone.length <= 40 ? { zone: r.zone } : {}), daily: r.daily, barter: r.barter, ...(isProfile(r.weekly) && Number.isInteger(r.weekly.day) && r.weekly.day >= 0 && r.weekly.day < 7 && hour(r.weekly.hour) ? { weekly: { day: r.weekly.day, hour: r.weekly.hour } } : {}) }
+				: null;
+		}
+		if (Object.keys(m).length) out.measured = m;
 	}
 	if (raw.timeLegs === true) out.timeLegs = true;
 	if (raw.sailingLog && ['loggia', 'srulk', 'manos'].includes(raw.sailingLog.kind)) out.sailingLog = { kind: raw.sailingLog.kind, lv: Math.max(0, Math.min(20, Math.floor(Number(raw.sailingLog.lv) || 0))) };
@@ -384,8 +408,15 @@ export function readProfile(raw) {
 	if (isProfile(raw.getOrders)) out.getOrders = readGetOrders(raw.getOrders);
 	// The runs sailed: day, silver, cost, trades, Parley, stops -- the
 	// last sixty, for the week's view.
+	let rolled = null;
 	if (Array.isArray(raw.runs)) {
-		const runs = raw.runs.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.day))).slice(-60).map(r => ({
+		const all = raw.runs.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(String(r.day)));
+		// The Special Barter gauge counts from the runs: the barters of
+		// those let go here are kept with it, or it froze at sixty runs.
+		const sp = isProfile(raw.special) ? raw.special : null;
+		const gone = all.slice(0, -60);
+		if (sp && Number(sp.since) > 0 && gone.some(r => Number(r.at) > Number(sp.since))) rolled = countsSince(gone, Number(sp.since), sp.skip);
+		const runs = all.slice(-60).map(r => ({
 			day: String(r.day),
 			silver: Math.max(0, Math.floor(Number(r.silver) || 0)),
 			cost: Math.max(0, Math.floor(Number(r.cost) || 0)),
@@ -462,6 +493,10 @@ export function readProfile(raw) {
 		if (skip > 0) sp.skip = Math.min(300, skip);
 		const hand = tiers(raw.special.plus);
 		if (Object.keys(hand).length) sp.plus = hand;
+		// The first run after `since` took its skip with it if it rolled off.
+		if (rolled) delete sp.skip;
+		const gone = tiers(plus(tiers(raw.special.rolled), rolled || {}));
+		if (Object.keys(gone).length) sp.rolled = gone;
 		if (Array.isArray(raw.special.reports)) {
 			const reports = raw.special.reports.slice(-40)
 				.filter(r => isProfile(r) && Number(r.at) > 0)
@@ -583,13 +618,16 @@ const VIEW_LIST = 200;
 // entry of the list". Anything unnamed here gets VIEW_LIST.
 const VIEW_CAPS = {
 	map: {
-		'savedRoutes': 9, 'savedRoutes[].stops': 40,
+		// A saved route is the stops plotted (sixty at most) and the calls
+		// readStash keeps (sixty-four): smaller caps cut the route short.
+		'savedRoutes': 9, 'savedRoutes[].stops': 60,
 		'traces': 20, 'traces[].points': 2000, 'traces[].strokes': 24, 'traces[].strokes[].pts': 2000,
 		'traces[].areas': 12, 'traces[].areas[].pts': 200, 'traces[].texts': 40,
 		'trace.points': 2000, 'trace.strokes': 24, 'trace.strokes[].pts': 2000, 'trace.areas': 12, 'trace.areas[].pts': 200, 'trace.texts': 40,
-		'stops': 60, 'done.ids': 200, 'runTrades': 60, 'runStash': 20
+		'stops': 60, 'done.ids': 200, 'runTrades': 60, 'runStash': 64
 	},
-	timer: {},
+	// A clock's marks, one a stop: as many as a run has (sail-timer.js).
+	timer: { marks: RUN_STOPS, 'base.marks': RUN_STOPS },
 	barter: {
 		'board.answers': 120, 'board.used': 100, 'board.last.ids': 20, 'board.last.isles': 20, 'matBoard.answers': 120, 'matBoard.used': 120, 'wants': 60, 'routes.ids': 40, 'routesOther.ids': 40,
 		// A run's stops are its islands and every wharf, supply, voucher

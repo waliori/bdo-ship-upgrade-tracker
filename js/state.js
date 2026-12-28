@@ -207,9 +207,10 @@ function normalise(input) {
 	const s = emptyState();
 	if (!input) return s;
 	const raw = migrate(input);
-	if (raw.stock && typeof raw.stock === 'object') {
+	const whole = v => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(Number(v) || 0)));
+	if (raw.stock && typeof raw.stock === 'object' && !Array.isArray(raw.stock)) {
 		for (const [item, qty] of Object.entries(raw.stock)) {
-			const n = Math.max(0, Math.floor(Number(qty) || 0));
+			const n = whole(qty);
 			if (n > 0) s.stock[item] = n;
 		}
 	}
@@ -217,7 +218,7 @@ function normalise(input) {
 		s.targets = raw.targets
 			.filter(t => t && typeof t.item === 'string')
 			.map(t => {
-				const qty = Math.max(1, Math.floor(Number(t.qty) || 1));
+				const qty = Math.max(1, whole(t.qty));
 				// How many of it are made already. Always short of the
 				// whole: a build made in full is closed, not kept.
 				const made = Math.min(qty - 1, Math.max(0, Math.floor(Number(t.made) || 0)));
@@ -367,8 +368,34 @@ function withViews(profile, fields, viewKeys) {
 	for (const [ns, keys] of Object.entries(viewKeys)) {
 		const src = (fields.views || {})[ns] || {};
 		const dst = { ...(views[ns] || {}) };
-		for (const k of keys) { if (k in src) dst[k] = src[k]; else delete dst[k]; }
+		for (const k of keys) {
+			// `sail.done`: one part of the key, the rest of it left as it stands.
+			const [top, part] = k.split('.');
+			if (part) {
+				if (!dst[top] || !src[top]) continue;
+				dst[top] = { ...dst[top] };
+				if (part in src[top]) dst[top][part] = src[top][part]; else delete dst[top][part];
+			} else if (k in src) dst[k] = src[k]; else delete dst[k];
+		}
 		views[ns] = dst;
+	}
+	return { ...fields, views };
+}
+
+/** A patch's views cut down to the keys the change named: the whole view
+ *  kept with every stop ticked would be most of the save. */
+function slimViews(fields, viewKeys) {
+	if (!viewKeys || !fields.views) return fields;
+	const views = {};
+	for (const [ns, keys] of Object.entries(viewKeys)) {
+		const src = fields.views[ns] || {}, out = {};
+		for (const k of keys) {
+			const [top, part] = k.split('.');
+			if (!(top in src)) continue;
+			if (!part) out[top] = src[top];
+			else if (src[top]) { out[top] = out[top] || {}; if (part in src[top]) out[top][part] = src[top][part]; }
+		}
+		views[ns] = out;
 	}
 	return { ...fields, views };
 }
@@ -584,7 +611,7 @@ function commitReal(type, label, mutate, extra = null) {
 		for (const k of new Set([...Object.keys(beforeProfile), ...Object.keys(state.profile)])) {
 			if (JSON.stringify(beforeProfile[k]) !== JSON.stringify(state.profile[k])) fields[k] = k in beforeProfile ? beforeProfile[k] : null;
 		}
-		if (Object.keys(fields).length) entry.prevProfileFields = fields;
+		if (Object.keys(fields).length) entry.prevProfileFields = slimViews(fields, entry.viewKeys);
 	}
 
 	if (entry.delta || entry.prevTargets || entry.prevStrategy || entry.prevProfileFields) {
@@ -718,7 +745,7 @@ export function redo() {
 		state.profile = entry.nextProfile;
 	}
 	if (entry.nextProfileFields) {
-		hist.prevProfileFields = fieldsOf(state.profile, entry.nextProfileFields);
+		hist.prevProfileFields = slimViews(fieldsOf(state.profile, entry.nextProfileFields), entry.viewKeys);
 		if (entry.viewKeys) hist.viewKeys = entry.viewKeys;
 		state.profile = patchProfile(state.profile, withViews(state.profile, entry.nextProfileFields, entry.viewKeys));
 		replay.profile = fieldsOf(state.profile, entry.nextProfileFields);
@@ -981,7 +1008,14 @@ export function migrateView(ns, legacyKey, pick = x => x) {
 	return getView(ns);
 }
 
+// What the sailor measured or set by hand and would have to do again on
+// the next device: the pace, the ration drain, the reset times. Kept in
+// the profile, so they are synced and exported; the preference beside
+// them is this browser's copy, and what a save from before still has.
+const MEASURED = ['sailCal', 'rationCal', 'resetTimes'];
+
 export function getSetting(key, fallback = null) {
+	if (MEASURED.includes(key) && state.profile.measured && key in state.profile.measured) return state.profile.measured[key] ?? fallback;
 	return key in state.settings ? state.settings[key] : fallback;
 }
 
@@ -1319,6 +1353,12 @@ export function putAway(town, from = CARRIED) {
 	return { n, kinds };
 }
 
+/** Where the units of a good lie, '' for the ones no place claims. */
+function placesOf(item) {
+	const places = { ...((state.profile.stash || {})[item] || {}) };
+	places[''] = Math.max(0, getStock(item) - Object.values(places).reduce((a, b) => a + b, 0));
+	return places;
+}
 /**
  * A trip sailed as one change: stock deltas -- goods handed over and
  * received, the [Level 7]s sold and the silver they paid -- goods put
@@ -1326,23 +1366,74 @@ export function putAway(town, from = CARRIED) {
  * '' for the ship), and a profile patch, the run's entry in the log.
  * One Undo takes the whole trip back.
  */
-export function applyTrip({ delta = {}, moves = [], profile = null, label = T('Sailed a run'), at = false, viewKeys = null } = {}) {
+export function applyTrip({ delta = {}, moves = [], profile = null, label = T('Sailed a run'), at = false, viewKeys = null, short = null } = {}) {
 	const entries = Object.entries(delta).filter(([, d]) => Number(d));
-	return commit('trip', label, () => {
-		// `at` names the place a good comes off first, or goes onto: the
-		// ship's hold, for a stop ticked on a run under way. A function
-		// answers it good by good.
-		for (const [item, d] of entries) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
-		const stash = { ...(state.profile.stash || {}) };
-		for (const m of moves) {
-			const qty = Math.min(Math.floor(Number(m.n) || 0), m.from === '' ? Math.max(0, getStock(m.item) - Object.values(stash[m.item] || {}).reduce((a, b) => a + b, 0)) : ((stash[m.item] || {})[m.from] || 0));
-			if (qty <= 0 || m.from === m.to) continue;
+	// Moves as far as the stash allows; what could not be made yet is
+	// handed back.
+	const shift = list => {
+		const stash = { ...(state.profile.stash || {}) }, rest = [];
+		for (const m of list) {
+			const want = Math.floor(Number(m.n) || 0);
+			const qty = Math.min(want, m.from === '' ? Math.max(0, getStock(m.item) - Object.values(stash[m.item] || {}).reduce((a, b) => a + b, 0)) : ((stash[m.item] || {})[m.from] || 0));
+			if (m.from === m.to) continue;
+			if (qty < want) rest.push({ ...m, n: want - Math.max(0, qty) });
+			if (qty <= 0) continue;
 			const towns = { ...(stash[m.item] || {}) };
 			if (m.from !== '') { towns[m.from] = (towns[m.from] || 0) - qty; if (towns[m.from] <= 0) delete towns[m.from]; }
 			if (m.to !== '') towns[m.to] = (towns[m.to] || 0) + qty;
 			if (Object.keys(towns).length) stash[m.item] = towns; else delete stash[m.item];
 		}
-		state.profile = readProfile({ ...state.profile, stash, ...(profile || {}) });
+		state.profile = readProfile({ ...state.profile, stash });
+		return rest;
+	};
+	return commit('trip', label, () => {
+		// Goods taken out of a storage or the bag first (2026-12-27): a
+		// load at cast off, or out of the bag at a wharf, is aboard before
+		// the stop hands it over, sells it or drops it. Read the other way
+		// round, the hand-over found the hold empty and came off the
+		// storage, and the load then took the same goods off it again --
+		// the storage short twice over, the hold holding goods traded away.
+		const all = moves.map((m, i) => ({ ...m, i }));
+		const early = m => m.from !== '' && m.from !== ABOARD;
+		const late = shift(all.filter(early));
+		// `at` names the place a good comes off first, or goes onto: the
+		// ship's hold, for a stop ticked on a run under way. A function
+		// answers it good by good.
+		for (const [item, d0] of entries) {
+			let d = d0;
+			// `short`: what is not there is handed back to the caller instead
+			// of being taken as done. Goods still to come aboard (`of`) are not
+			// taken from a storage ashore either.
+			if (short && d < 0) {
+				const there = short.of(item) ? stockAt(item, '') + stockAt(item, ABOARD) : getStock(item), off = Math.max(0, -Math.floor(d) - there);
+				if (off > 0) { short.delta[item] = -off; d = Math.floor(d) + off; }
+			}
+			if (!Math.floor(d)) continue;
+			const place = (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false;
+			const was = short && d < 0 && place ? placesOf(item) : null;
+			writeStock(item, getStock(item) + Math.floor(d), place);
+			// What the hold did not have came off a storage or the bag: owed
+			// back to it, by name. Not noted, the same goods given back later
+			// all landed in the hold (2026-12-28).
+			if (was) {
+				const now = placesOf(item), hold = short.hold(item);
+				for (const [p, q] of Object.entries(was)) if (p !== place && p !== hold && q > (now[p] || 0)) short.moves.push({ item, from: hold, to: p, n: q - (now[p] || 0) });
+			}
+		}
+		// The rest after the counts, in the trip's order: goods received
+		// are dropped or bagged, and a load short of goods put there
+		// earlier on the way is made now.
+		let rest = [...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i);
+		// Again while it moves something: one move may bring what another takes.
+		for (let n = Infinity; rest.length;) {
+			rest = shift(rest);
+			const left = rest.reduce((a, m) => a + m.n, 0);
+			if (left >= n) break;
+			n = left;
+		}
+		if (short) for (const m of rest) short.moves.push({ item: m.item, from: m.from, to: m.to, n: m.n });
+		const fields = typeof profile === 'function' ? profile() : profile;
+		state.profile = readProfile({ ...state.profile, ...(fields || {}) });
 	}, viewKeys ? { viewKeys } : null);
 }
 
@@ -1524,6 +1615,7 @@ export function setStrategy(item, mode) {
 /** A preference. `silent` skips the listeners, for a caller that is
  *  about to redraw anyway and would otherwise draw twice. */
 export function setSetting(key, value, silent = false) {
+	if (MEASURED.includes(key)) setProfileQuiet('measured', { ...(state.profile.measured || {}), [key]: value });
 	state.settings = { ...state.settings, [key]: value };
 	queue({ settings: { [key]: value } });
 	persist();
@@ -1662,7 +1754,7 @@ export function adopt(data, label = T('Replaced tracker data'), { keepAbsent = [
 		if (carriesProfile) {
 			const kept = {};
 			for (const k of keepAbsent) if (!(k in data.profile) && k in state.profile) kept[k] = state.profile[k];
-			state.profile = Object.keys(kept).length ? readProfile({ ...incoming.profile, ...kept }) : incoming.profile;
+			state.profile = pruneStash(Object.keys(kept).length ? readProfile({ ...incoming.profile, ...kept }) : incoming.profile, state.stock);
 		}
 		// The profile kept is the old one, and its places were noted
 		// against the old counts: an item no longer owned is no longer
@@ -1681,16 +1773,17 @@ function pruneStash(profile, stock) {
 	let changed = false;
 	for (const [item, places] of Object.entries(profile.stash)) {
 		const total = stock[item] || 0;
-		if (total <= 0) {
-			changed = true;
-			continue;
-		}
 		let over = Object.values(places).reduce((a, b) => a + b, 0) - total;
+		// First, so an empty note (a place at 0, left as the last unit
+		// went) is not dropped: that made the save read back differ from
+		// the one just pushed, and one device was asked which of its two
+		// copies to keep (2026-12-28).
 		if (over <= 0) {
 			stash[item] = places;
 			continue;
 		}
 		changed = true;
+		if (total <= 0) continue;
 		const next = { ...places };
 		for (const [town] of Object.entries(next).sort((a, b) => b[1] - a[1])) {
 			if (over <= 0) break;
@@ -2063,6 +2156,9 @@ function reload() {
 export function init() {
 	lastText = diskText();
 	state = normalise(readRaw());
+	// A save that notes more of a good ashore than there is of it (written
+	// before a tick took it off both, 2026-12-27) is put right as it is read.
+	state.profile = pruneStash(state.profile, state.stock);
 	written = { targets: JSON.stringify(state.targets), strategy: JSON.stringify(state.strategy) };
 	pending = [];
 

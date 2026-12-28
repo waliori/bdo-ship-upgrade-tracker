@@ -19,6 +19,8 @@ import { lvTag } from './cockpit.js';
 import { aboardStock, unloadTo, holdSlotsNow } from './hold.js';
 import { n1, TIER } from './route.js';
 import { sailing, moveKey, mergeApplied } from './sail.js';
+import { boardSig } from './board.js';
+import { matSig } from './material.js';
 import { coinsOf, coinRange } from './short.js';
 import { persist } from './view.js';
 import { lvChips } from '../lv-chips.js';
@@ -203,6 +205,11 @@ export function unloadMoves(item, to, n = Infinity) {
 	}
 	return moves;
 }
+/** What the wharf step wrote for the board on the table. Packing done for
+ *  a board since refreshed is not this run's: Abandon put back goods
+ *  bought days before, for another list (2026-12-28). */
+export const packLogNow = () => (V.packLog.of === boardSig() && (!V.packLog.mat || V.packLog.mat === matSig()) ? V.packLog : { delta: {}, moves: [] });
+
 export function packApply(asked, want, from) {
 	const delta = {}, moves = [], rows = [];
 	// A tick that loads is held to the hold's free slots, as the game
@@ -237,17 +244,23 @@ export function packApply(asked, want, from) {
 	if (!Object.keys(delta).length && !moves.length) return { done: false, ...refused };
 	// Loaded after casting off: the checklist was frozen with this load
 	// still to make, and Record makes whatever loads it still lists.
-	if (V.sail && Array.isArray(V.sail.loaded)) {
+	// The run under way, not one left behind by a harbour changed: what is
+	// packed then is the next run's, for its own Abandon to put back.
+	const on = sailing();
+	if (on && Array.isArray(on.loaded)) {
 		for (const m of moves.filter(x => x.to === '' && from && x.from === from.name)) {
-			V.sail.loaded = V.sail.loaded.map(l => (l.item === m.item ? { ...l, n: Math.max(0, l.n - m.n) } : l)).filter(l => l.n > 0);
-			if (V.sail.applied) V.sail.applied = { ...V.sail.applied, moves: V.sail.applied.moves.map(a => (moveKey(a) === moveKey(m) ? { ...a, n: Math.max(0, a.n - m.n) } : a)).filter(a => a.n > 0) };
+			on.loaded = on.loaded.map(l => (l.item === m.item ? { ...l, n: Math.max(0, l.n - m.n) } : l)).filter(l => l.n > 0);
+			if (on.applied) on.applied = { ...on.applied, moves: on.applied.moves.map(a => (moveKey(a) === moveKey(m) ? { ...a, n: Math.max(0, a.n - m.n) } : a)).filter(a => a.n > 0) };
 		}
 		persist();
 	}
 	// Kept, net, for Abandon to put back: the run's own log once it is
 	// cast off, the wharf step's until then.
-	if (V.sail) V.sail.packLog = mergeApplied(V.sail.packLog, { delta, moves });
-	else V.packLog = mergeApplied(V.packLog, { delta, moves });
+	if (on) on.packLog = mergeApplied(on.packLog, { delta, moves });
+	else {
+		const was = packLogNow();
+		V.packLog = { ...mergeApplied(was, { delta, moves }), of: boardSig(), mat: was.mat || (V.goal === 'material' ? matSig() : '') };
+	}
 	persist();
 	const n = rows.length;
 	const sold = new Set(rows.filter(x => want && String(x.key).startsWith('s|')).map(x => x.item));

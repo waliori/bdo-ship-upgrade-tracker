@@ -725,9 +725,13 @@ async function holdAndClock(page) {
 		// Looked up each time: a repaint may draw the clock afresh.
 		const el = () => document.querySelector('.driver-active-element');
 		const text = () => ((el() && el().querySelector('[data-timer-clock]')) || {}).textContent || '';
+		const running = () => !!(el() && el().matches('.sail-timer.running'));
+		// Waited for, not sampled once: on a busy machine the repaint is late.
+		const until = async ok => { for (let i = 0; i < 100 && !ok(); i++) await new Promise(r => setTimeout(r, 150)); return ok(); };
+		const runs = await until(() => running() && text());
 		const first = text();
-		await new Promise(r => setTimeout(r, 2200));
-		return { running: !!(el() && el().matches('.sail-timer.running')), first, then: text() };
+		await until(() => text() && text() !== first);
+		return { running: !!runs, first, then: text() };
 	});
 	return { hold, gauge, clockStep, clock };
 }

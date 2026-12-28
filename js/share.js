@@ -30,8 +30,10 @@ async function pipe(bytes, Stream, kind) {
 // What a slim link leaves out of the profile: the screens' views and the
 // diaries the app keeps by itself. A plan shared is the stock, the
 // builds, the ship and the crew; the other player has traces and a
-// material log of their own, and these are what make a link long.
-export const SLIM_DROP = ['views', 'matSeen', 'progress', 'runs', 'ratios', 'sevens', 'rolls'];
+// material log of their own, and these are what make a link long. So are
+// the quests ticked, the career, the gauge and what was measured: taking
+// a friend's plan put the friend's in their place (2026-12-28).
+export const SLIM_DROP = ['views', 'matSeen', 'progress', 'runs', 'ratios', 'sevens', 'rolls', 'questsDone', 'questProgress', 'questGave', 'tally', 'special', 'measured', 'shipPace', 'boardLog'];
 
 /** The save with the profile's diaries and views left out. */
 export function slimShape(save) {

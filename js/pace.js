@@ -22,7 +22,7 @@ const read = () => store.getProfile('progress', {}) || {};
 /**
  * Note where every queued build stands today. Called on each repaint;
  * writes only when a figure changed, and forgets builds that left the
- * queue and days older than a month.
+ * queue (a paused one has not) and days older than a month.
  */
 export function recordProgress(targets, now = Date.now()) {
 	const was = read();
@@ -36,6 +36,16 @@ export function recordProgress(targets, now = Date.now()) {
 		for (const d of Object.keys(entry)) if (daysBetween(d, day) > KEEP_DAYS) { delete entry[d]; dirty = true; }
 		if (entry[day] !== covered) { entry[day] = covered; dirty = true; }
 		next[t.id] = entry;
+	}
+	// A paused build is still in the queue, only not in the plan: its
+	// diary is kept, or pausing it for one repaint wiped its pace
+	// (2026-12-27). Only a build gone from the queue is forgotten.
+	const queued = new Set(store.getTargets().map(q => q.id));
+	for (const id of Object.keys(was)) {
+		if (next[id] || !queued.has(id)) continue;
+		const entry = { ...was[id] };
+		for (const d of Object.keys(entry)) if (daysBetween(d, day) > KEEP_DAYS) { delete entry[d]; dirty = true; }
+		if (Object.keys(entry).length) next[id] = entry;
 	}
 	if (Object.keys(was).some(id => !next[id])) dirty = true;
 	if (dirty) store.setProfileQuiet('progress', Object.keys(next).length ? next : null);

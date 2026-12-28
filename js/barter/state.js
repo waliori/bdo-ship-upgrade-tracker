@@ -67,7 +67,6 @@ export const V = {
 	glance: true, // the cockpit drawn large, to be read across a room: how it starts, since a run is sailed with the game in front and the page beside it
 	cursor: null, // the stop the cockpit was sent to, by its key
 	didOpen: 0, // the island whose stop asks how many times it was really traded
-	skipped: new Set(), // stops passed over on the cockpit, by their key
 	packed: new Set(), // goods bought or fetched and ticked aboard on the packing list
 	packLog: { delta: {}, moves: [] }, // what the packing ticks wrote, net: handed to the run at cast-off, so Abandon can put it all back
 	lastTrip: null, // what the last Record came to, for the results
@@ -100,3 +99,10 @@ export const V = {
 	untilBeat: null,
 	fleet: { day: '', list: [], asked: false },
 };
+
+// The stops passed over on the cockpit, by their key: kept on the run and
+// saved with it. In memory only, a page reloaded forgot them and the hold was
+// counted again as if the islands had been traded at (2026-12-28). Read off
+// the run and not one of V's own fields: the guided tour copies those and
+// sets them back.
+Object.defineProperty(V, 'skipped', { get: () => new Set((V.sail && V.sail.skipped) || []) });

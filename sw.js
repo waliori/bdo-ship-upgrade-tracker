@@ -101,6 +101,7 @@ const SHELL = [
 	'/js/barter/cockpit.js',
 	'/js/barter/fleet.js',
 	'/js/barter/hold.js',
+	'/js/barter/lay.js',
 	'/js/barter/material.js',
 	'/js/barter/packing.js',
 	'/js/barter/parts.js',
@@ -368,8 +369,8 @@ self.addEventListener('fetch', evt => {
 	// goes to the network and waits, as it always did -- no clock is
 	// raced on the search's own modules.
 	if (req.destination === 'worker' || req.destination === 'sharedworker') {
-		if (mode === 'cache') remember(evt.resultingClientId, 'cache');
-		return evt.respondWith(mode === 'cache' ? code(req, 'cache') : networkFirst(req));
+		if (mode === 'cache' || mode === 'other') remember(evt.resultingClientId, mode);
+		return evt.respondWith(mode === 'cache' || mode === 'other' ? code(req, mode) : networkFirst(req));
 	}
 	evt.respondWith(code(req, mode));
 });
@@ -393,13 +394,16 @@ self.addEventListener('fetch', evt => {
  *     ('same');
  *   - it came from the network and names another deploy -- one is out
  *     and this worker is the old one: the network is waited for, as it
- *     always was, because the cache holds the wrong deploy.
+ *     always was, because the cache holds the wrong deploy -- and what
+ *     it answers is not filed in this deploy's cache ('other'). Filing
+ *     the new deploy's modules beside the old ones built the very mix
+ *     an offline start must never find (2026-12-27).
  *
  * Remembered by the page's client id, for as long as this worker is
  * awake. A worker woken afresh knows nothing of the page and waits on
  * the network, which is the old behaviour and never wrong.
  */
-const modes = new Map();   // clientId -> 'cache' | 'same'
+const modes = new Map();   // clientId -> 'cache' | 'same' | 'other'
 const remember = (id, mode) => {
 	if (!id) return;
 	modes.set(id, mode);
@@ -411,7 +415,9 @@ async function navigate(evt) {
 	const network = fetchAndFile(req);
 	const res = await within(network, NETWORK_WAIT_MS);
 	if (res) {
-		if (res.headers.get('X-Build') === VERSION) remember(evt.resultingClientId, 'same');
+		const build = res.headers.get('X-Build');
+		if (build === VERSION) remember(evt.resultingClientId, 'same');
+		else if (build) remember(evt.resultingClientId, 'other');
 		return res;
 	}
 	// Slow, or no network at all: the page this worker holds, and every
@@ -435,6 +441,7 @@ async function code(req, mode) {
 		if (held) return held;
 		return networkFirst(req);
 	}
+	if (mode === 'other') return networkFirst(req, fetchAndFile(req, false));
 	if (mode !== 'same') return networkFirst(req);
 	const network = fetchAndFile(req);
 	const res = await within(network, NETWORK_WAIT_MS);
@@ -540,15 +547,18 @@ self.addEventListener('notificationclick', evt => {
 	})());
 });
 
-/** The network's answer, filed in this deploy's cache on the way past. */
-function fetchAndFile(req) {
+/** The network's answer, filed in this deploy's cache on the way past --
+ *  unless it names another deploy, or `file` says the page does. */
+function fetchAndFile(req, file = true) {
 	return fetch(req).then(res => {
+		const build = res.headers.get('X-Build');
+		if (build && build !== VERSION) file = false;
 		// Not filed away once a newer worker is installed and waiting.
 		// The network is already serving the new deploy's files by then,
 		// and this cache is the old deploy's: writing one into the other
 		// would build exactly the mixed shell an offline start must never
 		// find. The waiting worker precached the whole new shell itself.
-		if (keepable(res) && !self.registration.waiting) {
+		if (file && keepable(res) && !self.registration.waiting) {
 			const copy = res.clone();
 			caches.open(APP_CACHE).then(cache => cache.put(req, copy)).catch(() => {});
 		}

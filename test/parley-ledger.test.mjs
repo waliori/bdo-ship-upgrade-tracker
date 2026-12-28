@@ -137,3 +137,16 @@ test('a run under way counts the vouchers said drawn, not the ones planned, and 
 	assert.equal(fixed.rows[26].before, 12000);
 	assert.equal(fixed.rows[25].after, 9946, 'the stops before it are as they were');
 });
+
+test('a trade the bar could not pay for was paid by a voucher nobody said, and the run goes on being counted', () => {
+	const stops = Array.from({ length: 8 }, () => ({ parley: 100000 }));
+	// Five stops traded, none said to have drawn one, on a bar of 150,000.
+	const l = parleyLedger(stops, { held: 150000, vouchers: 9, minutesAt: k => k * 10, said: k => (k < 5 ? 0 : undefined) });
+	assert.equal(l.dryAt, -1);
+	assert.deepEqual(l.rows.slice(0, 5).map(r => r.after), [50000, 200000, 100000, 0, 150000]);
+	assert.equal(l.rows.slice(0, 5).reduce((a, r) => a + r.drawn, 0), 2);
+	// With none left to draw, the trade still happened: the bar is empty, not dry.
+	const none = parleyLedger(stops, { held: 150000, vouchers: 0, said: k => (k < 3 ? 0 : undefined) });
+	assert.deepEqual(none.rows.slice(0, 3).map(r => r.after), [50000, 0, 0]);
+	assert.equal(none.dryAt, 3);
+});

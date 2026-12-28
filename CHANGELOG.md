@@ -5,6 +5,81 @@ someone who has been away. The same notes are in the app itself, under
 **Menu → What's new** — this file is generated from them by
 `node tools/build-changelog.mjs`, so the two cannot drift apart.
 
+## 1.7.4 — Your bag, and a full check
+
+*2026-12-28*
+
+A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.
+
+### Asked for by you
+
+Four players: one sent four reports in a day, one came back to a run the app would not go on with, and two asked for what it could not do yet.
+
+- **ccjmne** — *“it seems it's intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage”* Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, saw *nothing to hand over* beside five chests in storage, and found the bag never used. All of it is fixed.
+- **lutta2** — *“running into this screen when restarting the app, any idea how to resume this?”* Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.
+- **Liara** — *“I can't see when my hold would be overfull”* Makes their own way on the map and could not see where the hold would be overfull, nor leave goods at a wharf and pick them up later. Both can be done now, and a route file from an older version gives you back the stops you put in.
+- **LightYagami** — *“it says 7 days with quest I don't wanna do”* Got *7 days* from To Get, counted with quests they do not run. You choose the quests now, and the days follow.
+
+### Your bag
+
+![Two wharf calls of one run: at the first a figurine goes into the bag, at the second it comes back aboard](docs/media/small/the-bag-at-a-wharf.png)
+
+- With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.
+
+### Climbs that fit your hold
+
+![The same board on a small ship, before and after: 500 million in six trips, then 660 million in four](docs/media/small/a-hold-sized-run.png)
+
+- A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.
+- One of these boards, one ship: 500 million silver became 660 million, in four trips instead of six.
+
+### Go on with a run
+
+![The notice over a run left under way: before, only Record it and let it go; after, Go on with it comes first](docs/media/small/go-on-with-it.png)
+
+- A run whose plan changed under it has a *Go on with it* button, not only record or drop. Undoing a record brings the run back with its stops ticked.
+
+### It says what it is working out
+
+![The top of the page during a search: before, a thin line of light; after, a notice saying Searching for the best runs](docs/media/small/said-while-it-works.png)
+
+- Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.
+- A run still being worked out is drawn faded until its figures are final.
+- The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.
+
+### Your own route on the map
+
+![A route plotted by hand on the map: each stop with its trade, 21 goods left at a wharf, five picked up at a later call, and the hold after each](docs/media/small/your-own-route.png)
+
+- On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.
+- At a wharf you put in yourself, *Leave or pick up goods*: goods left at one call and taken back at a later one are counted out of the hold in between.
+
+### Choose your quests in To Get
+
+- Under *Ways you are willing to use*, tick the quests you run. The plan counts those only.
+
+### Runs
+
+- Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.
+- Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.
+- Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.
+
+### Fixes
+
+- Goods loaded at cast-off and then traded are no longer taken from storage twice and left in the hold as goods you do not have.
+- A session in use is renewed instead of ending after 30 days without a word; a sign-out shows in red until you sign in again; a profile other than *Main* says it is not synced.
+- Sync no longer stops after *Show me around* or on a save the server cannot read, and no longer asks which copy to keep when both are the same.
+- To Get no longer sends you to the Central Market for goods no one lists and no one ever sold.
+- The material run under way, the rolls count and the Special Barter gauge keep going across the refill and past 60 runs; Undo is no longer stuck on *Changed your profile*; a run recorded after a new board is read stays on its own board.
+- The same ticks lay the same run whatever was ticked before; a climb the hold’s slots shut out says so; a hold too heavy to sail leaves its heaviest goods at the harbour first; a call that is there for an extra unit says what to leave.
+- Choosing a way of sailing ticks its chains when none are ticked; a Silver card that sails nothing says your floors keep everything back.
+- Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.
+- The storage you pick under *Finish the run at* is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.
+- A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.
+- A material run buys only what the Market lists, and never trades one material you want for another.
+- The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.
+- A trade whose goods your stock target keeps says *your floor keeps them*, not *nothing to hand over*.
+
 ## 1.7.3 — Loads you trade, supplies in time
 
 *2026-12-22*

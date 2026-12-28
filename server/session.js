@@ -95,9 +95,8 @@ function clearCookie(res, name) {
  * The session itself
  * ------------------------------------------------------------------ */
 
-export function startSession(res, userId) {
+export function startSession(res, userId, sid = crypto.randomBytes(12).toString('base64url')) {
 	const expires = Date.now() + config.sessionDays * 86400_000;
-	const sid = crypto.randomBytes(12).toString('base64url');
 	const payload = b64(JSON.stringify({ uid: String(userId), exp: expires, sid }));
 	setCookie(res, SESSION_COOKIE, sign(payload), config.sessionDays * 86400);
 }
@@ -148,12 +147,18 @@ function claimOf(req) {
 	return claim;
 }
 
-/** The signed-in account id, or null. */
-export function sessionUser(req) {
+/** The signed-in account id, or null. Given `res`, a cookie past half
+ *  its life is handed back renewed: a session still in use slides on
+ *  instead of signing the sailor out on a fixed date (2026-12-27). It
+ *  keeps its id, so signing out still names every copy of it. */
+export function sessionUser(req, res) {
 	// Started here as well as in requireUser, so the first request of a
 	// process sets the read going; every one after it finds it done.
 	if (!loaded) revocations();
 	const claim = claimOf(req);
+	if (claim && res && claim.sid && claim.exp - Date.now() < config.sessionDays * 43200_000) {
+		startSession(res, claim.uid, claim.sid);
+	}
 	return claim ? claim.uid : null;
 }
 
@@ -168,9 +173,12 @@ export function sessionUser(req) {
 export async function revokeThis(req) {
 	const claim = claimOf(req);
 	if (!claim || !claim.sid) return false;
-	revoked.set(claim.sid, claim.exp);
+	// Refused for a whole session's length, not to this copy's date: a
+	// renewed copy of the same id can lapse later than this one would.
+	const until = Date.now() + config.sessionDays * 86400_000;
+	revoked.set(claim.sid, until);
 	try {
-		await revokeSession(claim.sid, claim.exp);
+		await revokeSession(claim.sid, until);
 	} catch (err) {
 		console.warn('[session] could not file a sign-out:', err.message);
 	}
@@ -183,7 +191,7 @@ export function requireUser(req, res, next) {
 }
 
 function admit(req, res, next) {
-	const uid = sessionUser(req);
+	const uid = sessionUser(req, res);
 	if (!uid) return res.status(401).json({ error: 'Not signed in.' });
 	req.userId = uid;
 	// A cookie outlives the account it was signed for: an account

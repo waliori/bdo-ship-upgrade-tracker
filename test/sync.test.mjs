@@ -487,3 +487,36 @@ test('the schema is versioned, and running the migrations again changes nothing'
 	const { rows } = await db().execute('SELECT COUNT(*) AS n FROM users');
 	assert.ok(Number(rows[0].n) > 0, 'the rows survived a second run');
 });
+
+test('a session in use is renewed past half its life, and the renewed copy is still signed out with it', async () => {
+	const real = Date.now;
+	Date.now = () => real() - 20 * 86400_000;   // minted twenty days ago: ten left of thirty
+	let old;
+	try { old = cookieFor('1001'); } finally { Date.now = real; }
+	const fresh = await call('GET', '/api/state', { cookie: cookieFor('1001') });
+	assert.equal(fresh.headers.get('set-cookie'), null, 'a young cookie is left alone');
+	const res = await call('GET', '/api/state', { cookie: old });
+	assert.equal(res.status, 200);
+	const renewed = (res.headers.get('set-cookie') || '').split(';')[0];
+	assert.match(renewed, /^sail_session=/);
+	assert.match(res.headers.get('set-cookie'), /Max-Age=2592000/);
+	// /api/me renews too: it is the one call every load makes.
+	assert.match((await call('GET', '/api/me', { cookie: old })).headers.get('set-cookie') || '', /^sail_session=/);
+	// Same session id: signing out on the renewed copy refuses the old one.
+	await call('POST', '/auth/logout', { cookie: renewed });
+	assert.equal((await call('GET', '/api/state', { cookie: old })).status, 401);
+});
+
+test('an unreadable stored save does not stall sync: the next push replaces it', async () => {
+	const { writeSave } = await import('../server/db.js');
+	await upsertUser({ id: '1009', username: 'Broken', avatar: null });
+	await writeSave('1009', { rev: 42, payload: '{"stock":{"a":1', updatedAt: 1, device: 'x' });
+	const bad = cookieFor('1009');
+	const got = await (await call('GET', '/api/state', { cookie: bad })).json();
+	assert.equal(got.data, null);
+	// What the client does on seeing no save: push at nought.
+	const put = await call('PUT', '/api/state', { cookie: bad, body: { rev: 0, data: SAVE, device: 'desk' } });
+	assert.equal(put.status, 200);
+	assert.equal((await put.json()).rev, 43);
+	assert.deepEqual((await (await call('GET', '/api/state', { cookie: bad })).json()).data, SAVE);
+});

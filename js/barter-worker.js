@@ -21,12 +21,14 @@
 // exported so a test can call it without a Worker.
 
 import { propose } from './barter-optimizer.js';
-import { newPropose } from './barter-solve.js';
+import { newPropose, layFor } from './barter-solve.js';
 
 /** The search a request asks for: the classic beam search, or -- `planner:
- *  'new'` -- the new planner over { opts, chains, session }. */
+ *  'new'` -- the new planner over { opts, chains, session }; `light` on the
+ *  page's own thread, where the starts alone answer. */
 export function answer({ planner, ...args }) {
-	if (planner === 'new') return newPropose(args.opts, args.chains, { session: args.session || 0 });
+	if (planner === 'lay') return layFor(args.opts, args.near || []);
+	if (planner === 'new') return newPropose(args.opts, args.chains, { session: args.session || 0, light: !!args.light });
 	// The classic search carries a study of its own -- what it proposed and
 	// how long it took -- so a sailor still on it is in the comparison too.
 	const t0 = performance.now();

@@ -22,6 +22,13 @@ export function doneNow(q, done = store.getProfile('questsDone', {}) || {}) {
 	return done[q.id] === periodKey(cadenceOf(q));
 }
 
+/** A list with one quest of each one-a-day set: the first of it, or none
+ *  where the set's day is spent already (`isDone`). */
+export function oneEach(list, isDone = () => false, all = list) {
+	const taken = new Set(all.filter(q => q.group && isDone(q)).map(q => q.group));
+	return list.filter(q => !q.group || (!taken.has(q.group) && taken.add(q.group)));
+}
+
 /**
  * The repeatable quests still to do, with each one-a-day group down to
  * the single member worth doing.
@@ -31,7 +38,7 @@ export function doneNow(q, done = store.getProfile('questsDone', {}) || {}) {
  */
 export function todaysQuests({ kinds = ['daily', 'weekly'], done = store.getProfile('questsDone', {}) || {} } = {}) {
 	const want = new Set(kinds);
-	const live = quests.filter(q => want.has(q.repeat) && !doneNow(q, done));
+	const live = quests.filter(q => want.has(cadenceOf(q)) && !doneNow(q, done));
 	// A group with one of its number already ticked is spent for the day.
 	const spent = new Set(quests.filter(q => q.group && doneNow(q, done)).map(q => q.group));
 	const open = live.filter(q => !q.group || !spent.has(q.group));

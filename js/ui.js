@@ -28,7 +28,7 @@ import { esc, F, parseAmount } from './fmt.js';
 import * as store from './state.js';
 import { useGame } from './barter-layouts.js';
 import { initSync, openAccount, feature, me, fetchLink, canKeepLink, repaintMasthead } from './sync.js';
-import { maxCraftable, craftDelta, enhanceStep, parseEnhanced, enhancedName } from './planner.js';
+import { maxCraftable, craftDelta, enhanceStep, parseEnhanced, enhancedName, yieldOf } from './planner.js';
 import {
 	view, selected, recipes, barterData, snapshot, query,
 	setView, setQuery, setPlanFilter, setInvFilter, setInvKind, setSelected, setBarterData, setCombos, setMatBoards,
@@ -84,7 +84,7 @@ import {
 	renderMap, paintMap, wireMap, setMapPick, mapZoomStep, mapCentreOn, mapCentreOnStash,
 	mapShowItem, mapFit, setMapMode, toggleMapPanel, toggleMapStop,
 	useSuggestedRoute, reverseMapRoute, clearMapRoute, setMapCourse, setMapErrands, setMapErrandFrom, setMapErrandKinds, openMapErrand, setMapErrandSkip, skipMapErrandCall, drawMapErrands, setMapHunt, showHunt, toggleMapDone, closeMapTip,
-	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
+	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, openTradePick, setTradeTimes, openStashGoods, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
 	openMapPicker, mapStep, mapStepTo, mapFollowToggle, mapNextOnlyToggle, setMapStart, setMapReturn, mapPortClick,
 	reviveMapRoute, setMapKind, exportRoute, importRoute, openGameExport, gameBookmarks, setGameWrite, setGameLine,
 	toggleFull, exitFull, mapIsFull, gameImportAction, setRunSheet, setStepHook, setLiveShip, mapStepToStop, routeIds, marksNow,
@@ -913,6 +913,7 @@ async function chooseLang(id) {
 	await whileLoading(setLang(id), T('Fetching the language…'), { by: document.getElementById('lang-btn') });
 	render();
 	repaintMasthead();
+	paintProfileChip();
 	toast(T('Language: {name}', { name: (LANGS.find(l => l.id === id) || {}).label || id }));
 }
 
@@ -1251,6 +1252,9 @@ function wire() {
 			case 'map-own-add': return openOwnStop();
 			case 'map-place': pinPlace(el); return;
 			case 'map-own-at': addOwnStop(el.dataset.name ? { name: el.dataset.name, at: el.dataset.at, x: Number(el.dataset.x), y: Number(el.dataset.y) } : undefined); return;
+			case 'map-trade-times': return;
+			case 'map-trade-pick': return openTradePick(Number(el.dataset.npc));
+			case 'map-own-goods': return openStashGoods(Number(el.dataset.k));
 			case 'map-own-del': removeOwnStop(Number(el.dataset.k)); return;
 			case 'map-pin-area': pinArea(); return;
 			case 'map-pin-forget': forgetPinned(); return;
@@ -1522,6 +1526,7 @@ function wire() {
 					? el.closest('.craft-actions').querySelector('.craft-n')
 					: null;
 				const asked = field ? parseAmount(field.value) : Number(el.dataset.times);
+				if (field && !(asked > 0)) return field.focus();
 				const want = Math.max(1, asked || 1);
 				const times = Math.min(want, maxCraftable(item, craftStock(item), recipes));
 				if (times < 1) return toast(T('Not enough materials for that'));
@@ -1530,7 +1535,9 @@ function wire() {
 				// Black Stone Powder per batch -- recording it that way has
 				// to spend the powder too, or the powder count drifts.
 				const mass = el.closest('.craft-card')?.querySelector('[data-mass-process]');
-				let label = T('Crafted {n} × {item}', { n: times, item });
+				// Said and counted in units: a craft of plywood makes ten.
+				const units = times * yieldOf(item);
+				let label = T('Crafted {n} × {item}', { n: units, item });
 				if (mass && mass.checked && massProcess[item]) {
 					const { extra, batch } = massProcess[item];
 					const powder = Math.ceil(times / batch);
@@ -1538,12 +1545,12 @@ function wire() {
 						return toast(T('Mass Process wants {n} {item} for that batch — you hold {held}', { n: F(powder), item: gameName(extra), held: F(store.getStock(extra)) }));
 					}
 					delta[extra] = (delta[extra] || 0) - powder;
-					label = T('Mass Processed {n} × {item}', { n: times, item });
+					label = T('Mass Processed {n} × {item}', { n: units, item });
 				}
 				// Counted for the career, in the same change as the craft.
-				store.applyDelta(delta, 'craft', label, { tally: store.tallied({ made: { [item]: times } }) });
+				store.applyDelta(delta, 'craft', label, { tally: store.tallied({ made: { [item]: units } }) });
 				// A build's own item made: the toast asks if the build is done.
-				if (!askMade(item, times, label)) toast(`${label}`, true);
+				if (!askMade(item, units, label)) toast(`${label}`, true);
 				return;
 			}
 			case 'build-made': {
@@ -1792,6 +1799,9 @@ function wire() {
 
 		const mra = evt.target.closest('[data-act="map-rations-aboard"]');
 		if (mra) return setRationsAboard(mra.value);
+
+		const mtt = evt.target.closest('[data-act="map-trade-times"]');
+		if (mtt) return setTradeTimes(Number(mtt.dataset.npc), mtt.value);
 
 		const bc = evt.target.closest('[data-act^="barter-"]');
 		if (bc && bc.dataset.act !== 'barter-count' && bc.dataset.act !== 'barter-level' && barterChange(bc, parseAmount)) return render();
@@ -2583,7 +2593,13 @@ async function openWhatsNew({ onClose = null, by = null } = {}) {
 			<button class="act quiet" data-close>${T('Close')}</button>
 			<button class="act" data-act="tour">${T('Show me around')}</button>
 		</div>
-	`, { onDismiss: () => { free(); if (onClose) onClose(); } });
+	`, {
+		// Let go however the notes close: "Show me around" closes them
+		// without dismissing, and the hold leaked with the sync's question
+		// parked behind it for the session (2026-12-27).
+		onGone: free,
+		onDismiss: () => { if (onClose) onClose(); }
+	});
 	markReleaseSeen();
 	return host;
 }
@@ -2845,6 +2861,14 @@ async function aboutNotes(by = null) {
 }
 
 async function startTour() {
+	// The tour owns the screen while it runs: the sync's question, let
+	// go the moment the notes close, would otherwise open over the tour
+	// and be asked about its example data. It waits for the real data.
+	const free = holdScreen();
+	const done = () => {
+		if (!store.isTransient()) return free();
+		setTimeout(done, 500);
+	};
 	// Whatever asked for it -- the Help film, most likely -- gets out of
 	// the way first. A tour that highlights the page from behind a dialog
 	// is worse than no tour.
@@ -2862,6 +2886,8 @@ async function startTour() {
 	} catch (err) {
 		console.warn('[ui] tour unavailable:', err);
 		toast(T('The tour could not load — check your connection and try again'));
+	} finally {
+		done();
 	}
 }
 
@@ -2991,8 +3017,7 @@ export async function init() {
 	// Sync last, and never blocking: on a deployment without it this is
 	// one request that comes back "no" and nothing more happens.
 	if (prof.slug) {
-		const acct = document.getElementById('account');
-		if (acct) acct.innerHTML = `<span class="account-chip off" title="${T('Sync mirrors the Main profile only')}">${T('sync off on this profile')}</span>`;
+		paintProfileChip();
 	} else {
 		// The boards are wired when their screen arrives (LAZY_TABS).
 		communityWired = true;
@@ -3001,6 +3026,16 @@ export async function init() {
 		initSync({ toast, openDialog, closeDialog, whenScreenFree, rerender: render })
 			.catch(err => console.warn('[ui] sync unavailable:', err));
 	}
+}
+
+/** Where "Synced" would be, said in the chip's warning colours: a small
+ *  grey "sync off" read as synced to players who never noticed which
+ *  profile they were on (2026-12-27). Painted again with the language,
+ *  which repaints the masthead and would clear it. */
+function paintProfileChip() {
+	const acct = document.getElementById('account');
+	if (!acct || !activeProfile().slug) return;
+	acct.innerHTML = `<span class="ghost-btn account-chip error" title="${T('Sync mirrors the Main profile only')}"><span class="account-note">${T('Not synced — this profile stays on this browser')}</span></span>`;
 }
 
 /** One line about what changed since the last visit, once. */

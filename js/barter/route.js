@@ -27,7 +27,7 @@ import { wharves } from '../wharves.js';
 import { V } from './state.js';
 import { fleetSevens } from './fleet.js';
 import { fromPort, setOutPort, sailCal, sailLag } from './board.js';
-import { parleyNotes } from './cockpit.js';
+import { huntPlace, parleyNotes } from './cockpit.js';
 import { aboardStock } from './hold.js';
 import { ordersNow } from './plan.js';
 import { sailing, stopKey, ticked, owesCount, paidAsk, knownPaid } from './sail.js';
@@ -658,7 +658,7 @@ export function rationsLine(stops) {
 	const calls = stops.filter(s => s.refill).length;
 	const short = stops.some(s => s.pool && s.pool.short);
 	const tick = T('a tick every 7 s: {hull} the hull{guess} + {crew} the crew', { hull: F(d.hull), guess: d.measured ? '' : T(' (a guess — not read for this ship yet)'), crew: F(d.crew) });
-	return `<p class="run-rations-line${short ? ' warn' : ''}">${ico('bread')} ${T('The run eats about {n} rations of {full} — an estimate', { n: esc(fmtRations(eaten)), full: esc(fmtRations(me.rations)) })} · ${calls ? (calls === 1 ? T('{n} call for supplies put in', { n: calls }) : T('{n} calls for supplies put in', { n: calls })) : T('no call for supplies needed')} · <span class="faint">${tick}${d.breezy ? ` · ${T('BreezySail every {s} s', { s: d.breezy })}` : ''}</span></p>`;
+	return `<p class="run-rations-line${short ? ' warn' : ''}">${ico('bread')} ${T('The run eats about {n} rations of {full} — an estimate', { n: esc(fmtRations(eaten)), full: esc(fmtRations(me.rations)) })} · ${calls ? (calls === 1 ? T('{n} call for supplies put in', { n: calls }) : T('{n} calls for supplies put in', { n: calls })) : eaten > me.rations ? T('the wharf calls on the way fill it again') : T('no call for supplies needed')} · <span class="faint">${tick}${d.breezy ? ` · ${T('BreezySail every {s} s', { s: d.breezy })}` : ''}</span></p>`;
 }
 
 export function routeEditBar(plan) {
@@ -674,7 +674,7 @@ export function routeEditBar(plan) {
  *  the wharf's Load Cargo. */
 function bagMovesHTML(s) {
 	const line = (k, list) => (list && list.length ? `<div class="run-leave bag"><span class="run-leave-k">${k}</span>${list.map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}<b>${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
-	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag);
+	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), s.shed);
 }
 
 /**
@@ -805,7 +805,7 @@ export function stopRows(stops, legs, { k0 = 0, board = false, sailing = null, t
 		return `${ahead}<div class="run-stop${s.wharf ? ' wharf' : ''}${s.quest ? ' quest' : ''}${s.sale ? ' sale' : ''}${i === stops.length - 1 ? ' last' : ''}${sailing && ticked(sailing.done, s, k, stops) ? ' done' : ''}" data-i="${k}"${s.npcId ? ` data-npc="${s.npcId}"` : ''}${map ? ' data-step-row' : ` data-act="barter-fly"${s.wharf ? ` data-wharf="${esc(s.wharf.at)}" data-before="${stops.slice(0, i).filter(x => x.npcId).length}"` : ''}`}>
 			<div class="run-rail"><i></i><b>${k + 1}</b><i></i></div>
 			<div class="run-main">
-				<div class="run-stop-head">${s.wait ? `<span class="run-anchor" title="${T('A wait for a voucher’s cooldown, not a barter')}">⏳</span>` : s.wharf ? `<span class="run-anchor" title="${T('A pause at a wharf, not a barter')}">${ico('anchor')}</span>` : s.quest ? `<span class="run-anchor" title="${s.hunt ? T('A stop put in to hunt, not a barter') : T('A stop put in for a quest, not a barter')}">${ico(s.hunt ? 'target' : 'scroll')}</span>` : ''}${map ? `<button class="run-stop-fly" data-act="map-step" data-i="${k}" title="${T('Fly the chart here, and step to it')}">${esc(s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)))}</button>` : `<b class="run-stop-name">${esc(s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)))}</b>`}<span>${esc(s.quest ? gameName(place.who) : s.wharf ? gameName(place.name) : gameName(whoOf(place)))}</span>${tag ? tag(s) : ''}${leg}</div>
+				<div class="run-stop-head">${s.wait ? `<span class="run-anchor" title="${T('A wait for a voucher’s cooldown, not a barter')}">⏳</span>` : s.wharf ? `<span class="run-anchor" title="${T('A pause at a wharf, not a barter')}">${ico('anchor')}</span>` : s.quest ? `<span class="run-anchor" title="${s.hunt ? T('A stop put in to hunt, not a barter') : T('A stop put in for a quest, not a barter')}">${ico(s.hunt ? 'target' : 'scroll')}</span>` : ''}${map ? `<button class="run-stop-fly" data-act="map-step" data-i="${k}" title="${T('Fly the chart here, and step to it')}">${esc(s.hunt ? huntPlace(s) : s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)))}</button>` : `<b class="run-stop-name">${esc(s.hunt ? huntPlace(s) : s.quest ? gameName(place.name) : s.wharf ? T('{at} wharf', { at: gameName(place.at) }) : gameName(isleOf(place)))}</b>`}<span>${esc(s.hunt ? '' : s.quest ? gameName(place.who) : s.wharf ? gameName(place.name) : gameName(whoOf(place)))}</span>${tag ? tag(s) : ''}${leg}</div>
 				${did}
 				${edit && s.npcId ? `<div class="route-edit"><button class="chip tiny" data-act="barter-route-nudge" data-npc="${s.npcId}" data-by="-1" title="${T('Sail here one stop sooner')}" aria-label="${T('Sooner')}">↑</button><button class="chip tiny" data-act="barter-route-nudge" data-npc="${s.npcId}" data-by="1" title="${T('Sail here one stop later')}" aria-label="${T('Later')}">↓</button><button class="chip tiny warn" data-act="barter-route-skip" data-npc="${s.npcId}" title="${T('Take this island off the route: its chain stops before it, and the rest of the route is laid again without it')}">${T('skip')}</button></div>` : ''}
 				${snap ? legFold(legSnap(i > 0 ? placeOf(stops[i - 1]) : k0 === 0 ? startPlace() : before ? placeOf(before) : null, place)) : ''}
@@ -956,12 +956,15 @@ export function chartData(stops, pick) {
 		if (s.quest) { calls.push(s.hunt ? [n, s.place.name, 'hunting grounds', s.place.x, s.place.y, [], 0, 0, questsAt(s)] : [n, s.place.who, s.place.name, s.place.x, s.place.y, [], 0, 0, questsAt(s), ...(fetchOnly(s) ? ['fetch'] : [])]); continue; }
 		// A call put in for supplies goes on the chart though it moves no
 		// goods: the Map marks it as its own rations call.
-		if (!s.wharf || (!s.refill && !s.dropped.length && !s.sale && !(s.loads && s.loads.length) && !(s.toBag && s.toBag.length) && !(s.fromBag && s.fromBag.length) && !questsAt(s).length)) continue;
+		if (!s.wharf || (!s.refill && !s.dropped.length && !s.sale && !(s.loads && s.loads.length) && !(s.toBag && s.toBag.length) && !(s.fromBag && s.fromBag.length) && !(s.shed && s.shed.length) && !questsAt(s).length)) continue;
+		// ponytail: the chart's row has no bag, so what a call moves between
+		// hold and bag is not in the hold it counts once the run is cleared.
 		calls.push([n, s.wharf.name, s.wharf.at, s.wharf.x, s.wharf.y,
 			(s.dropped || []).map(d => [d.item, Math.round(d.n * 10) / 10]),
 			s.sale ? Math.round(s.sale.n * 10) / 10 : 0,
 			s.sale ? Math.round(s.sale.total) : 0,
-			questsAt(s), ...(s.refill ? ['rations'] : [])]);
+			questsAt(s), s.refill ? 'rations' : '',
+			(s.loads || []).map(d => [d.item, Math.round(d.n * 10) / 10])]);
 	}
 	// Set out from another harbour: the goods' port is the chart's first call,
 	// a stop of the sailor's own, so editing the route on the chart (which

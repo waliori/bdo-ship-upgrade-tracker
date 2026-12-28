@@ -40,7 +40,7 @@ export const REGIONS = [
  */
 export const DEFAULT_REGION = 'na';
 
-// { region, at, prices: { [item]: { price, base, stock, at, stale } } }
+// { region, at, prices: { [item]: { price, base, stock, soldAt, at, stale } } }
 let held = read();
 let loading = null;
 let listeners = new Set();
@@ -82,11 +82,18 @@ export function marketItems() {
 	return out;
 }
 
+// A row with none listed and no sale on record is a price the Market
+// never charged: the relay falls back to the base price for it, and
+// To Get then told players to buy plywood and ingots at "6,000, last
+// sold" that nobody can buy (ccjmne, Dec 2026). A real last sale stays
+// priced even while the shelf is empty for the minute.
+const unsold = p => Number(p.stock) === 0 && !p.soldAt;
+
 /** The price the plan should use, or 0 when the Market has not said. */
 export function marketPrice(item) {
 	if (!held || held.region !== region()) return 0;
 	const p = held.prices[item];
-	return p ? p.price : 0;
+	return p && !unsold(p) ? p.price : 0;
 }
 
 /**
@@ -108,8 +115,15 @@ export function marketStock(item) {
 export function marketSilver() {
 	if (!held || held.region !== region()) return {};
 	const out = {};
-	for (const [item, p] of Object.entries(held.prices)) if (p.price > 0) out[item] = p.price;
+	for (const [item, p] of Object.entries(held.prices)) if (p.price > 0 && !unsold(p)) out[item] = p.price;
 	return out;
+}
+
+/** The Market's goods it has priced but never sold and lists none of,
+ *  as `{ item: true }`: asked about, and not to be bought there. */
+export function marketUnlisted() {
+	if (!held || held.region !== region()) return {};
+	return Object.fromEntries(Object.entries(held.prices).filter(([, p]) => unsold(p)).map(([item]) => [item, true]));
 }
 
 /** When the copy in hand was fetched, and whether it is old enough to ask again. */
@@ -150,7 +164,7 @@ export async function loadMarket({ force = false, by = null } = {}) {
 		const prices = {};
 		for (const [id, p] of Object.entries(body.prices || {})) {
 			const item = byId[id];
-			if (item && p && p.price > 0) prices[item] = { price: p.price, base: p.base, stock: p.stock, at: p.at, stale: Boolean(p.stale) };
+			if (item && p && p.price > 0) prices[item] = { price: p.price, base: p.base, stock: p.stock, soldAt: Number(p.soldAt) || 0, at: p.at, stale: Boolean(p.stale) };
 		}
 		// Keep what we already knew for anything the upstream would not
 		// price this time -- and when it priced nothing at all, keep the

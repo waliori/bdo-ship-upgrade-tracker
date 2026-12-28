@@ -65,6 +65,116 @@ export const DATA = [
  */
 export const RELEASES = [
 	{
+		id: '1.7.4',
+		name: TT('Your bag, and a full check'),
+		date: '2026-12-28',
+		sum: TT('Runs use your character’s bag: goods move between the hold and the bag at any wharf, so a later trip rides along instead of a sail home. And everything a full check of the app found is fixed.'),
+		blurb: TT('A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.'),
+		thanks: {
+			text: TT('Four players: one sent four reports in a day, one came back to a run the app would not go on with, and two asked for what it could not do yet.'),
+			who: [
+				{
+					name: 'ccjmne',
+					said: 'it seems it\'s intent on dropping stuff at Velia all the time, and I would rather stick with everything barter-related in the Iliya storage',
+					did: TT('Asked to keep everything at Iliya, was told to buy what the Market does not sell, was asked about Narvo before it opened, saw <i>nothing to hand over</i> beside five chests in storage, and found the bag never used. All of it is fixed.')
+				},
+				{
+					name: 'lutta2',
+					said: 'running into this screen when restarting the app, any idea how to resume this?',
+					did: TT('Reopened the app to a run it no longer took as under way, only as one to record. A run now goes on across the daily refill when the board is kept.')
+				},
+				{
+					name: 'Liara',
+					said: 'I can\'t see when my hold would be overfull',
+					did: TT('Makes their own way on the map and could not see where the hold would be overfull, nor leave goods at a wharf and pick them up later. Both can be done now, and a route file from an older version gives you back the stops you put in.')
+				},
+				{
+					name: 'LightYagami',
+					said: 'it says 7 days with quest I don\'t wanna do',
+					did: TT('Got <i>7 days</i> from To Get, counted with quests they do not run. You choose the quests now, and the days follow.')
+				}
+			]
+		},
+		sections: [
+			{
+				title: TT('Your bag'),
+				media: 'docs/media/small/the-bag-at-a-wharf.png',
+				alt: TT('Two wharf calls of one run: at the first a figurine goes into the bag, at the second it comes back aboard'),
+				points: [
+					TT('With a bag set up, a run moves goods between the hold and the bag at any wharf: what the islands ahead take comes out, what the hold is in the way of goes in, and a storage wharf takes or buys goods straight out of it. On a test board: the same silver in 5.3 hours instead of 6.1, two sails home fewer.')
+				]
+			},
+			{
+				title: TT('Climbs that fit your hold'),
+				media: 'docs/media/small/a-hold-sized-run.png',
+				alt: TT('The same board on a small ship, before and after: 500 million in six trips, then 660 million in four'),
+				points: [
+					TT('A climb is asked for as far as your hold carries it. A small ship used to fill up half-way, and climbs worth taking looked worth nothing. Tried again on days you sailed: stock runs fill about 16 % more.'),
+					TT('One of these boards, one ship: 500 million silver became 660 million, in four trips instead of six.')
+				]
+			},
+			{
+				title: TT('Go on with a run'),
+				media: 'docs/media/small/go-on-with-it.png',
+				alt: TT('The notice over a run left under way: before, only Record it and let it go; after, Go on with it comes first'),
+				points: [
+					TT('A run whose plan changed under it has a <i>Go on with it</i> button, not only record or drop. Undoing a record brings the run back with its stops ticked.')
+				]
+			},
+			{
+				title: TT('It says what it is working out'),
+				media: 'docs/media/small/said-while-it-works.png',
+				alt: TT('The top of the page during a search: before, a thin line of light; after, a notice saying Searching for the best runs'),
+				points: [
+					TT('Every calculation is said in words at the top of the page for as long as it lasts, and how far it has got when there are several.'),
+					TT('A run still being worked out is drawn faded until its figures are final.'),
+					TT('The page no longer freezes. Long searches are made in the background; with chains ticked by hand, every press at sea could hold it for six seconds.')
+				]
+			},
+			{
+				title: TT('Your own route on the map'),
+				media: 'docs/media/small/your-own-route.png',
+				alt: TT('A route plotted by hand on the map: each stop with its trade, 21 goods left at a wharf, five picked up at a later call, and the hold after each'),
+				points: [
+					TT('On a route you plot yourself, set the trade at each island and how many times. The hold is shown after every stop that moves goods, and the stops where it is overfull are named above the list.'),
+					TT('At a wharf you put in yourself, <i>Leave or pick up goods</i>: goods left at one call and taken back at a later one are counted out of the hold in between.')
+				]
+			},
+			{
+				title: TT('Choose your quests in To Get'),
+				points: [
+					TT('Under <i>Ways you are willing to use</i>, tick the quests you run. The plan counts those only.')
+				]
+			},
+			{
+				title: TT('Runs'),
+				points: [
+					TT('Another goal, climb or harbour chosen, and the chains of the new plan are ticked, not what was left of the old one.'),
+					TT('Fewer trades than planned, or an island passed by: the stops ahead follow what is really aboard. A run ends at a wharf, unloaded.'),
+					TT('Under sail, one Undo takes back a stop with its goods, an island passed by stays passed by after a reload, and a stop ticked late neither makes nor loses goods. Putting everything back takes back the rewards of quests handed in too.')
+				]
+			},
+			{
+				title: TT('Fixes'),
+				points: [
+					TT('Goods loaded at cast-off and then traded are no longer taken from storage twice and left in the hold as goods you do not have.'),
+					TT('A session in use is renewed instead of ending after 30 days without a word; a sign-out shows in red until you sign in again; a profile other than <i>Main</i> says it is not synced.'),
+					TT('Sync no longer stops after <i>Show me around</i> or on a save the server cannot read, and no longer asks which copy to keep when both are the same.'),
+					TT('To Get no longer sends you to the Central Market for goods no one lists and no one ever sold.'),
+					TT('The material run under way, the rolls count and the Special Barter gauge keep going across the refill and past 60 runs; Undo is no longer stuck on <i>Changed your profile</i>; a run recorded after a new board is read stays on its own board.'),
+					TT('The same ticks lay the same run whatever was ticked before; a climb the hold’s slots shut out says so; a hold too heavy to sail leaves its heaviest goods at the harbour first; a call that is there for an extra unit says what to leave.'),
+					TT('Choosing a way of sailing ticks its chains when none are ticked; a Silver card that sails nothing says your floors keep everything back.'),
+					TT('Two guild weeklies join the Map’s errands; To Get counts weeklies by the Thursday reset; the sail clock goes past 40 stops; a saved route keeps its calls; a paused build keeps its pace. Your timed speed, ration drain and reset times follow you to your other devices.'),
+					TT('The storage you pick under <i>Finish the run at</i> is the only one a run calls at, besides where it loads. Runs that keep to it are about 2 % longer for the same silver.'),
+					TT('A run under way when the daily refill passes is still the run on screen, as long as the board is kept. It used to be offered back only to be recorded.'),
+					TT('A material run buys only what the Market lists, and never trades one material you want for another.'),
+					TT('The material list asks only for islands your barter count has opened, on every layout still possible: no Narvo before 1,000 barters.'),
+					TT('A trade whose goods your stock target keeps says <i>your floor keeps them</i>, not <i>nothing to hand over</i>.')
+				]
+			}
+		]
+	},
+	{
 		id: '1.7.3',
 		name: TT('Loads you trade, supplies in time'),
 		date: '2026-12-22',
@@ -1542,6 +1652,15 @@ export const RELEASES = [
 export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
+	{
+		date: '2026-12-28',
+		title: TT('1.7.4: your bag, and a full check'),
+		notes: [
+			TT('<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.'),
+			TT('<b>Runs.</b> Climbs as far as the hold carries them; long searches in the background; a run gone on with after its plan changed; stops that follow what is aboard.'),
+			TT('<b>Fixes.</b> The hold after cast-off; sessions renewed and sign-outs said; sync after <i>Show me around</i>; unlisted goods in To Get; counts across the refill; the storage you pick; slots, heavy holds, weeklies, the sail clock, saved routes, paused builds.')
+		]
+	},
 	{
 		date: '2026-12-22',
 		title: TT('1.7.3: loads you trade, supplies in time'),

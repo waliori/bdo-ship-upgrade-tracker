@@ -16,6 +16,7 @@ import { barterKey } from '../js/clock.js';
 import { V } from '../js/barter/state.js';
 import { likelyAt, rollAsks, assumedRolls, noteRolls } from '../js/barter/rolls.js';
 import { todayFor, todaySides } from '../js/barter/get-today.js';
+import { matBoardNow } from '../js/barter/material.js';
 
 useGame(game);
 
@@ -62,6 +63,38 @@ test('a roll said is counted once a board day, and a slip said over is taken bac
 	// An answer for an island the layout does not leave to chance is not a roll.
 	noteRolls(combo, [{ npcId: 12345, give: 'x', recv: 'y' }]);
 	assert.equal(store.getProfile('rolls', {})['31|12345'], undefined);
+});
+
+test('a board kept across the refill is not counted again, and the count leaves no Undo behind', () => {
+	store.setProfile('rolls', {});
+	const said = [{ npcId: ISLE, give: GOOD.give, recv: GOOD.recv }];
+	V.board = { day: '2026-12-20', answers: said, own: false };
+	noteRolls(combo);
+	// The next barter day, the sailor says it is still the same board.
+	V.board = { ...V.board, since: '2026-12-20', day: '2026-12-21' };
+	const undo = store.getState().history.length;
+	noteRolls(combo);
+	assert.deepEqual(store.getProfile('rolls', {})[`31|${ISLE}`].seen, { [key(GOOD)]: 1 }, 'one sighting: it is the same board');
+	// A board read the next day is a new board: counted, quietly.
+	V.board = { day: '2026-12-21', answers: said, own: false };
+	noteRolls(combo);
+	assert.deepEqual(store.getProfile('rolls', {})[`31|${ISLE}`].seen, { [key(GOOD)]: 2 });
+	assert.equal(store.getState().history.length, undo, 'nothing for Undo to take back');
+	V.board = { day: barterKey(), answers: [], own: false };
+});
+
+test('a material run under way across the refill keeps its list, its wants and where the ship is', () => {
+	const list = { day: '2026-12-20', answers: [{ npcId: ISLE, give: GOOD.give, recv: GOOD.recv }], on: [], used: {} };
+	V.matBoard = { ...list }; V.wants = { Seal: 500 }; V.matAt = ISLE;
+	V.sail = { goal: 'material', done: [] };
+	assert.equal(matBoardNow().answers.length, 1, 'the run’s list stands');
+	assert.deepEqual(V.wants, { Seal: 500 });
+	assert.equal(V.matAt, ISLE);
+	// The run over: the new day's list.
+	V.sail = null;
+	assert.equal(matBoardNow().answers.length, 0);
+	assert.equal(matBoardNow().day, barterKey());
+	assert.deepEqual(V.wants, {});
 });
 
 test('To Get’s today reads the material list, and says what cannot be done and why', () => {

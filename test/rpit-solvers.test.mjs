@@ -279,8 +279,8 @@ const twice = { visits: [{ at: 'H', sell: 'all', drop: 'spare', load: { A: 2 } }
 
 test('two islands side by side are not sailed with a call home between them, and the goods go aboard at one call', () => {
 	const I = pair(), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
-	assert.deepEqual(plan.visits.map(v => v.at).join(' ').replace('b a', 'a b'), 'H a b H');
-	assert.deepEqual(plan.visits[0].load, { A: 2, B: 2 });
+	assert.deepEqual(plan.visits.map(v => v.at).join(' ').replace('b a', 'a b'), 'a b H', 'and what the harbour call loaded is loaded before casting off');
+	assert.deepEqual(plan.load, { A: 2, B: 2 });
 	assert.equal(now.run.trades, was.run.trades);
 	assert.ok(now.f >= was.f - 1e-6 && now.run.T < was.run.T && !now.run.pointless.loadedBack);
 	assert.equal(twice.visits.length, 5, 'the plan given is left as it was');
@@ -290,7 +290,8 @@ test('the call home between them stays when the hold cannot take both', () => {
 	const I = pair(1900), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
 	assert.equal(was.run.trades, 4);
 	assert.equal(now.run.trades, 4);
-	assert.deepEqual(plan.visits.map(v => v.at), twice.visits.map(v => v.at));
+	assert.deepEqual(plan.visits.map(v => v.at), ['a', 'H', 'b', 'H']);
+	assert.deepEqual(plan.load, { A: 2 });
 });
 
 // Edits by hand and goods ticked aboard are laid from the plan before it was

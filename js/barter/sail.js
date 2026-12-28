@@ -19,9 +19,9 @@ import { cheer } from '../cheer.js';
 import { V } from './state.js';
 import { stopTimer, passedStop, timerNow } from '../sail-timer.js';
 import { noteSailed } from './study.js';
-import { boardNow, fromPort, itemNow, noteUsed } from './board.js';
+import { boardNow, boardSig, fromPort, itemNow, noteUsed } from './board.js';
 import { noteMatUsed } from './material.js';
-import { bringUp, stopAt, stopNames, cockpitHTML } from './cockpit.js';
+import { bringUp, huntPlace, stopAt, stopNames, cockpitHTML } from './cockpit.js';
 import { planSheetHTML, parleyOf, ordersNow } from './plan.js';
 import { storeOf, legsOf, skippedToday, questTitle, TIER, ledgerOf, runTime, sevenOf, chartData, chartFragmentOf } from './route.js';
 import { VIEW_NS, setStep, restore, persist, viewNow, flushView } from './view.js';
@@ -118,7 +118,7 @@ export function runLabel(plan) {
 }
 
 /** What one stop is called, for a chime that names it. */
-const stopLabel = s => (s.npcId ? isleShort(npcById.get(s.npcId)) || s.npc : s.wait ? isleShort(npcById.get(s.waitAt)) || T('a wait') : s.wharf ? gameName(s.wharf.at) : s.place ? gameName(s.place.name) : T('a stop'));
+const stopLabel = s => (s.npcId ? isleShort(npcById.get(s.npcId)) || s.npc : s.wait ? isleShort(npcById.get(s.waitAt)) || T('a wait') : s.wharf ? gameName(s.wharf.at) : s.hunt ? huntPlace(s) : s.place ? gameName(s.place.name) : T('a stop'));
 
 /**
  * The stops of a run as the clock keeps them: each at its own second
@@ -288,6 +288,9 @@ export function tripOf(plan, on, from) {
 		return out;
 	};
 	let silver = 0, trades = 0, spent = 0;
+	// A shore good aboard is noted on the ship; a trade good aboard is the
+	// count no place claims.
+	const hold = item => (levelOf(item) !== null ? '' : store.ABOARD);
 	// A give handed over. A trade good, or a shore good the sailor keeps,
 	// comes off the Inventory. A shore good they do not keep was bought
 	// for the run -- and the silver that bought it has to come off too.
@@ -313,8 +316,8 @@ export function tripOf(plan, on, from) {
 			for (const d of s.dropped || []) for (const [name, n] of parts(owed, d.item, d.n)) moves.push({ item: name, from: '', to: storeOf(s.wharf.at), n: Math.round(n) });
 			for (const l of s.loads || []) moves.push({ item: l.item, from: storeOf(s.wharf.at), to: '', n: Math.round(l.n) });
 			// Load Cargo at this wharf: goods between the hold and the bag.
-			for (const b of s.toBag || []) for (const [name, n] of parts(owed, b.item, b.n)) { moves.push({ item: name, from: '', to: store.BAG, n: Math.round(n) }); if (name !== b.item) owe(bagOwed, b.item, name, n); }
-			for (const b of s.fromBag || []) for (const [name, n] of parts(bagOwed, b.item, b.n)) { moves.push({ item: name, from: store.BAG, to: '', n: Math.round(n) }); if (name !== b.item) owe(owed, b.item, name, n); }
+			for (const b of s.toBag || []) for (const [name, n] of parts(owed, b.item, b.n)) { moves.push({ item: name, from: hold(name), to: store.BAG, n: Math.round(n) }); if (name !== b.item) owe(bagOwed, b.item, name, n); }
+			for (const b of s.fromBag || []) for (const [name, n] of parts(bagOwed, b.item, b.n)) { moves.push({ item: name, from: store.BAG, to: hold(name), n: Math.round(n) }); if (name !== b.item) owe(owed, b.item, name, n); }
 			continue;
 		}
 		const paid = paidAt(s, on);
@@ -338,7 +341,7 @@ export function tripOf(plan, on, from) {
 		for (const l of plan.loaded || []) moves.push({ item: l.item, from: from.name, to: '', n: Math.round(l.n) });
 		for (const l of plan.bagLoaded || []) moves.push({ item: l.item, from: from.name, to: store.BAG, n: Math.round(l.n) });
 	}
-	if (on.done.length) for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: '', to: store.BAG, n: Math.round(l.n) });
+	if (on.done.length) for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: hold(l.item), to: store.BAG, n: Math.round(l.n) });
 	if (silver - spent) add(SILVER, silver - Math.round(spent));
 	for (const [item, n] of Object.entries(delta)) {
 		const r = halfEven(n);
@@ -423,9 +426,18 @@ function holdDiff(want, was = NO_HOLD) {
 const intoHold = (item, d) => (levelOf(item) !== null ? (d < 0 ? store.ABOARD : false) : weightOf(item) > 0 ? store.ABOARD : false);
 const holdEmpty = d => !Object.keys(d.delta).length && !d.moves.length;
 /** The trip the ticks come to, read against the hold as it cast off. */
-function tripAsSailed(plan, on, from) {
+export function tripAsSailed(plan, on, from) {
 	return store.readingAsWas(on.applied, () => tripOf(plan, on, from));
 }
+/** The goods the ticked stops hand over that a stop before them, not ticked
+ *  yet, is still to pay; and what of a write finds nothing to take. */
+function shortOn(plan, on) {
+	const is = (s, k) => ticked(on.done, s, k, plan.stops);
+	const lastAt = plan.stops.reduce((m, s, k) => (is(s, k) ? k : m), -1);
+	const owing = new Set(plan.stops.filter((s, k) => k < lastAt && s.npcId && s.times > 0 && !is(s, k) && !(on.skipped || []).includes(stopKey(s, k, plan.stops))).map(s => sevenOf(s, on)));
+	return { of: item => owing.has(item), hold: item => (levelOf(item) !== null ? '' : store.ABOARD), delta: {}, moves: [] };
+}
+const sameHold = (a, b) => holdEmpty(holdDiff({ delta: a.delta, moves: a.moves }, b));
 export function syncHold() {
 	const on = V.sail;
 	if (!on || !Array.isArray(on.done)) return;
@@ -436,14 +448,33 @@ export function syncHold() {
 	const want = { delta: trip.delta, moves: netMoves(trip.moves) };
 	const was = on.applied || NO_HOLD;
 	const step = holdDiff(want, was);
-	if (holdEmpty(step)) return;
+	// Nothing new, or only what the last write could not make: asked again at
+	// every press it would fill the history with entries that move nothing.
+	if (holdEmpty(step) || (on.left && sameHold(step, on.left))) return;
 	// Named after the stop the press was made at, when it was one.
 	const last = plan.stops.map((s, k) => (ticked(on.done, s, k, plan.stops) ? s : null)).filter(Boolean).pop();
 	const more = on.done.length > (on.appliedN || 0);
 	const label = more && last ? T('Traded at {place}: the hold', { place: stopNames(last).place }) : T('The hold follows the run’s ticks');
-	on.applied = want;
+	// A stop ticked before one that pays the goods it hands over: what is not
+	// aboard yet waits for that stop's tick. Taken as done, the goods came off
+	// a storage ashore, or off nothing, and stayed aboard for good (2026-12-28).
+	const short = shortOn(plan, on);
 	on.appliedN = on.done.length;
-	store.applyTrip({ delta: step.delta, moves: step.moves, at: intoHold, label });
+	// The run in the same change as the hold, so that one Undo takes back the
+	// tick with its goods: the goods alone went back, the stop stayed ticked,
+	// and Record then wrote nothing for it.
+	const writing = V.writing;
+	V.writing = true;
+	try {
+		store.applyTrip({ delta: step.delta, moves: step.moves, at: intoHold, label, short, profile: () => {
+			const left = { delta: short.delta, moves: netMoves(short.moves) };
+			on.left = holdEmpty(left) ? null : left;
+			on.applied = on.left ? mergeApplied(want, holdDiff(NO_HOLD, left)) : want;
+			return { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } };
+		}, viewKeys: { [VIEW_NS]: ['done', 'applied', 'left', 'appliedN', 'lastTick', 'lastAt', 'seen', 'got', 'did', 'kept', 'skipped'].map(k => `sail.${k}`) } });
+	} finally {
+		V.writing = writing;
+	}
 }
 /**
  * The goods aboard as the Inventory has them: trade goods in the hold,
@@ -490,6 +521,15 @@ export function stopEffects(plan, on) {
 	});
 }
 
+/** Quests handed in along the run, noted on it: "Put everything back" says
+ *  nothing was done in game, and takes their rewards back too. */
+export function claimOn(on, list, label) {
+	const entries = list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) }));
+	on.claimed = [...(on.claimed || []), ...entries];
+	persist();
+	return store.claimQuests(entries, label);
+}
+
 /** Every tick's write taken back: the hold as it cast off. */
 export function unsyncHold(on) {
 	if (!on || !on.applied) return;
@@ -512,17 +552,32 @@ export function unsyncHold(on) {
 export function abandonRun(mode = 'back') {
 	const on = V.sail;
 	if (!on) return null;
-	noteProgress(on, V.shownPlan || planOfSail(on), { dropped: mode });
+	noteProgress(on, planOfSail(on) || V.shownPlan, { dropped: mode });
 	if (V.writeTimer) { clearTimeout(V.writeTimer); V.writeTimer = null; }
 	let back = { delta: {}, moves: [] };
 	if (mode === 'back') {
 		back = mergeApplied(on.applied ? holdDiff(NO_HOLD, on.applied) : back, on.packLog ? holdDiff(NO_HOLD, on.packLog) : back);
 	}
+	// The rewards of the quests handed in on the way, but one put back since.
+	const quests = {};
+	if (mode === 'back') {
+		const done = { ...(store.getProfile('questsDone', {}) || {}) }, tally = { ...(store.getProfile('tally', {}) || {}) }, delta = {};
+		const count = { ...(tally.quests || {}) };
+		for (const c of on.claimed || []) {
+			if (done[c.id] !== c.key) continue;
+			delete done[c.id];
+			if (count[c.id] > 1) count[c.id]--; else delete count[c.id];
+			for (const [item, n] of Object.entries(c.delta || {})) delta[item] = (delta[item] || 0) - Number(n);
+			quests.questsDone = done;
+			quests.tally = { ...tally, quests: count };
+		}
+		back = mergeApplied(back, { delta, moves: [] });
+	}
 	V.sail = null;
 	V.writing = true;
 	try {
 		const views = { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() };
-		store.applyTrip({ delta: back.delta, moves: back.moves, at: intoHold, profile: { views }, viewKeys: { [VIEW_NS]: ['sail'] },
+		store.applyTrip({ delta: back.delta, moves: back.moves, at: intoHold, profile: { ...quests, views }, viewKeys: { [VIEW_NS]: ['sail'] },
 			label: mode === 'back' ? T('The run dropped: everything put back') : T('The run dropped: what was traded kept') });
 	} finally {
 		V.writing = false;
@@ -546,7 +601,7 @@ export function noteProgress(on, plan, extra = {}) {
 	if (!on || !on.study) return;
 	const send = () => {
 		progressTimer = null;
-		noteSailed(on.study, { at: Date.now(), partial: true, timer: timerNow(), done: on.done.length, ticks: [...on.done], all: plan ? plan.stops.length : null, skipped: [...(V.skipped || [])], planned: plan ? { net: plan.net, hours: plan.hours, trades: plan.trades, parley: plan.parleyUsed, stops: plan.stops.length } : null, shown: on.stops || [], ...extra });
+		noteSailed(on.study, { at: Date.now(), partial: true, timer: timerNow(), done: on.done.length, ticks: [...on.done], all: plan ? plan.stops.length : null, skipped: [...(on.skipped || [])], planned: plan ? { net: plan.net, hours: plan.hours, trades: plan.trades, parley: plan.parleyUsed, stops: plan.stops.length } : null, shown: on.stops || [], ...extra });
 	};
 	if (extra.dropped) send();
 	else progressTimer = setTimeout(send, 3000);
@@ -585,7 +640,7 @@ export function markDone(on, k) {
 	const stop = plan.stops[at];
 	const list = ((stop && stop.quests) || []).filter(handsIn).map(x => x.q).filter(q => !questDone(q) && rewardOf(q));
 	if (list.length) {
-		store.claimQuests(list.map(q => ({ id: q.id, delta: rewardOf(q), key: periodKey(cadenceOf(q)) })), T('Handed in {what} at {where}', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }), where: stop.place ? stop.place.name : stop.wharf ? stop.wharf.at : isleOf(npcById.get(stop.npcId)) }));
+		claimOn(on, list, T('Handed in {what} at {where}', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }), where: stop.place ? stop.place.name : stop.wharf ? stop.wharf.at : isleOf(npcById.get(stop.npcId)) }));
 		toast(T('{what} handed in — the rewards are in the bags', { what: list.length === 1 ? questTitle(list[0]) : T('{n} quests', { n: list.length }) }), true);
 	}
 }
@@ -609,8 +664,8 @@ export function sailRecord(plan) {
 	const stops = plan.stops.map(x => ({ ...(x.npcId
 		? { npcId: x.npcId, npc: x.npc, give: x.give, giveText: x.giveText, giveN: num(x.giveN), item: x.item, recv: num(x.recv), recvMin: num(x.recvMin), recvMax: num(x.recvMax), rangeMin: num(x.rangeMin ?? x.recvMin), rangeMax: num(x.rangeMax ?? x.recvMax), recvText: x.recvText, times: num(x.times), parley: num(x.parley), weightAfter: num(x.weightAfter), level: num(x.level), chain: num(x.chain), quests: questsOf(x) }
 		: x.wait ? { wait: num(x.wait), waitAt: x.waitAt, weightAfter: num(x.weightAfter), chain: num(x.chain) }
-		: x.quest ? { quest: true, hunt: x.hunt ? String(x.hunt) : null, place: { name: x.place.name, who: x.place.who || '', x: num(x.place.x), y: num(x.place.y) }, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x) }
-			: { wharf: { name: x.wharf.name, at: x.wharf.at, x: num(x.wharf.x), y: num(x.wharf.y) }, dropped: (x.dropped || []).map(d => ({ item: d.item, n: num(d.n) })), loads: (x.loads || []).map(l => ({ item: l.item, n: num(l.n) })), ...(x.toBag ? { toBag: x.toBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.fromBag ? { fromBag: x.fromBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), sale: x.sale ? { n: num(x.sale.n), total: num(x.sale.total), levels: (x.sale.levels || []).map(num), items: (x.sale.items || []).map(i => ({ item: i.item, n: num(i.n), total: num(i.total) })) } : null, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x), ...(x.refill ? { refill: true } : {}), ...(x.onWay ? { onWay: { secs: num(x.onWay.secs), added: num(x.onWay.added), slots: num(x.onWay.slots), lt: num(x.onWay.lt), more: num(x.onWay.more) } } : {}) }), ...poolOf(x), ...slotsOf(x) }));
+		: x.quest ? { quest: true, hunt: x.hunt ? String(x.hunt.name || x.hunt) : null, place: { name: x.place.name, who: x.place.who || '', x: num(x.place.x), y: num(x.place.y) }, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x) }
+			: { wharf: { name: x.wharf.name, at: x.wharf.at, x: num(x.wharf.x), y: num(x.wharf.y) }, dropped: (x.dropped || []).map(d => ({ item: d.item, n: num(d.n) })), loads: (x.loads || []).map(l => ({ item: l.item, n: num(l.n) })), ...(x.toBag ? { toBag: x.toBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.fromBag ? { fromBag: x.fromBag.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.shed ? { shed: x.shed.map(d => ({ item: d.item, n: num(d.n) })) } : {}), ...(x.bagOnly ? { bagOnly: true } : {}), sale: x.sale ? { n: num(x.sale.n), total: num(x.sale.total), levels: (x.sale.levels || []).map(num), items: (x.sale.items || []).map(i => ({ item: i.item, n: num(i.n), total: num(i.total) })) } : null, weightAfter: num(x.weightAfter), chain: num(x.chain), quests: questsOf(x), ...(x.refill ? { refill: true } : {}), ...(x.onWay ? { onWay: { secs: num(x.onWay.secs), added: num(x.onWay.added), slots: num(x.onWay.slots), lt: num(x.onWay.lt), more: num(x.onWay.more) } } : {}) }), ...poolOf(x), ...slotsOf(x) }));
 	const legs = legsOf(plan.stops);
 	const book = ledgerOf(plan.stops, legs);
 	return {
@@ -672,6 +727,10 @@ function hydrate(list) {
 	return (list || []).map(x => { const q = quests.find(y => y.id === x.id); return q ? { q, step: { what: x.what, who: x.who } } : null; }).filter(Boolean);
 }
 
+/** Whether the plan on screen can be cast off: laid in full, and something
+ *  to do on the way -- climbs ticked that trade nothing leave only the call
+ *  home (2026-12-28). */
+export const canCastOff = () => !!(V.shownPlan && !V.shownPlan.rough && (V.shownPlan.stops || []).some(s => s.npcId || s.quest || (s.quests || []).length));
 /** The run being sailed, as a plan the recorder and the sheet can read. */
 export function planOfSail(on) {
 	if (!on || !Array.isArray(on.stops) || !on.stops.length || !on.stops.some(s => s.npcId && s.give)) return null;
@@ -684,23 +743,59 @@ export function planOfSail(on) {
 		const redone = n > 0 && n !== s.times ? { times: n, planned: s.times, parley: Number(s.parley) > 0 && s.times > 0 ? s.parley * n / s.times : s.parley } : {};
 		return { ...s, ...redone, quests: hydrate(s.quests) };
 	});
-	// What an island paid past the run's count -- 3 Masts a trade where
-	// the run counted 2 -- no stop ahead asks for, so the next storage call
-	// leaves it too, or it rode to the end of the run (GodSpeedGT).
-	const over = new Map();
+	// What is aboard is not what the run counted once an island pays more
+	// than its least -- 3 Masts a trade where the run counted 2 (GodSpeedGT)
+	// -- or trades fewer times than the run said, or is passed by. `aboard`
+	// is the difference, good by good, stop after stop, `bagged` the bag's.
+	// More than counted: no stop ahead asks for it, so the next storage call
+	// leaves it, or sells it with the rest. Less: the stops ahead trade,
+	// sell, leave and bag what there is. They asked for the run's own
+	// count: four [Level 6]s aboard were traded five times, and a [Level 7]
+	// written down that no island had paid (played on Asteli's save,
+	// 2026-12-27).
+	const aboard = new Map(), bagged = new Map();
+	const move = (m, g, n) => { if (n) m.set(g, (m.get(g) || 0) + n); };
+	const lacks = (m, g) => Math.max(0, -(m.get(g) || 0));
+	// `n` of `g` the run meant to take off `m`: as many as are there.
+	const less = (m, g, n) => { const k = Math.min(n, lacks(m, g)); move(m, g, k); return n - k; };
 	stops.forEach((s, k) => {
-		if (s.npcId && s.item !== COIN && levelOf(s.item) !== null && s.recvMin > 0 && ((on.seen || {})[s.npcId] > 0 || ticked(on.done || [], s, k, stops))) {
-			const n = s.times * (paidAt(s, on) - s.recvMin), item = sevenOf(s, on);
-			if (n > 0) over.set(item, (over.get(item) || 0) + n);
+		if (s.npcId) {
+			if (s.item === COIN && levelOf(s.give) === null) return;
+			const plan = on.stops[k].times, isTicked = ticked(on.done || [], s, k, stops), said = Number(did[s.npcId]) > 0, trade = levelOf(s.give) !== null;
+			if (!said && trade && lacks(aboard, s.give) > 0) {
+				const n = Math.max(0, Math.floor((plan * s.giveN - lacks(aboard, s.give)) / Math.max(1, s.giveN) + 1e-9));
+				if (n < s.times) { s.planned = plan; s.parley = s.times > 0 ? s.parley * n / s.times : 0; s.times = n; }
+			}
+			const n = !isTicked && (on.skipped || []).includes(stopKey(s, k, stops)) ? 0 : s.times;
+			// Traded more often than the run said, the goods for it were
+			// aboard past the count: nobody ahead is short for it.
+			if (trade) { const d = (plan - n) * s.giveN; move(aboard, s.give, d >= 0 ? d : Math.max(d, -Math.max(0, aboard.get(s.give) || 0))); }
+			if (s.item === COIN || levelOf(s.item) === null) return;
+			const least = s.recvMin > 0 ? s.recvMin : s.recv || 0;
+			const paid = s.recvMin > 0 && ((on.seen || {})[s.npcId] > 0 || isTicked) ? paidAt(s, on) : least;
+			// More than counted goes by the name the island gave it.
+			const d = n * paid - plan * least;
+			move(aboard, d > 0 ? sevenOf(s, on) : s.item, d);
+			return;
 		}
-		if (!s.wharf || s.refill || !over.size) return;
-		const dropped = (s.dropped || []).map(d => ({ ...d }));
-		for (const [item, n] of over) {
-			const d = dropped.find(x => x.item === item);
-			if (d) d.n += halfEven(n); else dropped.push({ item, n: halfEven(n) });
+		if (!s.wharf || s.refill) return;
+		if (s.fromBag) s.fromBag = s.fromBag.map(d => { const n = less(bagged, d.item, d.n); move(aboard, d.item, n - d.n); return { ...d, n }; }).filter(d => d.n > 0);
+		if (s.toBag) s.toBag = s.toBag.map(d => { const n = less(aboard, d.item, d.n); move(bagged, d.item, n - d.n); return { ...d, n }; }).filter(d => d.n > 0);
+		if (s.bagOnly) return;
+		const dropped = (s.dropped || []).map(d => ({ ...d, n: less(aboard, d.item, d.n) }));
+		let sold = null;
+		if (s.sale && Array.isArray(s.sale.items)) sold = s.sale.items.map(x => ({ ...x, n: less(aboard, x.item, x.n), each: x.n > 0 ? x.total / x.n : 0 }));
+		for (const [item, n] of aboard) {
+			if (!(n > 0)) continue;
+			const x = sold && sold.find(y => y.item === item), d = dropped.find(y => y.item === item);
+			if (x) x.n += halfEven(n); else if (d) d.n += halfEven(n); else dropped.push({ item, n: halfEven(n) });
+			aboard.delete(item);
 		}
-		over.clear();
 		s.dropped = dropped.filter(d => d.n > 0);
+		if (sold && sold.some((x, i) => x.n !== s.sale.items[i].n)) {
+			const items = sold.filter(x => x.n > 0).map(({ each, ...x }) => ({ ...x, total: Math.round(each * x.n) }));
+			s.sale = items.length ? { ...s.sale, items, n: items.reduce((t, x) => t + x.n, 0), total: items.reduce((t, x) => t + x.total, 0) } : null;
+		}
 	});
 	return { stops, loaded: on.loaded || [], bagLoaded: on.bagLoaded || [], bagFromHold: on.bagFromHold || [], weightStart: on.weightStart || 0, ...(Number.isFinite(on.slotsStart) ? { slotsStart: on.slotsStart } : {}), bought: on.bought || [], cost: on.cost || 0, parleyUsed: on.parleyUsed || 0, questsHome: hydrate(on.questsHome), silver: on.silver || 0, net: on.net || 0, trades: on.trades || 0 };
 }
@@ -723,8 +818,20 @@ export function planOfSail(on) {
 // Either the run on screen is another run, or there is no run on screen
 // at all -- "Refreshed in game" leaves the checklist's key standing and
 // the board empty, so nothing is drawn and there is no Record to press.
-export const stranded = () => (V.sail && Array.isArray(V.sail.done) && V.sail.done.length && planOfSail(V.sail)
-	&& (!sailing() || !V.shownPlan || !V.shownPlan.stops || !V.shownPlan.stops.length) ? V.sail : null);
+export const stranded = () => (V.sail && Array.isArray(V.sail.done) && V.sail.done.length && planOfSail(V.sail) && !sailing() ? V.sail : null);
+
+/** The run gone on with, whatever the plan on screen has become: a goal
+ *  pressed to look, a harbour changed or a chain unticked at sea made it a
+ *  run to record or to drop, with no third way (lutta2 and Winter, 1.7.2).
+ *  It is sailed from its own stops, so the screen is brought to it. */
+export function resumeRun() {
+	const on = stranded();
+	if (!on) return false;
+	if (['silver', 'stock', 'coin', 'material'].includes(on.goal)) V.goal = on.goal;
+	if (ports.some(p => p.id === on.port)) V.port = on.port;
+	on.key = sailKey();
+	return true;
+}
 
 export function strandedHTML() {
 	const on = stranded();
@@ -732,10 +839,10 @@ export function strandedHTML() {
 	const plan = planOfSail(on);
 	const n = plan.stops.filter((s, k) => ticked(on.done, s, k, plan.stops)).length;
 	if (!n) return '';
-	return `<div class="barter-shut stranded"><b>${T('A run you sailed is not recorded yet')}</b> — ${n === 1
-		? T('{n} stop of it is ticked off, and the board has moved on since. It is all still here.', { n })
-		: T('{n} stops of it are ticked off, and the board has moved on since. It is all still here.', { n })}
-		<button class="chip tiny primary" data-act="barter-record-stranded" title="${T('Put the trip in the Inventory as it was sailed — one Undo takes it back')}">${T('Record it')}</button>
+	const all = n === plan.stops.length;
+	return `<div class="barter-shut stranded"><b>${T('A run you sailed is not recorded yet')}</b> — ${T('{n} of its {of} stops are ticked off, and the plan on screen has changed since. It is all still here.', { n, of: plan.stops.length })}
+		<button class="chip tiny${all ? '' : ' primary'}" data-act="barter-resume-stranded">${T('Go on with it')}</button>
+		<button class="chip tiny${all ? ' primary' : ''}" data-act="barter-record-stranded" title="${T('Put the trip in the Inventory as it was sailed — one Undo takes it back')}">${T('Record it')}</button>
 		<button class="chip tiny" data-act="barter-sail-drop" title="${T('Drop the checklist; nothing is recorded')}">${T('let it go')}</button></div>`;
 }
 
@@ -929,10 +1036,10 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	const runs = [...(store.getProfile('runs', []) || []), {
 		day: barterKey(), at: Date.now(), silver: trip.silver, cost: trip.spent || Math.round(plan.cost || 0), net: trip.silver - (trip.spent || 0), trades: trip.trades, parley: parleySpent, coins: Math.round(trip.delta[COIN] || 0), vouchers: drawnOn,
 		stops: on.done.length, goal: on.goal || V.goal, item: on.goal ? on.item || '' : V.goal === 'material' ? itemNow() || '' : '',
-		load: moved(-1, SILVER), got: moved(1, SILVER), layout: (boardNow().combo || {}).id || '',
+		load: moved(-1, SILVER), got: moved(1, SILVER), layout: on.layout !== undefined ? on.layout : (boardNow().combo || {}).id || '',
 		time: on.time || '', port: from ? from.name : '', chains: (on.chains || []).map(c => c.name).slice(0, 12), stops_: stopsLog,
-		...(() => { const isles = []; let done = 0; plan.stops.forEach((s, k) => { if (ticked(on.done, s, k, plan.stops)) done++; if (s.npcId && Number.isFinite(s.chain)) (isles[s.chain] = isles[s.chain] || []).push(s.npcId); }); return done < plan.stops.length ? { cont: { ids: V.routes.ids.slice(0, 20), isles: isles.filter(Boolean), done, all: plan.stops.length } } : {}; })()
-	}].slice(-60);
+		...(() => { const isles = []; let done = 0; plan.stops.forEach((s, k) => { if (ticked(on.done, s, k, plan.stops)) done++; if (s.npcId && Number.isFinite(s.chain)) (isles[s.chain] = isles[s.chain] || []).push(s.npcId); }); return done < plan.stops.length ? { cont: { ids: on.key === sailKey() ? V.routes.ids.slice(0, 20) : [], isles: isles.filter(Boolean), done, all: plan.stops.length } } : {}; })()
+	}];
 	// What the islands were seen to pay goes into the record, so the
 	// counting can follow the sailor's own runs.
 	const ratios = { ...(store.getProfile('ratios', {}) || {}) };
@@ -1013,20 +1120,23 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	// hold is not synced on the way: what is left to write of it was
 	// worked out above, from the ticks as they stand.)
 	flushView({ hold: false });
-	noteUsed(plan, on);
+	// Not onto a board read since: its islands' attempts are their own.
+	if (on.boardOf === undefined || on.boardOf === boardSig()) noteUsed(plan, on);
 	noteMatUsed(plan, on);
-	// Abandoned, the run goes out in the same change as its record, as
-	// abandonRun's does: one Undo brings both back, the run where it
-	// stood. (Recorded, the run is done with; its Undo, on the results
-	// strip, takes the ticks back too.)
+	// The run goes out in the same change as its record, as abandonRun's
+	// does: one Undo -- the results strip's, the toast's or the page's --
+	// brings the run back where it stood, every stop ticked and the hold
+	// with it. Recorded, it used to be gone for good: a Record undone put
+	// the goods back as at cast-off, with no run and nothing to redo
+	// (played on ccjmne's save, 2026-12-27).
 	if (V.writeTimer) { clearTimeout(V.writeTimer); V.writeTimer = null; }
-	if (abandoned) V.sail = null;
+	V.sail = null;
 	const views = { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } };
-	const viewKeys = { [VIEW_NS]: abandoned ? ['sail', 'board', 'matBoard'] : ['board', 'matBoard'] };
+	const viewKeys = { [VIEW_NS]: ['sail', 'board', 'matBoard'] };
 	V.writing = true;
 	let entry;
 	try {
-		entry = store.applyTrip({ delta: rest.delta, moves: rest.moves, at: intoHold, profile: { runs, ratios, sevens, tally, ...counted, ...spentOf, questProgress: Object.keys(progress).length ? progress : null, questsDone: Object.keys(questsDone).length ? questsDone : null, ...views }, viewKeys, label: `${on.done.length === 1 ? T('Sailed a run: {n} stop', { n: on.done.length }) : T('Sailed a run: {n} stops', { n: on.done.length })}${trip.silver ? `, ${T('{silver} sold', { silver: FC(trip.silver) })}` : ''}` });
+		entry = store.applyTrip({ delta: rest.delta, moves: rest.moves, at: intoHold, short: shortOn(plan, on), profile: { runs, ratios, sevens, tally, ...counted, ...spentOf, questProgress: Object.keys(progress).length ? progress : null, questsDone: Object.keys(questsDone).length ? questsDone : null, ...views }, viewKeys, label: `${on.done.length === 1 ? T('Sailed a run: {n} stop', { n: on.done.length }) : T('Sailed a run: {n} stops', { n: on.done.length })}${trip.silver ? `, ${T('{silver} sold', { silver: FC(trip.silver) })}` : ''}` });
 	} finally {
 		V.writing = false;
 	}
@@ -1039,8 +1149,7 @@ export function recordTrip(plan, from, on = sailing(), { abandoned = false } = {
 	V.lastTrip = { entry: entry && entry.t, applied, goal: on.goal || V.goal, stops: on.done.length, trades: Math.round(trip.trades), silver: trip.silver, spent: trip.spent || 0, net: trip.silver - (trip.spent || 0), coins: Math.round(trip.delta[COIN] || 0), parley: parleySpent, vouchers: drawn, gave: moved(-1, SILVER), got: moved(1, SILVER) };
 	setStep('results');
 	V.cursor = null;
-	const skipped = [...(V.skipped || [])];
-	V.skipped = new Set();
+	const skipped = [...(on.skipped || [])];
 	V.packed = new Set();
 	// The run as it went, under the study of the plan it sailed: what the
 	// plan promised beside what the day gave, stop by stop and by the clock,

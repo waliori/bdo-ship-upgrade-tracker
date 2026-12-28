@@ -74,22 +74,36 @@ export function planPolicy(plan) {
 	};
 	return {
 		next(state, I) {
-			if (state.step === 0 && off) return { start: true, buy: plan.buy || {}, load: plan.load || {}, bag: plan.bag || {}, store: plan.store || {} };
+			if (state.step === 0 && off) {
+				const act = { start: true, buy: plan.buy || {}, load: plan.load || {}, bag: plan.bag || {}, store: plan.store || {} };
+				// The harbour is a wharf: what the hold carries that the first
+				// islands do not take may go into the bag before casting off.
+				return I.vehicle.bag ? withBag(I, plan, -1, state, act) : act;
+			}
 			const k = state.step - off;
 			if (k >= plan.visits.length) return null;
 			const v = plan.visits[k];
-			if (v.drop !== 'spare' && v.sell !== 'spare') return v;
+			const wharf = !stationsOf(I).has(v.at);
+			if (v.drop !== 'spare' && v.sell !== 'spare') return I.vehicle.bag && wharf ? withBag(I, plan, k, state, v) : v;
 			const need = needAfter(I, k);
-			const extra = g => (state.h.get(g) || 0) - (need.get(g) || 0);
+			// What the sailor holds of it, the bag's too: a storage wharf takes
+			// and buys out of either (the bag's is brought out first).
+			const extra = g => (state.h.get(g) || 0) + (state.bag.get(g) || 0) - (need.get(g) || 0);
 			const out = { ...v };
 			// `sell: "spare"`: what the Market-less wharf buys of it, less what
 			// the islands ahead will take -- a good is not sold from under a
 			// climb the plan still means to make.
 			if (v.sell === 'spare') {
 				out.sell = {};
-				for (const [g] of state.h) if (I.goods[g] && I.goods[g].p > 0 && extra(g) > 1e-9) out.sell[g] = extra(g);
+				for (const g of new Set([...state.h.keys(), ...state.bag.keys()])) if (I.goods[g] && I.goods[g].p > 0 && extra(g) > 1e-9) {
+					// What a floor keeps back is not sold, and is left with the
+					// spare below: neither, it rode in the hold to the end.
+					const n = Math.min(extra(g), state.spendable(g));
+					if (n > 1e-9) out.sell[g] = n;
+				}
 			}
-			const selling = out.sell === 'all' ? g => I.goods[g].p > 0 : g => !!(out.sell && out.sell[g]);
+			const selling = out.sell === 'all' ? g => I.goods[g].p > 0 : () => false;
+			const sold = g => (out.sell && out.sell !== 'all' && out.sell[g]) || 0;
 			if (v.drop === 'spare') {
 				out.drop = {};
 				// The weighed hold's goods too: one an island may have paid a
@@ -97,16 +111,92 @@ export function planPolicy(plan) {
 				// of it counted, so long as the islands ahead are not counting
 				// on more of it than is aboard.
 				const allowed = I.rules.dropPolicy !== 'home_only' || v.at === I.rules.home;
-				for (const g of new Set([...state.h.keys(), ...state.hw.keys()])) {
+				for (const g of new Set([...state.h.keys(), ...state.hw.keys(), ...state.bag.keys()])) {
 					if (!I.goods[g] || !I.goods[g].level || selling(g)) continue;
-					const x = extra(g);
+					const x = extra(g) - sold(g);
 					if (x > 1e-9) out.drop[g] = x;
 					else if (allowed && x > -1e-9 && (state.hw.get(g) || 0) > (state.h.get(g) || 0) + 1e-9) out.drop[g] = 0;
 				}
 			}
-			return out;
+			return I.vehicle.bag ? withBag(I, plan, k, state, out) : out;
 		}
 	};
+}
+
+/**
+ * The bag at a wharf call (or, k = -1, at the start): what the islands up
+ * to the next call take comes out of it, and what they do not take goes
+ * into it when the hold would otherwise be in the way -- past its limit
+ * at the call, or past what the islands ahead may end at. Goods move
+ * between hold and bag only at a wharf (the sailor's trick, ccjmne
+ * 2026-12-27: the new planner never used the bag at all). Heaviest
+ * first, and no more than the room asks: a move is a minute of the
+ * sailor's.
+ */
+function withBag(I, plan, k, state, act) {
+	const G = I.goods, stations = stationsOf(I);
+	const V = I.vehicle;
+	const endLimit = I.rules.pace === 'full' ? V.Wmax : V.Wfree;
+	const w = g => (G[g] ? G[g].w : 0);
+	// Nothing in the bag and the hold in nobody's way, even with all this
+	// call loads aboard and nothing left: no move to look for.
+	if (!state.bag.size && !act.fromBag) {
+		let W = state.hw.w, grow = 0, peak = 0;
+		for (const g in act.load || {}) W += act.load[g] * w(g);
+		for (let i = k + 1; i < plan.visits.length; i++) {
+			const v = plan.visits[i], s = stations.get(v.at);
+			if (!s) break;
+			if (v.a > 0) { grow += v.a * (s.ymax * w(s.out) - s.q * w(s.in)); if (grow > peak) peak = grow; }
+		}
+		if (W <= V.Wfree && W + peak <= endLimit) return act;
+	}
+	// The counts after what this call sells, leaves and loads.
+	const h = new Map(state.h), bag = new Map(state.bag);
+	const take = (g, n) => {
+		const a = Math.min(n, h.get(g) || 0);
+		h.set(g, (h.get(g) || 0) - a);
+		bag.set(g, Math.max(0, (bag.get(g) || 0) - (n - a)));
+	};
+	const sell = act.sell === 'all' ? Object.fromEntries([...h].filter(([g]) => G[g] && G[g].p > 0)) : act.sell || {};
+	for (const [g, n] of Object.entries(sell)) take(g, n);
+	for (const [g, n] of Object.entries(act.drop || {})) take(g, n);
+	for (const [g, n] of Object.entries(act.load || {})) h.set(g, (h.get(g) || 0) + Math.min(n, (state.storages[act.at || I.rules.home] || new Map()).get(g) || 0));
+	// What the islands up to the next call take, less what they make of it
+	// on the way; and how much heavier the hold grows over them at most.
+	const need = new Map(), made = new Map();
+	let grow = 0, peak = 0;
+	for (let i = k + 1; i < plan.visits.length; i++) {
+		const s = stations.get(plan.visits[i].at);
+		if (!s) break;
+		const a = plan.visits[i].a || 0;
+		if (!(a > 0)) continue;
+		const use = a * s.q, mine = Math.min(use, made.get(s.in) || 0);
+		made.set(s.in, (made.get(s.in) || 0) - mine);
+		need.set(s.in, (need.get(s.in) || 0) + use - mine);
+		made.set(s.out, (made.get(s.out) || 0) + a * s.ymin);
+		grow += a * (s.ymax * (G[s.out] ? G[s.out].w : 0) - s.q * (G[s.in] ? G[s.in].w : 0));
+		peak = Math.max(peak, grow);
+	}
+	const fromBag = { ...(act.fromBag || {}) };
+	for (const [g, n] of need) {
+		const pull = Math.min(bag.get(g) || 0, n - (h.get(g) || 0));
+		if (pull > 1e-9) fromBag[g] = Math.max(fromBag[g] || 0, pull);
+	}
+	let W = 0;
+	for (const [g, n] of h) W += n * w(g);
+	// The weighed hold's surplus rides too.
+	W += Math.max(0, state.hw.w - [...state.h].reduce((a, [g, n]) => a + n * w(g), 0));
+	for (const [g, n] of Object.entries(fromBag)) W += n * w(g);
+	let excess = Math.max(W - V.Wfree, W + peak - endLimit, 0);
+	const toBag = {};
+	const spare = [...h].map(([g, n]) => [g, n - (need.get(g) || 0)]).filter(([g, x]) => x > 1e-9 && w(g) > 0 && !(fromBag[g] > 0)).sort((a, b) => b[1] * w(b[0]) - a[1] * w(a[0]));
+	for (const [g, x] of spare) {
+		if (!(excess > 1e-9)) break;
+		const n = Math.min(x, Math.ceil(excess / w(g) - 1e-9));
+		toBag[g] = n;
+		excess -= n * w(g);
+	}
+	return { ...act, ...(Object.keys(toBag).length ? { toBag } : {}), ...(Object.keys(fromBag).length ? { fromBag } : {}) };
 }
 
 const byInstance = new WeakMap();
@@ -177,12 +267,13 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 	// is past its limit, which takes the sailing skill's share off -- and
 	// that any call at a wharf fills again. Absent, nothing is eaten.
 	const R0 = V.rations || null;
+	const bag = new Map();
 	const state = {
 		at: 'start', h, hw, W: weight(), parleyLeft: I.budgets.P, time: 0, underWay: 0, silver: 0, sold: 0, spent: 0,
-		storages, visited: new Set(), step: 0, log: [], pool: R0 ? (R0.start ?? R0.full) : Infinity,
+		storages, bag, visited: new Set(), step: 0, log: [], pool: R0 ? (R0.start ?? R0.full) : Infinity,
 		// What the islands sailed to were seen to pay: a policy may read
 		// an island's payout once it has been there, and not before.
-		revealed: new Map()
+		revealed: new Map(), spendable
 	};
 	const dev = { refusedOverDeal: 0, clampedAttempts: 0, refusedDrop: 0, refusedSell: 0, refusedLoad: 0, revisited: 0, stuck: 0, startLate: 0, starved: 0, belowReserve: 0 };
 	let trades = 0, calls = 0, distance = 0, parleyUsed = 0, refills = 0, eaten = 0;
@@ -267,14 +358,30 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 	// filled from the harbour's storage before casting off and emptied into
 	// the hold at any wharf -- goods move between them only there. Its room
 	// is a weight and a number of kinds (`V.bag`: { free, slots }).
+	// Counted and weighed, as the hold is; its slots as the hold's, a good
+	// that does not stack a slot a unit.
 	const BAG = V.bag || null;
-	const bag = state.bag = new Map();
+	const bagw = new Weighed(I.goods);
 	const bagRoom = g => {
 		if (!BAG) return 0;
-		const used = [...bag].reduce((a, [x, n]) => a + n * (G[x] ? G[x].w : 0), 0);
 		const w = G[g] ? G[g].w : 0;
-		const n = w > 0 ? Math.max(0, Math.floor((BAG.free - used) / w + EPS)) : Infinity;
-		return bag.has(g) || bag.size < (BAG.slots ?? Infinity) ? n : 0;
+		let n = w > 0 ? Math.max(0, Math.floor((BAG.free - bagw.w) / w + EPS)) : Infinity;
+		const BS = BAG.slots ?? Infinity;
+		if (BS < Infinity) {
+			let used = 0;
+			for (const [x, m] of bagw) used += slotsOf(x, m);
+			const free = BS - used;
+			if (stack(g)) { if (!((bagw.get(g) || 0) > EPS) && free < 1) n = 0; }
+			else n = Math.min(n, Math.max(0, Math.floor(free + EPS)));
+		}
+		return n;
+	};
+	// n counted of g from one pair of maps to the other, and its weighed
+	// share with it: all of the weighed when all of the counted goes.
+	const shift = (fc, fw, tc, tw, g, n) => {
+		const nw = n >= (fc.get(g) || 0) - EPS ? fw.get(g) || 0 : Math.min(n, fw.get(g) || 0);
+		add(fc, g, -n); add(tc, g, n);
+		add(fw, g, -nw); add(tw, g, nw);
 	};
 	const intoBag = (want, entry) => {
 		const store = storages[I.rules.home];
@@ -282,17 +389,30 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			const n = Math.min(req, store.get(g) || 0, bagRoom(g));
 			if (n < req - EPS) dev.refusedLoad++;
 			if (n <= EPS) continue;
-			add(bag, g, n); add(store, g, -n);
+			add(bag, g, n); add(bagw, g, n); add(store, g, -n);
 			(entry.bagged = entry.bagged || {})[g] = n;
 		}
 	};
-	const outOfBag = (want, entry) => {
+	// Out of the hold into the bag, at a wharf.
+	const park = (want, entry) => {
 		for (const [g, req] of Object.entries(want || {})) {
-			const n = Math.min(req, bag.get(g) || 0, roomFor(g, req));
-			if (n < req - EPS) dev.refusedLoad++;
+			const n = Math.min(req, h.get(g) || 0, bagRoom(g));
 			if (n <= EPS) continue;
-			add(bag, g, -n); add(h, g, n); add(hw, g, n);
-			(entry.fetched = entry.fetched || {})[g] = n;
+			shift(h, hw, bag, bagw, g, n);
+			(entry.parked = entry.parked || {})[g] = (entry.parked[g] || 0) + n;
+		}
+		state.W = weight();
+	};
+	// `room`: false for what a storage wharf takes or buys straight out of
+	// the bag -- it is not stowed in the hold to be handed over.
+	const outOfBag = (want, entry, room = true) => {
+		for (const [g, req] of Object.entries(want || {})) {
+			const n = Math.min(req, bag.get(g) || 0, room ? roomFor(g, req) : Infinity);
+			if (room && n < req - EPS) dev.refusedLoad++;
+			if (n <= EPS) continue;
+			shift(bag, bagw, h, hw, g, n);
+			const key = room ? 'fetched' : 'unbagged';
+			(entry[key] = entry[key] || {})[g] = (entry[key][g] || 0) + n;
 		}
 		state.W = weight();
 	};
@@ -325,6 +445,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			// storage at the harbour: no call, and no leg to the wharf.
 			load(I.rules.home, act.load, entry);
 			intoBag(act.bag, entry);
+			park(act.toBag, entry);
 			entry.kind = 'start';
 		} else if (stationOf.has(act.at)) {
 			const s = stationOf.get(act.at);
@@ -373,6 +494,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 				if (a < entry.req) {
 					dev.clampedAttempts++;
 					entry.why = a < most ? (slotsHit ? 'slots' : 'weight') : Object.entries(bounds).reduce((x, y) => (y[1] < x[1] ? y : x))[0];
+					if (entry.why === 'slots') entry.slotsUsed = was;
 				}
 				state.parleyLeft -= a * s.c; parleyUsed += a * s.c; trades += a;
 				state.visited.add(s.id);
@@ -389,8 +511,11 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			const sell = act.sell === 'all'
 				? Object.fromEntries([...h].filter(([g]) => G[g] && G[g].p > 0))
 				: act.sell || {};
+			// What is sold or left here and rides in the bag comes out of it.
+			const fromBagFor = (g, req) => { const short = req - (h.get(g) || 0); if (short > EPS && bag.has(g)) outOfBag({ [g]: short }, entry, false); };
 			for (const [g, req] of Object.entries(sell)) {
 				if (!G[g] || !(G[g].p > 0)) { dev.refusedSell++; continue; }
+				fromBagFor(g, Math.min(req, spendable(g)));
 				const n = Math.min(req, h.get(g) || 0, spendable(g));
 				if (n <= EPS) continue;
 				add(h, g, -n); add(hw, g, -Math.min(n, hw.get(g) || 0));
@@ -399,8 +524,13 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			}
 			for (const [g, req] of Object.entries(act.drop || {})) {
 				if (I.rules.dropPolicy === 'home_only' && act.at !== I.rules.home) { dev.refusedDrop++; continue; }
+				fromBagFor(g, req);
 				const n = Math.min(req, h.get(g) || 0);
 				if (n > EPS) { add(h, g, -n); add(storages[act.at], g, n); entry.dropped[g] = n; }
+				// Said, when an island may have paid one more than counted: the
+				// call is for that one, and showed as a call for nothing (Dami
+				// Pier, the audit 2026-12-27).
+				else if ((hw.get(g) || 0) > (h.get(g) || 0) + EPS) (entry.shed = entry.shed || {})[g] = h.get(g) || 0;
 				// What the weighed hold may be carrying of it beyond the count
 				// goes ashore with it: nothing is left aboard but the count. So
 				// too when none is left to count: an island that paid the top
@@ -409,6 +539,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 				// (Old Hourglass, two or three a Pagoda, 2026-12-01).
 				if (h.has(g)) hw.set(g, h.get(g)); else hw.delete(g);
 			}
+			park(act.toBag, entry);
 			load(act.at, act.load, entry);
 			outOfBag(act.fromBag, entry);
 			state.W = weight();
@@ -420,11 +551,13 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 			calls++;
 			entry.kind = 'supply';
 			refill(entry);
+			park(act.toBag, entry);
 			outOfBag(act.fromBag, entry);
 		} else {
 			entry.kind = 'unknown';
 		}
 		entry.W = state.W; entry.silver = state.silver; entry.time = state.time; entry.pool = state.pool;
+		if (BAG) entry.bagW = bagw.w;
 		state.log.push(entry);
 		state.step++;
 	}
@@ -439,7 +572,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 	// for supplies left out, as the app lays those after -- at the ship's
 	// own speed, whatever the hold.
 	{
-		const traded = e => e.kind === 'station' || (e.kind === 'depot' && Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length > 0);
+		const traded = e => e.kind === 'station' || ((e.kind === 'depot' || e.kind === 'supply') && Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length + Object.keys(e.parked || {}).length > 0);
 		const route = ['start', ...state.log.filter(traded).map(e => e.at), ...(stopped ? [] : [I.rules.end])];
 		let d = 0;
 		for (let k = 1; k < route.length; k++) d += I.travel.matrix[idx.get(route[k - 1])][idx.get(route[k])];
@@ -447,11 +580,12 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 	}
 	let carried = 0;
 	for (const [g, n] of h) carried += n * (G[g] ? G[g].p : 0);
+	for (const [g, n] of bag) carried += n * (G[g] ? G[g].p : 0);
 	return {
 		R, T, spent: state.spent, underWay: state.underWay, rate: T > 0 ? R / T : 0, P: parleyUsed, waited, vouchersUsed, trades, calls, distance, carried, refills, eaten,
 		// Where the run ended and what it held: a search that builds a plan
 		// a visit at a time reads its next move off these.
-		at: state.at, hold: Object.fromEntries(h), parleyLeft: state.parleyLeft,
+		at: state.at, hold: Object.fromEntries(h), bag: Object.fromEntries(bag), parleyLeft: state.parleyLeft,
 		deviations: dev, pointless: pointlessOf(state.log, I.initial.hold), log: state.log
 	};
 }
@@ -506,11 +640,11 @@ export function pointlessOf(log, hold = {}) {
 		if (e.kind === 'depot' || e.kind === 'supply') {
 			// A call that filled the ration pool did something, whatever it
 			// traded.
-			const did = Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length + (e.refilled > 0 ? 1 : 0);
+			const did = Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length + Object.keys(e.parked || {}).length + (e.refilled > 0 ? 1 : 0);
 			if (!did) out.idleCalls++;
 			// Two calls in a row: the second could have been the first. A call
 			// only for supplies on the way is not one.
-			const traded = Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length > 0;
+			const traded = Object.keys(e.sold).length + Object.keys(e.dropped).length + Object.keys(e.loaded).length + Object.keys(e.fetched || {}).length + Object.keys(e.parked || {}).length > 0;
 			const suppliesOnly = !traded && e.refilled > 0;
 			if (lastDepot && !suppliesOnly) out.consecutiveCalls++;
 			if (!suppliesOnly) lastDepot = true;
@@ -559,6 +693,8 @@ export function traceLine(e) {
 	if (Object.keys(e.sold || {}).length) bits.push(`sell ${list(e.sold)}`);
 	if (Object.keys(e.dropped || {}).length) bits.push(`drop ${list(e.dropped)}`);
 	if (Object.keys(e.loaded || {}).length) bits.push(`load ${list(e.loaded)}`);
+	if (Object.keys(e.parked || {}).length) bits.push(`to bag ${list(e.parked)}`);
+	if (Object.keys(e.fetched || {}).length) bits.push(`from bag ${list(e.fetched)}`);
 	return `${String(e.k).padStart(3)} ${String(e.at).padEnd(22)} ${bits.join(' | ') || '—'}  W=${Math.round(e.W)} silver=${Math.round(e.silver / 1e6)}M t=${e.time.toFixed(2)}h`;
 }
 
