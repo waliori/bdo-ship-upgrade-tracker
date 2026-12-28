@@ -7,7 +7,7 @@ someone who has been away. The same notes are in the app itself, under
 
 ## 1.7.4 — Your bag, and a full check
 
-*2026-12-27*
+*2026-12-28*
 
 A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.
 

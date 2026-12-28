@@ -67,7 +67,7 @@ export const RELEASES = [
 	{
 		id: '1.7.4',
 		name: TT('Your bag, and a full check'),
-		date: '2026-12-27',
+		date: '2026-12-28',
 		sum: TT('Runs use your character’s bag: goods move between the hold and the bag at any wharf, so a later trip rides along instead of a sail home. And everything a full check of the app found is fixed.'),
 		blurb: TT('A player wrote that there were still a lot of bugs, and it was true. The whole app was checked, and more than twenty runs were sailed in it from the plan to the record, on the saves of nine players; every problem found was reproduced before it was fixed.'),
 		thanks: {
@@ -1653,7 +1653,7 @@ export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
 	{
-		date: '2026-12-27',
+		date: '2026-12-28',
 		title: TT('1.7.4: your bag, and a full check'),
 		notes: [
 			TT('<b>Your bag.</b> Goods between the hold and the bag at any wharf: a later trip rides along instead of a sail home.'),
