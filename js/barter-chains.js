@@ -398,7 +398,8 @@ function chainRunOnce({ chosen: picked = [], stock = {}, dock = {}, hold, parley
 	// them from the pile rather than buying fresh: what is left as the
 	// run spends them, and what it took in all.
 	const fromPile = orders.landFrom === 'stock';
-	const pile = new Map(land);
+	// By default the pile goes first and the Market gives the rest.
+	const pile = new Map(orders.landFrom === 'market' ? [] : land);
 	// And what the Market has listed of each good bought there, run down
 	// as the run buys: a price is not a good in the hand, and a chain
 	// that starts on five hundred of something nobody is selling does
@@ -426,7 +427,7 @@ function chainRunOnce({ chosen: picked = [], stock = {}, dock = {}, hold, parley
 			const r0 = c.rungs[0];
 			if (!r0 || levelOf(r0.give) !== null || firsts.has(r0.npcId)) continue;
 			firsts.add(r0.npcId);
-			const there = fromPile ? pile.get(r0.give) || 0 : listed.has(r0.give) ? listed.get(r0.give) : Infinity;
+			const there = (pile.get(r0.give) || 0) + (fromPile ? 0 : listed.has(r0.give) ? listed.get(r0.give) : Infinity);
 			const n = Math.min(r0.tries * r0.giveN, there - (held.get(r0.give) || 0), landCap && landCap.has(r0.give) ? landCap.get(r0.give) - (held.get(r0.give) || 0) : Infinity);
 			if (!(n > 0)) continue;
 			held.set(r0.give, (held.get(r0.give) || 0) + n);
@@ -1314,7 +1315,7 @@ function chainRunOnce({ chosen: picked = [], stock = {}, dock = {}, hold, parley
 			}
 		}
 		// What is aboard above the floor kept back is what can be spent.
-		const ashoreLeft = fromPile ? pile.get(r.give) || 0 : listed.has(r.give) ? listed.get(r.give) : Infinity;
+		const ashoreLeft = (pile.get(r.give) || 0) + (fromPile ? 0 : listed.has(r.give) ? listed.get(r.give) : Infinity);
 		// What is aboard, and no more of it than the floor lets go of.
 		const spendable = ashore ? ashoreLeft : Math.min(held.get(r.give) || 0, budgetOf(r.give));
 		// The two ceilings on how many attempts are wanted, kept apart
@@ -1487,12 +1488,16 @@ function chainRunOnce({ chosen: picked = [], stock = {}, dock = {}, hold, parley
 		}
 
 		if (ashore && held.has(r.give)) { take(held, r.give, times * r.giveN); take(heldMax, r.give, times * r.giveN); }
-		if (ashore && fromPile) {
-			pile.set(r.give, (pile.get(r.give) || 0) - times * r.giveN);
-			taken.set(r.give, (taken.get(r.give) || 0) + times * r.giveN);
-		} else if (ashore) {
-			bought.set(r.give, (bought.get(r.give) || 0) + times * r.giveN);
-			if (listed.has(r.give)) listed.set(r.give, Math.max(0, listed.get(r.give) - times * r.giveN));
+		if (ashore) {
+			const n = times * r.giveN, own = fromPile ? n : Math.min(n, pile.get(r.give) || 0);
+			if (own > 0) {
+				pile.set(r.give, (pile.get(r.give) || 0) - own);
+				taken.set(r.give, (taken.get(r.give) || 0) + own);
+			}
+			if (n > own) {
+				bought.set(r.give, (bought.get(r.give) || 0) + n - own);
+				if (listed.has(r.give)) listed.set(r.give, Math.max(0, listed.get(r.give) - (n - own)));
+			}
 		}
 		else { take(held, r.give, times * r.giveN); take(heldMax, r.give, times * r.giveN); owning(r.give, -times * r.giveN); }
 		if (r.item === COIN) {

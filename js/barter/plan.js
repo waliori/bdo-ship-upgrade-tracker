@@ -814,7 +814,7 @@ const presetNow = o => (V.ownWay ? '' : sailPresetOf(o));
 export function howLine(o) {
 	const named = SAIL_PRESETS.find(p => p.id === presetNow(o));
 	if (named) return said(named.label);
-	return [labelOf(PACE_CHOICES(), o.pace), labelOf(LAND_CHOICES, o.buy ? (o.landFrom === 'stock' ? 'stock' : 'buy') : 'no'), o.hours ? labelOf(HOUR_CHOICES, o.hours) : T('no time cap')].filter(Boolean).join(' · ');
+	return [labelOf(PACE_CHOICES(), o.pace), labelOf(LAND_CHOICES, o.buy ? o.landFrom || 'buy' : 'no'), o.hours ? labelOf(HOUR_CHOICES, o.hours) : T('no time cap')].filter(Boolean).join(' · ');
 }
 
 /**
@@ -841,7 +841,7 @@ export function howHTML(o, figs = null) {
 		<button class="preset-card custom${on ? '' : ' on'}" data-act="barter-adv" aria-expanded="${V.advOpen}"><span class="preset-name"><i></i>${T('My own way')}</span><span class="preset-line">${on ? T('Set every order yourself: where the first goods come from, the pace, the time, the vouchers, the quests.') : esc(howLine(o))}</span><span class="preset-fig"><span>${on ? `${T('every order')} ▾` : V.advOpen ? `${T('hide the orders')} ▴` : `${T('show the orders')} ▾`}</span></span></button>
 	</div>`;
 	const named = SAIL_PRESETS.find(p => p.id === on);
-	const rows = `${named ? `<p class="orders-set-k">${T('What “{name}” sets', { name: esc(said(named.label)) })}</p>` : ''}${orderRow('barter-buy', T('land goods'), o.buy ? (o.landFrom === 'stock' ? 'stock' : 'buy') : 'no', LAND_CHOICES)}
+	const rows = `${named ? `<p class="orders-set-k">${T('What “{name}” sets', { name: esc(said(named.label)) })}</p>` : ''}${orderRow('barter-buy', T('land goods'), o.buy ? o.landFrom || 'buy' : 'no', LAND_CHOICES)}
 		${orderRow('barter-pace', T('pace'), o.pace, PACE_CHOICES())}
 		${orderRow('barter-hours', T('under way at most'), o.hours, HOUR_CHOICES, T('A run proposed here sails no longer than this'))}
 		${orderRow('barter-vouchers', T('trade vouchers'), o.vouchers, VOUCHER_CHOICES, T('Whether the run draws on the Crow’s Trade Vouchers you carry; each is a quarter of a bar, on its own two-hour cooldown'))}
@@ -1009,10 +1009,11 @@ export function chainRow(c, on, solo, dockName, from, ladder = null, shut = null
 	// is what a number at the head of a card is for. Where the run alone
 	// does nothing at all the old figure stands, so a card never says 0x.
 	const runOf = list => { const hit = solo && solo.trades > 0 ? (list || []).find(x => x.item === c.item) : null; return hit ? Math.ceil(hit.n) : 0; };
-	const buys = runOf(solo && solo.bought) || runOf(solo && solo.taken);
+	const own = runOf(solo && solo.taken), shop = runOf(solo && solo.bought), buys = own + shop;
+	const how = own && shop ? `${F(own)} ${T('from your pile')} · ${F(shop)} ${T('bought ashore')}` : own ? T('from your pile') : T('bought ashore');
 	const loads = runOf(solo && solo.loaded);
 	const start = c.from === 'land'
-		? `<b>${F(buys || c.rungs[0].giveN)}× ${esc(gameName(c.item))}</b><span>${T('bought ashore')}${buys && buys !== c.rungs[0].giveN ? ` · ${T('{n} a trade', { n: F(c.rungs[0].giveN) })}` : ''}</span>`
+		? `<b>${F(buys || c.rungs[0].giveN)}× ${esc(gameName(c.item))}</b><span>${how}${buys && buys !== c.rungs[0].giveN ? ` · ${T('{n} a trade', { n: F(c.rungs[0].giveN) })}` : ''}</span>`
 		: c.from === 'dock'
 			? `<b>${n1(loads || c.load)}× ${esc(gameName(c.item))}</b><span>${T('at {where} · loaded before casting off', { where: dockName ? esc(gameName(dockName)) : T('the wharf') })}</span>`
 			: `<b>${n1(c.have)}× ${esc(gameName(c.item))}</b><span>${T('already aboard')}${c.load ? ` · ${T('{n} more at {where}', { n: n1(c.load), where: dockName ? esc(gameName(dockName)) : T('the wharf') })}` : ''}</span>`;
@@ -1194,9 +1195,10 @@ export function chainStepsDialog(id) {
 	const b = boardNow();
 	const used = b.combo && V.board.usedFor === b.combo.id ? V.board.used || {} : {};
 	const tier = name => (levelOf(name) ? ` style="--tier:${TIER(levelOf(name))}"` : '');
+	const landN = list => Math.ceil(((list || []).find(x => x.item === c.item) || {}).n || 0), own = landN(solo && solo.taken), shop = landN(solo && solo.bought);
 	const goods = (n, name) => `${img(name, 'row-icon sm')}<span class="tiered"${tier(name)}>${esc(String(n))}× ${esc(gameName(name))}</span>`;
 	const start = c.from === 'land'
-		? T('Bought ashore: {what}', { what: goods(F((solo && (solo.bought || []).find(x => x.item === c.item) || {}).n || c.rungs[0].giveN), c.item) })
+		? [own ? `${goods(F(own), c.item)} <em>${T('from your pile')}</em>` : '', shop || !own ? T('Bought ashore: {what}', { what: goods(F(shop || c.rungs[0].giveN), c.item) }) : ''].filter(Boolean).join(' · ')
 		: c.from === 'dock'
 			? T('Loaded at {where}: {what}', { where: esc(gameName(dockName || '')) || T('the wharf'), what: goods(n1(((solo && solo.loaded) || []).find(x => x.item === c.item)?.n || c.load), c.item) })
 			: T('Already aboard: {what}', { what: goods(n1(c.have), c.item) });

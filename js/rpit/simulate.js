@@ -429,7 +429,7 @@ export function simulate(I, policy, { mode = 'sample', seed = 1 } = {}) {
 				const n = Math.min(req, cap, roomFor(g, req));
 				if (n <= EPS) continue;
 				add(h, g, n); add(hw, g, n);
-				const cost = n * (G[g] ? G[g].b : 0);
+				const cost = G[g] ? Math.max(0, n - (G[g].own || 0)) * G[g].b : 0;
 				state.silver -= cost; state.spent += cost;
 				entry.bought[g] = n;
 			}

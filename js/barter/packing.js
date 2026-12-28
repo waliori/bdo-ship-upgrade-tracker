@@ -22,7 +22,7 @@ import { sailing, moveKey, mergeApplied } from './sail.js';
 import { boardSig } from './board.js';
 import { matSig } from './material.js';
 import { coinsOf, coinRange } from './short.js';
-import { persist } from './view.js';
+import { VIEW_NS, persist, viewNow } from './view.js';
 import { lvChips } from '../lv-chips.js';
 
 /**
@@ -68,11 +68,18 @@ function oneEach(list) {
 // hold -- so the tick survives a reload and can never buy twice. The
 // rows already aboard keep a plain mark, "checked against the hold".
 const inHold = item => store.stockAt(item, store.ABOARD) + (levelOf(item) !== null ? store.stockAt(item, '') : 0);
+/** What of a shore good was bought for the run on the table: the packing's
+ *  own note of it, since the goods themselves lie with the sailor's own. */
+export const boughtHere = item => Math.max(0, Number(((sailing() || {}).packLog || packLogNow()).delta[item]) || 0);
+// A good taken off the pile and bought besides is two rows on one count of
+// the hold: each reads its own part of it.
+const mixAboard = x => (String(x.key).startsWith('b|') ? boughtHere(x.item) : Math.max(0, store.stockAt(x.item, store.ABOARD) - boughtHere(x.item)));
 export const packedNow = x => {
 	const k = String(x.key || '');
 	// A good the run starts from that is aboard is ticked by being
 	// aboard: the tick that loaded it is the only tick it needs.
 	if (k.startsWith('a|')) return (aboardStock()[x.item] || 0) > 0;
+	if (x.mix) return mixAboard(x) >= x.n;
 	if (k.startsWith('b|') || k.startsWith('t|')) return inHold(x.item) >= x.n;
 	if (k.startsWith('m|')) return !!x.town && store.stockAt(x.item, x.town) >= x.n;
 	return V.packed.has(k);
@@ -89,7 +96,7 @@ function packChange(x, want, from) {
 	const k = String(x.key || '');
 	const delta = {}, moves = [];
 	if (k.startsWith('b|')) {
-		const has = store.stockAt(x.item, store.ABOARD);
+		const has = x.mix ? mixAboard(x) : store.stockAt(x.item, store.ABOARD);
 		if (want && has < x.n) {
 			const n = x.n - has;
 			delta[x.item] = n;
@@ -129,7 +136,7 @@ function packChange(x, want, from) {
 	} else if (k.startsWith('l|') && want && from) {
 		moves.push({ item: x.item, from: from.name, to: '', n: Math.min(x.n, store.stockAt(x.item, from.name)) });
 	} else if (k.startsWith('t|')) {
-		const has = store.stockAt(x.item, store.ABOARD);
+		const has = x.mix ? mixAboard(x) : store.stockAt(x.item, store.ABOARD);
 		if (want && has < x.n) {
 			let need = x.n - has;
 			const towns = Object.entries((store.getProfile('stash', {}) || {})[x.item] || {}).filter(([t]) => t !== store.ABOARD)
@@ -261,14 +268,17 @@ export function packApply(asked, want, from) {
 		const was = packLogNow();
 		V.packLog = { ...mergeApplied(was, { delta, moves }), of: boardSig(), mat: was.mat || (V.goal === 'material' ? matSig() : '') };
 	}
-	persist();
+	// The note in the same change as the goods, so that one Undo takes back
+	// both: a purchase undone was still noted as bought for the run.
+	const view = { profile: { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } }, viewKeys: { [VIEW_NS]: on ? ['sail.packLog', 'sail.loaded', 'sail.applied'] : ['packLog'] } };
+	const write = change => { const was = V.writing; V.writing = true; try { store.applyTrip({ ...change, ...view }); } finally { V.writing = was; } };
 	const n = rows.length;
 	const sold = new Set(rows.filter(x => want && String(x.key).startsWith('s|')).map(x => x.item));
 	if (rows.every(x => /^[su]\|/.test(String(x.key)))) {
-		store.applyTrip({ delta, moves, at: item => (sold.has(item) ? store.ABOARD : false), label: n === 1 ? (sold.size ? T('Sold {item} at the wharf', { item: gameName(rows[0].item) }) : T('{item} put in storage before casting off', { item: gameName(rows[0].item) })) : T('{n} goods dealt with before casting off', { n }) });
+		write({ delta, moves, at: item => (sold.has(item) ? store.ABOARD : false), label: n === 1 ? (sold.size ? T('Sold {item} at the wharf', { item: gameName(rows[0].item) }) : T('{item} put in storage before casting off', { item: gameName(rows[0].item) })) : T('{n} goods dealt with before casting off', { n }) });
 		return { done: true, ...refused };
 	}
-	store.applyTrip({ delta, moves, label: !want && rows.every(x => String(x.key).startsWith('a|')) ? (n === 1 ? T('{item} put back ashore', { item: gameName(rows[0].item) }) : T('{n} goods put back ashore', { n })) : want ? (n === 1 ? T('Loaded {item} at the wharf', { item: gameName(rows[0].item) }) : T('Loaded {n} goods at the wharf', { n })) : (n === 1 ? T('Took {item} off the ship', { item: gameName(rows[0].item) }) : T('Took {n} goods off the ship', { n })) });
+	write({ delta, moves, label: !want && rows.every(x => String(x.key).startsWith('a|')) ? (n === 1 ? T('{item} put back ashore', { item: gameName(rows[0].item) }) : T('{n} goods put back ashore', { n })) : want ? (n === 1 ? T('Loaded {item} at the wharf', { item: gameName(rows[0].item) }) : T('Loaded {n} goods at the wharf', { n })) : (n === 1 ? T('Took {item} off the ship', { item: gameName(rows[0].item) }) : T('Took {n} goods off the ship', { n })) });
 	return { done: true, ...refused };
 }
 
@@ -284,12 +294,13 @@ export function packingOf(plan, from, chosen = []) {
 	};
 	// A good bought for a later trip is a row of its own: into the harbour's
 	// storage, not the hold, and loaded at the call home before its island.
+	const both = new Set((plan.taken || []).filter(t => t.n > 0 && (plan.bought || []).some(b => b.item === t.item && b.n > 0)).map(t => t.item));
 	const market = (plan.bought || []).filter(b => b.n > 0).flatMap(b => {
 		const later = from && b.store > 0 ? Math.min(Math.ceil(b.n), Math.ceil(b.store)) : 0;
 		const now = Math.ceil(b.n) - later;
 		const cost = n => Math.round((Number(b.total) || 0) * n / Math.ceil(b.n));
 		const row = (n, key, where) => ({
-			item: b.item, n, cost: cost(n), per: perTrade(b.item), key, ...(key.startsWith('m|') ? { town: from.name } : {}), where,
+			item: b.item, n, cost: cost(n), per: perTrade(b.item), key, ...(both.has(b.item) ? { mix: true } : {}), ...(key.startsWith('m|') ? { town: from.name } : {}), where,
 			act: `${copyName(b.item)}<button class="chip tiny${b.how === 'made' ? ' active' : ''}" aria-pressed="${b.how === 'made' ? 'true' : 'false'}" data-act="barter-homemade" data-item="${esc(b.item)}" title="${b.how === 'made' ? T('Bought after all: price it from the Market') : T('Your workers make this: it costs the run nothing')}">${b.how === 'made' ? `✓ ${T('mine')}` : T('my workers')}</button>`
 		});
 		const said = n => (b.how === 'made' ? T('your workers make it') : b.each ? T('bought · {silver}', { silver: FC(cost(n)) }) : marketStatus().count ? T('no Market price for it') : T('unpriced until the Market answers'));
@@ -300,7 +311,7 @@ export function packingOf(plan, from, chosen = []) {
 	});
 	const storage = [
 		...(plan.loaded || []).filter(l => l.n > 0).map(l => ({ item: l.item, n: l.n, per: perTrade(l.item), where: from ? T('from {town}', { town: gameName(from.name) }) : T('from the storage'), load: from ? { town: from.name, n: l.n } : null, key: `l|${l.item}` })),
-		...(plan.taken || []).filter(t => t.n > 0).map(t => ({ item: t.item, n: Math.ceil(t.n), per: perTrade(t.item), where: T('from your pile · {n} left', { n: F(t.left) }), key: `t|${t.item}` })),
+		...(plan.taken || []).filter(t => t.n > 0).map(t => ({ item: t.item, n: Math.ceil(t.n), per: perTrade(t.item), where: T('from your pile · {n} left', { n: F(t.left) }), key: `t|${t.item}`, ...(both.has(t.item) ? { mix: true } : {}) })),
 		// Into the sailor's own bag, not the hold: ticked, never moved to
 		// the hold's count, which the next laying would read as cargo.
 		...(plan.bagLoaded || []).filter(l => l.n > 0).map(l => ({ item: l.item, n: l.n, per: perTrade(l.item), where: from ? T('into your bag, from {town}', { town: gameName(from.name) }) : T('into your bag, from the storage'), key: `g|${l.item}` })),
@@ -518,7 +529,7 @@ export function packingHTML(plan, from, chosen = [], only = null) {
 		// goods between a storage and the hold is what the chip beside it
 		// does, and a box that sometimes moved things and sometimes did
 		// not was a box nobody could trust.
-		const box = `<button class="pack-box${on ? ' on' : ''}" data-act="barter-pack" data-k="${esc(x.key)}" data-item="${esc(x.item)}" data-n="${x.n}" data-cost="${x.cost || 0}"${x.town ? ` data-town="${esc(x.town)}"` : ''} aria-pressed="${on}" aria-label="${x.town ? (on ? T('Not bought after all') : T('Bought, into the storage')) : on ? T('Not aboard after all') : T('Load them aboard')}">${on ? '✓' : ''}</button>`;
+		const box = `<button class="pack-box${on ? ' on' : ''}" data-act="barter-pack" data-k="${esc(x.key)}" data-item="${esc(x.item)}" data-n="${x.n}" data-cost="${x.cost || 0}"${x.town ? ` data-town="${esc(x.town)}"` : ''}${x.mix ? ' data-mix="1"' : ''} aria-pressed="${on}" aria-label="${x.town ? (on ? T('Not bought after all') : T('Bought, into the storage')) : on ? T('Not aboard after all') : T('Load them aboard')}">${on ? '✓' : ''}</button>`;
 		const act = x.act || '';
 		return `<div class="pack-row${on ? ' on' : ''}">${box}<span class="pack-icon"${lv ? ` style="--tier:${TIER(lv)}"` : ''}>${img(x.item, 'row-icon')}</span><span class="pack-what"><b>${esc(gameName(x.item))}</b><em>${esc(x.where)}${weightOf(x.item) ? ` · ${T('{lt} LT', { lt: FD(x.n * weightOf(x.item), 1) })}` : ''}</em></span><span class="pack-n"><b>${n1(x.n)}</b><em>${esc(x.per)}</em></span>${act ? `<span class="pack-act">${act}</span>` : ''}</div>`;
 	};
@@ -527,7 +538,7 @@ export function packingHTML(plan, from, chosen = [], only = null) {
 	const all = list => {
 		if (list.length < 2) return '';
 		const on = list.every(packedNow);
-		return `<button class="chip tiny pack-all${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="barter-pack-all" data-rows="${esc(JSON.stringify(list.map(x => ({ key: x.key, item: x.item, n: x.n, cost: x.cost || 0, ...(x.town ? { town: x.town } : {}) }))))}" data-on="${on ? 1 : 0}" aria-pressed="${on}">${on ? `✓ ${T('all aboard')}` : T('Tick them all')}</button>`;
+		return `<button class="chip tiny pack-all${on ? ' active' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="barter-pack-all" data-rows="${esc(JSON.stringify(list.map(x => ({ key: x.key, item: x.item, n: x.n, cost: x.cost || 0, ...(x.town ? { town: x.town } : {}), ...(x.mix ? { mix: true } : {}) }))))}" data-on="${on ? 1 : 0}" aria-pressed="${on}">${on ? `✓ ${T('all aboard')}` : T('Tick them all')}</button>`;
 	};
 	const group = (title, sub, list, none) => `<section class="panel pack-group"><div class="panel-head"><h2 class="panel-title">${title}</h2><span class="panel-sub">${sub}</span><span class="panel-spacer"></span>${all(list)}</div>${list.length ? list.map(row).join('') : `<p class="empty">${none}</p>`}</section>`;
 	const where = from ? gameName(from.name) : '';

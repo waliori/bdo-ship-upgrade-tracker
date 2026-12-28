@@ -444,3 +444,21 @@ test('climbs the Parley does not pay for: no island is sailed to for nothing, no
 	const run = solveRun({ ...base, parley: { ...base.parley, bar: 60000 } });
 	assert.ok(run.cut.some(c => c.why === 'parley'), 'the climbs left out say it was the Parley');
 });
+
+test('the shore goods kept go first and the rest is bought, in the same run (ccjmne, 2026-12-28)', () => {
+	const c = chains(d34, {}, {}).filter(x => x.from === 'land' && x.top === 7)[0], one = c.rungs[0].giveN;
+	const run = (own, stock, landFrom = 'buy') => solveRun({ ...base, stock: {}, dock: {}, chosen: [c], orders: { ...base.orders, landFrom }, prices: { [c.item]: { each: 1000, how: 'market', stock } }, land: new Map([[c.item, own]]) });
+	const all = run(0, 1e7), wants = all.bought[0].n;
+	assert.ok(wants >= one && !all.taken.length);
+	const some = run(4, 1e7);
+	assert.deepEqual([some.taken[0].n, some.taken[0].left, some.bought[0].n], [4, 0, wants - 4]);
+	assert.equal(some.cost, (wants - 4) * 1000);
+	assert.equal(some.trades, all.trades);
+	const dry = run(one, 0);
+	assert.ok(dry.trades > 0, 'none on the Market, one trade kept: it starts');
+	assert.deepEqual([dry.bought, dry.cost, dry.taken[0].n], [[], 0, one]);
+	const shop = run(one, 0, 'market');
+	assert.equal(shop.trades, 0, 'told to buy it all, it cannot start');
+	assert.deepEqual([shop.cut[0].why, shop.cut[0].listed, shop.cut[0].held], ['market', 0, one]);
+	assert.ok(!run(one, 1e7, 'market').taken.length);
+});

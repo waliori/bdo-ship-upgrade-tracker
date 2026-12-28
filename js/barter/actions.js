@@ -169,7 +169,7 @@ export function barterAction(act, el, redraw) {
 		// sailor keeps their place by, kept with the run.
 		case 'barter-pack': {
 			const k = String(el.dataset.k || '');
-			const x = { key: k, item: el.dataset.item, n: Number(el.dataset.n) || 0, cost: Number(el.dataset.cost) || 0, ...(el.dataset.town ? { town: el.dataset.town } : {}) };
+			const x = { key: k, item: el.dataset.item, n: Number(el.dataset.n) || 0, cost: Number(el.dataset.cost) || 0, ...(el.dataset.town ? { town: el.dataset.town } : {}), ...(el.dataset.mix ? { mix: true } : {}) };
 			if (/^[bltasum]\|/.test(k)) { const want = !packedNow(x); slotsSaid(packApply([x], want, fromPort())); return true; }
 			if (V.packed.has(k)) V.packed.delete(k); else V.packed.add(k);
 			persist();
@@ -871,8 +871,8 @@ export function barterChange(el, parseAmount) {
 		case 'barter-sail-all-pick': V.sailAll[el.dataset.id === 'quests' ? 'quests' : 'stops'] = !!el.checked; return false;
 		case 'barter-quests': setOrders({ quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }); return true;
 		case 'barter-mat-quests': V.matOrders = { ...V.matOrders, quests: QUEST_CHOICES.some(([q]) => q === el.value) ? el.value : 'no' }; persist(); return true;
-		case 'barter-buy': setOrders({ buy: el.value !== 'no', landFrom: el.value === 'stock' ? 'stock' : 'buy' }); return true;
-		case 'barter-land-from': setOrders({ buy: true, landFrom: el.dataset.id === 'stock' ? 'stock' : 'buy' }); return true;
+		case 'barter-buy': setOrders({ buy: el.value !== 'no', landFrom: el.value === 'no' ? 'buy' : el.value }); return true;
+		case 'barter-land-from': setOrders({ buy: true, landFrom: el.dataset.id }); return true;
 		case 'barter-vouchers': setOrders({ vouchers: el.value === 'keep' ? 'keep' : 'use' }); return true;
 		case 'barter-breezy': store.setProfile('breezy', el.value === 'on'); return true;
 		case 'barter-min-coins': {

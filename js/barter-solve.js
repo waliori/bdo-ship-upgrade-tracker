@@ -78,7 +78,7 @@ export function instanceOf(opts) {
 	const at = r => { const n = npcById.get(r.npcId); return n ? { x: n.x, y: n.y } : {}; };
 	const stations = rows.map(r => ({ id: String(r.npcId), name: r.npc, in: r.give, q: r.giveN, out: r.item, ymin: r.recvMin, ymax: r.recvMax, p: 0.5, m: r.tries, c: r.parleyBase > 0 ? Math.floor(r.parleyBase * rate) : parley.perTrade, ...at(r) }));
 
-	const fromPile = orders.landFrom === 'stock';
+	const fromPile = orders.landFrom === 'stock', pileFirst = !fromPile && orders.landFrom !== 'market';
 	const goods = {};
 	const names = new Set([...rows.flatMap(r => [r.give, r.item]), ...Object.keys(stock), ...Object.keys(dock)]);
 	for (const name of names) {
@@ -87,13 +87,16 @@ export function instanceOf(opts) {
 		// Shore goods from the sailor's own pile cost nothing and run out at
 		// the pile; bought ones cost the Market's price and run out at its
 		// listing, where it gave one.
-		const cap = level ? null : fromPile ? (land.get(name) || 0) : price && Number.isFinite(price.stock) ? price.stock : null;
+		// By default both: `own` of them free, off the pile, the rest bought.
+		const own = level || !pileFirst ? 0 : land.get(name) || 0;
+		const cap = level ? null : fromPile ? (land.get(name) || 0) : price && Number.isFinite(price.stock) ? price.stock + own : null;
 		goods[name] = {
 			level,
 			w: weightOf(name) || 0,
 			p: level && sellable(name, orders) && !keep.includes(name) ? sellOf(name) || 0 : 0,
 			b: level || fromPile ? 0 : (price && price.each) || 0,
 			cap,
+			...(own > 0 ? { own } : {}),
 			stack: stacks(name)
 		};
 	}
@@ -621,7 +624,7 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		};
 		const e = why.get(String(at.npcId)) || (plan.tried || {})[String(at.npcId)] || probe();
 		const base = { chain: i, npc: at.npc, npcId: at.npcId, give: at.give, item: c.item, done, of: c.rungs.length, top };
-		const land = levelOf(at.give) === null;
+		const shore = levelOf(at.give) === null;
 		if (e && e.why === 'weight') cut.push({ ...base, why: 'hold', need: Math.max(0, Math.round(at.recvMax * weightOf(at.item) - at.giveN * weightOf(at.give))), free: Math.max(0, Math.round((I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree) - (e.W || 0))) });
 		// The hold's slots, not its weight: said as such, not as nothing to
 		// hand over (the audit, 2026-12-27).
@@ -629,23 +632,24 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		else if (e && e.why === 'over') cut.push({ ...base, why: 'over', over: Math.round((e.W || 0) - I.vehicle.Wfree) });
 		else if (e && e.why === 'parley') cut.push({ ...base, why: 'parley' });
 		else if (e && e.why === 'floor') cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: floorOf(at.give, orders), owned: heldAll(at.give) + floorOf(at.give, orders) - (I.initial.floors[at.give] || 0), want: at.giveN });
-		else if (land && G[at.give] && G[at.give].cap !== null && !fromPile) cut.push({ ...base, why: 'market', good: at.give, want: at.giveN, listed: G[at.give].cap, held: land ? 0 : 0 });
+		else if (shore && G[at.give] && G[at.give].cap !== null && !fromPile) cut.push({ ...base, why: 'market', good: at.give, want: at.giveN, listed: G[at.give].cap - (G[at.give].own || 0), held: land.get(at.give) || 0 });
 		// A floor that keeps every one held: the run never sails to the
 		// island, so the simulator logs no visit to say so (ccjmne, #18).
-		else if (!land && floorKeeps(at.give)) cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: floorOf(at.give, orders), owned: heldAll(at.give) + floorOf(at.give, orders) - I.initial.floors[at.give], want: at.giveN });
+		else if (!shore && floorKeeps(at.give)) cut.push({ ...base, why: 'floor', good: at.give, level: levelOf(at.give), floor: floorOf(at.give, orders), owned: heldAll(at.give) + floorOf(at.give, orders) - I.initial.floors[at.give], want: at.giveN });
 		else cut.push({ ...base, why: 'nothing' });
 	});
 
 	// What was bought ashore, or taken from the sailor's pile of it.
 	const start = r.log.find(e => e.kind === 'start') || { bought: {}, loaded: {} };
-	const boughtRows = fromPile ? [] : Object.entries(start.bought || {}).map(([item, n]) => {
+	const ownOf = item => (fromPile ? Infinity : (G[item] && G[item].own) || 0);
+	const boughtRows = Object.entries(start.bought || {}).map(([item, n]) => [item, n - Math.min(n, ownOf(item))]).filter(([, n]) => n > 1e-9).map(([item, n]) => {
 		const p = prices[item] || { each: 0, how: 'unpriced' };
 		// `store`: of those, left in the harbour's storage for a later trip
 		// (common.js loadLate), loaded at the call home before its island.
 		const kept = (start.stored || {})[item] || 0;
 		return { item, n, each: p.each, how: p.how, total: Math.ceil(n) * p.each, stock: Number.isFinite(p.stock) ? p.stock : null, ...(kept > 0 ? { store: kept } : {}) };
 	});
-	const takenRows = fromPile ? Object.entries(start.bought || {}).map(([item, n]) => ({ item, n, left: Math.max(0, (land.get(item) || 0) - n) })) : [];
+	const takenRows = Object.entries(start.bought || {}).map(([item, n]) => ({ item, n: Math.min(n, ownOf(item)) })).filter(t => t.n > 1e-9).map(t => ({ ...t, left: Math.max(0, (land.get(t.item) || 0) - t.n) }));
 	const kept = Object.entries(r.hold).filter(([item, n]) => n > 1e-9 && levelOf(item) !== null)
 		.map(([item, n]) => ({ item, n, each: sellOf(item), total: n * sellOf(item), stock: Math.min(n, I.initial.floors[item] || 0) }))
 		.sort((a, b) => b.total - a.total || a.item.localeCompare(b.item));

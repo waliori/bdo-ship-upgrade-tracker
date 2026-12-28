@@ -5,7 +5,7 @@ import { esc, F, FC, FD } from '../fmt.js';
 import { T, said, gameName } from '../i18n.js';
 import * as store from '../state.js';
 import { img } from '../ui-bits.js';
-import { barterProfile, snapshot } from '../ui-state.js';
+import { barterProfile, snapshot, rows } from '../ui-state.js';
 import { shownHold, shownSlots, aboardWhat, rationDrain } from '../ship.js';
 import { npcById, ports, isleOf, isleShort } from '../barter_npcs.js';
 import { fmtRange, fmtDistance } from '../sailing.js';
@@ -22,7 +22,7 @@ import { fromPort, layCal, sailLag, spendUsed, continueHTML, keepRoute, boardPai
 import { narrow, lvTag, stepNow } from './cockpit.js';
 import { aboardStock, everythingHeld, floorsShut, cashFloorNow, dockStock } from './hold.js';
 import { heldOf } from './material.js';
-import { packedNow, sparesOf, packingOf, packingLT, packingSlots, packingCount, tripsOf, stagedRun, tripsHTML, leaveHomeHTML, packingHTML, afterShelfHTML } from './packing.js';
+import { packedNow, boughtHere, sparesOf, packingOf, packingLT, packingSlots, packingCount, tripsOf, stagedRun, tripsHTML, leaveHomeHTML, packingHTML, afterShelfHTML } from './packing.js';
 import { chartButton, parleyGuessed, parleyOf, stashAt, ordersNow, levelFull, payRangeHTML, perUnitText, perHourText, stockGains, aheadHTML, goalLine, sellsNothing, ladderHTML, howLine, howHTML, parleyLine, parleyHTML, marketDead, chainRow, soloRun } from './plan.js';
 import { docks, bagNow, stashes, withWaits, withRations, rationsLine, legsOf, questPlan, questLayer, questsLine, questsPanels, n1, TIER, ledgerOf, runTime, routeEditBar, castOffRow, stopRows, cutsHTML } from './route.js';
 import { sailing, planSeen, castOffCaps, castOffLand, digest } from './sail.js';
@@ -114,7 +114,11 @@ export function silverParts(me, b) {
 	// The shore goods the sailor keeps, wherever they are. A land chain
 	// is only on offer when the pile covers its first rung, if the
 	// orders take the shore goods from the pile rather than buying.
+	// Taken before anything is bought, less what the ship in the plan still
+	// takes of it, and less what the packing bought for this very run: bought
+	// is not found in the pile.
 	const land = landHeld(store.getAllStock());
+	if (o.landFrom === 'buy') for (const [name, n] of land) land.set(name, Math.max(0, n - boughtHere(name) - ((rows[name] || {}).take || 0)));
 	const covered = c => c.from !== 'land' || o.landFrom !== 'stock' || (land.get(c.item) || 0) >= c.rungs[0].giveN;
 	// A run for the stock shapes every chain good by good: where it
 	// starts from what is held, where it stops below what is full, and

@@ -647,7 +647,7 @@ function loadLate(I, plan0) {
 	if (plan.buy && dist('start', home) < 1000) {
 		// Bought at a price: a good off the sailor's own pile stays where the
 		// pile is.
-		for (const g of Object.keys(plan.buy).filter(x => I.goods[x] && I.goods[x].b > 0)) {
+		for (const g of Object.keys(plan.buy).filter(x => I.goods[x] && I.goods[x].b > 0 && !(I.goods[x].own > 0))) {
 			const use = plan.visits.findIndex(v => station.has(v.at) && station.get(v.at).in === g);
 			if (use < 0) continue;
 			let at = -1;
