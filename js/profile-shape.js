@@ -202,6 +202,11 @@ export function readProfile(raw) {
 		}
 		if (Object.keys(picks).length) out.questPicks = picks;
 	}
+	// The good last handed to a quest that takes one (quest id -> item).
+	if (isProfile(raw.questGave)) {
+		const gave = Object.entries(raw.questGave).filter(([id, g]) => id.length <= 40 && typeof g === 'string' && g && g.length <= 120).slice(0, 100);
+		if (gave.length) out.questGave = Object.fromEntries(gave);
+	}
 	if (Array.isArray(raw.questFavs)) {
 		const favs = [...new Set(raw.questFavs.filter(id => typeof id === 'string' && id && id.length <= 40))].slice(0, 100);
 		if (favs.length) out.questFavs = favs;

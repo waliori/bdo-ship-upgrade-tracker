@@ -207,9 +207,10 @@ function normalise(input) {
 	const s = emptyState();
 	if (!input) return s;
 	const raw = migrate(input);
-	if (raw.stock && typeof raw.stock === 'object') {
+	const whole = v => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(Number(v) || 0)));
+	if (raw.stock && typeof raw.stock === 'object' && !Array.isArray(raw.stock)) {
 		for (const [item, qty] of Object.entries(raw.stock)) {
-			const n = Math.max(0, Math.floor(Number(qty) || 0));
+			const n = whole(qty);
 			if (n > 0) s.stock[item] = n;
 		}
 	}
@@ -217,7 +218,7 @@ function normalise(input) {
 		s.targets = raw.targets
 			.filter(t => t && typeof t.item === 'string')
 			.map(t => {
-				const qty = Math.max(1, Math.floor(Number(t.qty) || 1));
+				const qty = Math.max(1, whole(t.qty));
 				// How many of it are made already. Always short of the
 				// whole: a build made in full is closed, not kept.
 				const made = Math.min(qty - 1, Math.max(0, Math.floor(Number(t.made) || 0)));
@@ -1692,7 +1693,7 @@ export function adopt(data, label = T('Replaced tracker data'), { keepAbsent = [
 		if (carriesProfile) {
 			const kept = {};
 			for (const k of keepAbsent) if (!(k in data.profile) && k in state.profile) kept[k] = state.profile[k];
-			state.profile = Object.keys(kept).length ? readProfile({ ...incoming.profile, ...kept }) : incoming.profile;
+			state.profile = pruneStash(Object.keys(kept).length ? readProfile({ ...incoming.profile, ...kept }) : incoming.profile, state.stock);
 		}
 		// The profile kept is the old one, and its places were noted
 		// against the old counts: an item no longer owned is no longer
@@ -1711,16 +1712,17 @@ function pruneStash(profile, stock) {
 	let changed = false;
 	for (const [item, places] of Object.entries(profile.stash)) {
 		const total = stock[item] || 0;
-		if (total <= 0) {
-			changed = true;
-			continue;
-		}
 		let over = Object.values(places).reduce((a, b) => a + b, 0) - total;
+		// First, so an empty note (a place at 0, left as the last unit
+		// went) is not dropped: that made the save read back differ from
+		// the one just pushed, and one device was asked which of its two
+		// copies to keep (2026-12-28).
 		if (over <= 0) {
 			stash[item] = places;
 			continue;
 		}
 		changed = true;
+		if (total <= 0) continue;
 		const next = { ...places };
 		for (const [town] of Object.entries(next).sort((a, b) => b[1] - a[1])) {
 			if (over <= 0) break;

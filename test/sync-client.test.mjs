@@ -226,3 +226,33 @@ test('an account deleted elsewhere is said at the first pull, not retried as a s
 	await sleep(3500);
 	assert.equal(seen.length, n, 'and nothing more is asked of the server');
 });
+
+test('a device nobody touched takes the newer copy without a question, its own pace diary or not', async () => {
+	store.adopt({ stock: { Steel: 9 }, targets: [], strategy: {}, profile: {} }, 'reset');
+	store.setSetting('sync.rev', 3);
+	store.setSetting('sync.revWho', USER.id);
+	let row = { rev: 3, data: { stock: { Steel: 9 }, targets: [], strategy: {} } };
+	const first = await signIn(() => json(200, row), 'agreed-1');
+	await sleep(20);
+	assert.equal(first.asked.length, 0);
+	// The app notes the day by itself; another device saves; this one is opened again.
+	store.setProfileQuiet('progress', { t1: { '2026-12-28': 40 } });
+	row = { rev: 4, device: 'phone', data: { stock: { Steel: 50 }, targets: [], strategy: {} } };
+	const again = await signIn(() => json(200, row), 'agreed-2');
+	assert.equal(again.asked.length, 0, 'nothing was edited here');
+	assert.equal(store.getStock('Steel'), 50);
+	// Edited here as well: now there is a choice to make.
+	store.setStock('Steel', 51);
+	row = { rev: 9, device: 'phone', data: { stock: { Steel: 60 }, targets: [], strategy: {} } };
+	const both = await signIn(() => json(200, row), 'agreed-3');
+	assert.equal(both.asked.length, 1);
+	assert.equal(store.getStock('Steel'), 51, 'untouched until it is answered');
+});
+
+test('the same save with its keys in another order is the same save', async () => {
+	store.adopt({ stock: { Steel: 9 }, targets: [{ id: 'a', item: 'Steel', qty: 3, made: 1, active: true, note: '' }], strategy: {}, profile: {} }, 'reset');
+	store.setSetting('sync.rev', 1);
+	store.setSetting('sync.revWho', 'someone else');
+	const { asked } = await signIn(() => json(200, { rev: 2, data: { strategy: {}, stock: { Steel: 9 }, targets: [{ id: 'a', item: 'Steel', qty: 3, active: true, note: '', made: 1 }] } }), 'order');
+	assert.equal(asked.length, 0);
+});

@@ -22,6 +22,13 @@ export function doneNow(q, done = store.getProfile('questsDone', {}) || {}) {
 	return done[q.id] === periodKey(cadenceOf(q));
 }
 
+/** A list with one quest of each one-a-day set: the first of it, or none
+ *  where the set's day is spent already (`isDone`). */
+export function oneEach(list, isDone = () => false, all = list) {
+	const taken = new Set(all.filter(q => q.group && isDone(q)).map(q => q.group));
+	return list.filter(q => !q.group || (!taken.has(q.group) && taken.add(q.group)));
+}
+
 /**
  * The repeatable quests still to do, with each one-a-day group down to
  * the single member worth doing.

@@ -20,6 +20,8 @@ import { loading, whileLoading } from './loading.js';
 
 const REV_KEY = 'sync.rev';
 const DEVICE_KEY = 'sync.device';
+// What this browser and the server last agreed on, as a fingerprint.
+const AGREED_KEY = 'sync.agreed';
 const REV_WHO_KEY = 'sync.revWho';
 // The account this browser was signed in to, until it signed out on
 // purpose: a session that lapses instead is said, not gone quiet.
@@ -122,11 +124,45 @@ const rev = () => Number(store.getSetting(REV_KEY, 0)) || 0;
 // The revision is noted with the account it belongs to, so a revision
 // learned under one account is never taken as agreement with another's
 // save of the same number.
-const setRev = value => {
+// `text` is the save both sides hold at that revision, where they do.
+const setRev = (value, text = null) => {
 	store.setSetting(REV_KEY, value);
 	store.setSetting(REV_WHO_KEY, account ? account.id : null);
+	store.setSetting(AGREED_KEY, text === null ? null : print(text));
 };
 const revIsMine = () => Boolean(account) && store.getSetting(REV_WHO_KEY, null) === account.id;
+
+/** A save compared by what it holds: the order its keys were written in
+ *  is not a difference (a build's `made` moves on a reload). */
+const canon = data => JSON.stringify(data, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+	? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v));
+const same = (data, text) => canon(data) === canon(JSON.parse(text));
+
+/** A save's fingerprint (cyrb53). The pace diary is left out: the app
+ *  writes it by itself each day, and that is nobody's edit. */
+function print(text) {
+	const data = JSON.parse(text);
+	if (data.profile) {
+		delete data.profile.progress;
+		if (!Object.keys(data.profile).length) delete data.profile;
+	}
+	const s = canon(data);
+	let a = 0xdeadbeef, b = 0x41c6ce57;
+	for (let i = 0; i < s.length; i++) {
+		const c = s.charCodeAt(i);
+		a = Math.imul(a ^ c, 2654435761);
+		b = Math.imul(b ^ c, 1597334677);
+	}
+	a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+	b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+	return `${s.length}.${4294967296 * (2097151 & b) + (a >>> 0)}`;
+}
+
+/** Nothing edited here since the server and this browser last agreed:
+ *  the newer copy can be taken without asking. It was asked of a device
+ *  nobody had touched, and "Keep what is here" sent the stale copy over
+ *  the newer one (2026-12-28). */
+const untouched = () => revIsMine() && store.getSetting(AGREED_KEY, null) === print(localText());
 
 /** A name for this browser, so the other one can say where a save came
  *  from. Guessed from the user agent and never sent anywhere else. */
@@ -330,11 +366,10 @@ async function firstPull() {
 		return take(remote, T('Loaded your saved inventory'));
 	}
 
-	const remoteText = JSON.stringify(remote.data);
-	if (remoteText === localText()) {
+	if (same(remote.data, localText())) {
 		// Already the same on both sides -- adopt the revision and go quiet.
-		setRev(remote.rev);
 		lastPushed = localText();
+		setRev(remote.rev, lastPushed);
 		return say('idle');
 	}
 
@@ -345,14 +380,16 @@ async function firstPull() {
 	// which threw those edits away.
 	if (remote.rev === rev() && rev() > 0 && revIsMine()) return push(true);
 
+	if (remote.rev > rev() && untouched()) return take(remote, T('Updated from {device}', { device: remote.device ? said(remote.device) : T('another device') }));
+
 	askWhichCopy(remote, T('You have an inventory here and another one saved.'));
 }
 
 /** Replace what is here with what the server has. */
 function take(remote, message) {
 	store.adopt(remote.data, T('Took the saved inventory'));
-	setRev(remote.rev);
 	lastPushed = localText();
+	setRev(remote.rev, lastPushed);
 	say('idle');
 	if (hooks.toast) hooks.toast(message, true);
 	if (hooks.rerender) hooks.rerender();
@@ -386,7 +423,7 @@ async function push(force = false) {
 		});
 
 		if (res.ok) {
-			setRev(res.body.rev);
+			setRev(res.body.rev, text);
 			lastPushed = text;
 			failures = 0;
 			landed();
@@ -423,8 +460,8 @@ async function push(force = false) {
 			// that tab saved, which is byte for byte what was sent. Two
 			// identical copies are not a choice to put to anyone: adopt
 			// the revision and go quiet.
-			if (JSON.stringify(res.body.data) === text) {
-				setRev(res.body.rev);
+			if (same(res.body.data, text)) {
+				setRev(res.body.rev, text);
 				lastPushed = text;
 				return say('idle');
 			}
@@ -496,8 +533,8 @@ async function pull() {
 
 	// The stored save has moved on. If nothing has changed here since our
 	// last push, taking it is safe and silent.
-	if (localText() === lastPushed) {
-		return take(remote, T('Updated from {device}', { device: remote.device || T('another device') }));
+	if (localText() === lastPushed || untouched()) {
+		return take(remote, T('Updated from {device}', { device: remote.device ? said(remote.device) : T('another device') }));
 	}
 	askWhichCopy(remote, T('Another device saved while you were working.'));
 }
@@ -536,9 +573,9 @@ function askWhichCopy(remote, headline) {
 	// The same save on both sides is no choice to put to anyone -- a
 	// pull after this page's own keepalive push came back at a newer
 	// revision with what is here, and asked (2026-12-27).
-	if (remote.data && JSON.stringify(remote.data) === localText()) {
-		setRev(remote.rev);
+	if (remote.data && same(remote.data, localText())) {
 		lastPushed = localText();
+		setRev(remote.rev, lastPushed);
 		return say('idle');
 	}
 	resolving = true;
@@ -693,7 +730,8 @@ function confirmDelete() {
 		</div>
 	`);
 	host.querySelector('[data-yes]').addEventListener('click', async () => {
-		const res = await whileLoading(api('DELETE', '/api/account'), T('Deleting your saved data…'), { by: host.querySelector('[data-yes]') });
+		// Out of reach, the request throws: said like any other refusal.
+		const res = await whileLoading(api('DELETE', '/api/account'), T('Deleting your saved data…'), { by: host.querySelector('[data-yes]') }).catch(() => ({ ok: false }));
 		hooks.closeDialog();
 		if (!res.ok) return hooks.toast && hooks.toast(T('That could not be deleted.'));
 		account = null;

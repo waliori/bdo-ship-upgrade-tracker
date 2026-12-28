@@ -28,7 +28,7 @@ import { esc, F, parseAmount } from './fmt.js';
 import * as store from './state.js';
 import { useGame } from './barter-layouts.js';
 import { initSync, openAccount, feature, me, fetchLink, canKeepLink, repaintMasthead } from './sync.js';
-import { maxCraftable, craftDelta, enhanceStep, parseEnhanced, enhancedName } from './planner.js';
+import { maxCraftable, craftDelta, enhanceStep, parseEnhanced, enhancedName, yieldOf } from './planner.js';
 import {
 	view, selected, recipes, barterData, snapshot, query,
 	setView, setQuery, setPlanFilter, setInvFilter, setInvKind, setSelected, setBarterData, setCombos, setMatBoards,
@@ -1526,6 +1526,7 @@ function wire() {
 					? el.closest('.craft-actions').querySelector('.craft-n')
 					: null;
 				const asked = field ? parseAmount(field.value) : Number(el.dataset.times);
+				if (field && !(asked > 0)) return field.focus();
 				const want = Math.max(1, asked || 1);
 				const times = Math.min(want, maxCraftable(item, craftStock(item), recipes));
 				if (times < 1) return toast(T('Not enough materials for that'));
@@ -1534,7 +1535,9 @@ function wire() {
 				// Black Stone Powder per batch -- recording it that way has
 				// to spend the powder too, or the powder count drifts.
 				const mass = el.closest('.craft-card')?.querySelector('[data-mass-process]');
-				let label = T('Crafted {n} × {item}', { n: times, item });
+				// Said and counted in units: a craft of plywood makes ten.
+				const units = times * yieldOf(item);
+				let label = T('Crafted {n} × {item}', { n: units, item });
 				if (mass && mass.checked && massProcess[item]) {
 					const { extra, batch } = massProcess[item];
 					const powder = Math.ceil(times / batch);
@@ -1542,12 +1545,12 @@ function wire() {
 						return toast(T('Mass Process wants {n} {item} for that batch — you hold {held}', { n: F(powder), item: gameName(extra), held: F(store.getStock(extra)) }));
 					}
 					delta[extra] = (delta[extra] || 0) - powder;
-					label = T('Mass Processed {n} × {item}', { n: times, item });
+					label = T('Mass Processed {n} × {item}', { n: units, item });
 				}
 				// Counted for the career, in the same change as the craft.
-				store.applyDelta(delta, 'craft', label, { tally: store.tallied({ made: { [item]: times } }) });
+				store.applyDelta(delta, 'craft', label, { tally: store.tallied({ made: { [item]: units } }) });
 				// A build's own item made: the toast asks if the build is done.
-				if (!askMade(item, times, label)) toast(`${label}`, true);
+				if (!askMade(item, units, label)) toast(`${label}`, true);
 				return;
 			}
 			case 'build-made': {
