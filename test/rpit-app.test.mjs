@@ -17,6 +17,7 @@ import { boardData } from '../js/barter-board.js';
 import { PLAIN_ORDERS } from '../js/barter-orders.js';
 import { useGame } from '../js/barter-layouts.js';
 import { solveRun, askOf, newPropose } from '../js/barter-solve.js';
+import { trimLoads, robustEval } from '../js/rpit/common.js';
 
 const barterData = JSON.parse(await readFile(new URL('../js/all_barter.json', import.meta.url), 'utf8'));
 const combos = useGame(await import('../js/barter_game.js')).combos;
@@ -424,4 +425,22 @@ test('a bag never costs a day its earnings', () => {
 		const without = newPropose(o, chosen).best, withBag = newPropose({ ...o, bag: { free: 6900, slots: 42 } }, chosen).best;
 		assert.ok(withBag.value >= without.value * 0.998, `${way}: ${withBag.value} < ${without.value}`);
 	}
+});
+
+test('climbs the Parley does not pay for: no island is sailed to for nothing, nothing bought or loaded for one (2026-12-28)', () => {
+	// The plan of a full bar, trimmed for a bar that pays for a few trades.
+	const long = solveRun(base).laid, buys = { ...long.plan, buy: { ...(long.plan.buy || {}) } };
+	for (const bar of [15000, 60000, 240000]) {
+		const I = { ...long.instance, budgets: { P: bar, H: null } };
+		const plan = trimLoads(I, buys), was = robustEval(I, buys).run, run = robustEval(I, plan).run;
+		const idle = r => r.log.filter(e => e.kind === 'station' && !(e.a > 0)).length;
+		assert.ok(idle(was) > 0, 'the case is one');
+		assert.equal(idle(run), 0, `Parley ${bar}`);
+		assert.equal(run.trades, was.trades, 'and the trades are the same');
+		assert.ok(run.T < was.T, 'in less time');
+		const takes = new Set(plan.visits.map(v => (I.stations.find(s => s.id === v.at) || {}).in));
+		for (const g of Object.keys(plan.load || {})) assert.ok(takes.has(g), `${g} loaded for no island`);
+	}
+	const run = solveRun({ ...base, parley: { ...base.parley, bar: 60000 } });
+	assert.ok(run.cut.some(c => c.why === 'parley'), 'the climbs left out say it was the Parley');
 });

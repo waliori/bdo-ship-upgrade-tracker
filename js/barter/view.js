@@ -81,7 +81,7 @@ export function restore() {
 		if (s.planDone && s.planDone.day === barterKey() && Array.isArray(s.planDone.ids)) V.planDone = { day: s.planDone.day, board: typeof s.planDone.board === 'string' ? s.planDone.board : '', ids: s.planDone.ids.filter(x => typeof x === 'string').slice(0, 8) };
 		V.ownWay = s.ownWay === true;
 		if (Array.isArray(s.packed)) V.packed = new Set(s.packed.filter(k => typeof k === 'string' && k.startsWith('g|')));
-		if (s.packLog) V.packLog = cleanApplied(s.packLog);
+		if (s.packLog) V.packLog = { ...cleanApplied(s.packLog), of: String(s.packLog.of || ''), mat: String(s.packLog.mat || '') };
 		if (s.routeEdit && typeof s.routeEdit.key === 'string') V.routeEdit = { key: s.routeEdit.key, skip: Array.isArray(s.routeEdit.skip) ? s.routeEdit.skip.map(Number).filter(Number.isFinite).slice(0, 40) : [], nudge: Object.fromEntries(Object.entries(s.routeEdit.nudge || {}).map(([k, v]) => [k, Math.max(-20, Math.min(20, Math.round(Number(v) || 0)))]).filter(([, v]) => v).slice(0, 40)), trips: Array.isArray(s.routeEdit.trips) ? s.routeEdit.trips.filter(x => typeof x === 'string').slice(0, 12) : [] };
 		// The orders start shut on every visit: they are set once and
 		// forgotten, and a page that opens on all ten of them is a page a

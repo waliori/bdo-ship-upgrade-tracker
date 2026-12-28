@@ -1353,6 +1353,12 @@ export function putAway(town, from = CARRIED) {
 	return { n, kinds };
 }
 
+/** Where the units of a good lie, '' for the ones no place claims. */
+function placesOf(item) {
+	const places = { ...((state.profile.stash || {})[item] || {}) };
+	places[''] = Math.max(0, getStock(item) - Object.values(places).reduce((a, b) => a + b, 0));
+	return places;
+}
 /**
  * A trip sailed as one change: stock deltas -- goods handed over and
  * received, the [Level 7]s sold and the silver they paid -- goods put
@@ -1402,12 +1408,29 @@ export function applyTrip({ delta = {}, moves = [], profile = null, label = T('S
 				const there = short.of(item) ? stockAt(item, '') + stockAt(item, ABOARD) : getStock(item), off = Math.max(0, -Math.floor(d) - there);
 				if (off > 0) { short.delta[item] = -off; d = Math.floor(d) + off; }
 			}
-			if (Math.floor(d)) writeStock(item, getStock(item) + Math.floor(d), (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false);
+			if (!Math.floor(d)) continue;
+			const place = (typeof at === 'function' ? at(item, d) : d < 0 ? at : false) || false;
+			const was = short && d < 0 && place ? placesOf(item) : null;
+			writeStock(item, getStock(item) + Math.floor(d), place);
+			// What the hold did not have came off a storage or the bag: owed
+			// back to it, by name. Not noted, the same goods given back later
+			// all landed in the hold (2026-12-28).
+			if (was) {
+				const now = placesOf(item), hold = short.hold(item);
+				for (const [p, q] of Object.entries(was)) if (p !== place && p !== hold && q > (now[p] || 0)) short.moves.push({ item, from: hold, to: p, n: q - (now[p] || 0) });
+			}
 		}
 		// The rest after the counts, in the trip's order: goods received
 		// are dropped or bagged, and a load short of goods put there
 		// earlier on the way is made now.
-		const rest = shift([...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i));
+		let rest = [...all.filter(m => !early(m)), ...late].sort((a, b) => a.i - b.i);
+		// Again while it moves something: one move may bring what another takes.
+		for (let n = Infinity; rest.length;) {
+			rest = shift(rest);
+			const left = rest.reduce((a, m) => a + m.n, 0);
+			if (left >= n) break;
+			n = left;
+		}
 		if (short) for (const m of rest) short.moves.push({ item: m.item, from: m.from, to: m.to, n: m.n });
 		const fields = typeof profile === 'function' ? profile() : profile;
 		state.profile = readProfile({ ...state.profile, ...(fields || {}) });

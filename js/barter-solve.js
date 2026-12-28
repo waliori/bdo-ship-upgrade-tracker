@@ -619,7 +619,7 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 			const W = q.log[0].W || 0;
 			return { ...x, W, why: I.vehicle.Wfree - W < at.giveN * weightOf(at.give) ? 'weight' : 'slots' };
 		};
-		const e = why.get(String(at.npcId)) || probe();
+		const e = why.get(String(at.npcId)) || (plan.tried || {})[String(at.npcId)] || probe();
 		const base = { chain: i, npc: at.npc, npcId: at.npcId, give: at.give, item: c.item, done, of: c.rungs.length, top };
 		const land = levelOf(at.give) === null;
 		if (e && e.why === 'weight') cut.push({ ...base, why: 'hold', need: Math.max(0, Math.round(at.recvMax * weightOf(at.item) - at.giveN * weightOf(at.give))), free: Math.max(0, Math.round((I.rules.pace === 'full' ? I.vehicle.Wdeal : I.vehicle.Wfree) - (e.W || 0))) });
@@ -655,7 +655,7 @@ export function runOf(I, plan, { chosen, rowOf, stashes, parley, prices = {}, or
 		order, lots, stops, sold, kept, stashed,
 		loaded: Object.entries(start.loaded || {}).map(([item, n]) => ({ item, n })),
 		// The bag as chainRun reports it: what goes into it before casting off.
-		bagLoaded: Object.entries(start.bagged || {}).map(([item, n]) => ({ item, n })), bagFromHold: Object.entries(start.parked || {}).map(([item, n]) => ({ item, n })), bagShort: false,
+		bagLoaded: Object.entries(start.bagged || {}).map(([item, n]) => ({ item, n })), bagFromHold: r.trades ? Object.entries(start.parked || {}).map(([item, n]) => ({ item, n })) : [], bagShort: false,
 		bag: I.vehicle.bag ? { free: I.vehicle.bag.free, slots: Number.isFinite(I.vehicle.bag.slots) ? I.vehicle.bag.slots : null } : null,
 		// The bag at its fullest, and, set up and never used, said so -- as
 		// chainRun says it (parts.js), not left to look forgotten.

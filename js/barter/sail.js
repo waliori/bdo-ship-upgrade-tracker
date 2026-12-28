@@ -435,7 +435,7 @@ function shortOn(plan, on) {
 	const is = (s, k) => ticked(on.done, s, k, plan.stops);
 	const lastAt = plan.stops.reduce((m, s, k) => (is(s, k) ? k : m), -1);
 	const owing = new Set(plan.stops.filter((s, k) => k < lastAt && s.npcId && s.times > 0 && !is(s, k) && !(on.skipped || []).includes(stopKey(s, k, plan.stops))).map(s => sevenOf(s, on)));
-	return { of: item => owing.has(item), delta: {}, moves: [] };
+	return { of: item => owing.has(item), hold: item => (levelOf(item) !== null ? '' : store.ABOARD), delta: {}, moves: [] };
 }
 const sameHold = (a, b) => holdEmpty(holdDiff({ delta: a.delta, moves: a.moves }, b));
 export function syncHold() {
@@ -467,7 +467,7 @@ export function syncHold() {
 	V.writing = true;
 	try {
 		store.applyTrip({ delta: step.delta, moves: step.moves, at: intoHold, label, short, profile: () => {
-			const left = { delta: short.delta, moves: short.moves };
+			const left = { delta: short.delta, moves: netMoves(short.moves) };
 			on.left = holdEmpty(left) ? null : left;
 			on.applied = on.left ? mergeApplied(want, holdDiff(NO_HOLD, left)) : want;
 			return { views: { ...(store.getProfile('views', {}) || {}), [VIEW_NS]: viewNow() } };
@@ -727,6 +727,10 @@ function hydrate(list) {
 	return (list || []).map(x => { const q = quests.find(y => y.id === x.id); return q ? { q, step: { what: x.what, who: x.who } } : null; }).filter(Boolean);
 }
 
+/** Whether the plan on screen can be cast off: laid in full, and something
+ *  to do on the way -- climbs ticked that trade nothing leave only the call
+ *  home (2026-12-28). */
+export const canCastOff = () => !!(V.shownPlan && !V.shownPlan.rough && (V.shownPlan.stops || []).some(s => s.npcId || s.quest || (s.quests || []).length));
 /** The run being sailed, as a plan the recorder and the sheet can read. */
 export function planOfSail(on) {
 	if (!on || !Array.isArray(on.stops) || !on.stops.length || !on.stops.some(s => s.npcId && s.give)) return null;

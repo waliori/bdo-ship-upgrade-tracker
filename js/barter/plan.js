@@ -30,7 +30,7 @@ import { materialParts } from './material.js';
 import { packingCount } from './packing.js';
 import { silverParts } from './parts.js';
 import { STASHES, STORE_NAMES, bagSet, stashes, n1, TIER, runTime, chartData, chartFragmentOf } from './route.js';
-import { sailing } from './sail.js';
+import { sailing, canCastOff } from './sail.js';
 import { VOUCHER, persist } from './view.js';
 import { redrawSoon } from './search.js';
 
@@ -78,7 +78,7 @@ export function planSheetHTML(chartIds) {
 		(n => (n ? `${ico('bread')} ${n === 1 ? T('{n} call for supplies', { n }) : T('{n} calls for supplies', { n })}` : ''))(plan.stops.filter(x => x.refill).length)].filter(Boolean).join(' · ');
 	// Not on a quick laying: the full one is seconds away (lay.js).
 	const rough = !!(V.shownPlan && V.shownPlan.rough);
-	const ready = !rough && !!(V.shownPlan && V.shownPlan.stops && V.shownPlan.stops.length);
+	const ready = canCastOff();
 	return `<div class="map-run-head">
 		<div class="map-run-title"><b>${T('The run · planned')}</b><span>${figs}</span></div>
 	</div>

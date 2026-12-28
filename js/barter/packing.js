@@ -19,6 +19,8 @@ import { lvTag } from './cockpit.js';
 import { aboardStock, unloadTo, holdSlotsNow } from './hold.js';
 import { n1, TIER } from './route.js';
 import { sailing, moveKey, mergeApplied } from './sail.js';
+import { boardSig } from './board.js';
+import { matSig } from './material.js';
 import { coinsOf, coinRange } from './short.js';
 import { persist } from './view.js';
 import { lvChips } from '../lv-chips.js';
@@ -203,6 +205,11 @@ export function unloadMoves(item, to, n = Infinity) {
 	}
 	return moves;
 }
+/** What the wharf step wrote for the board on the table. Packing done for
+ *  a board since refreshed is not this run's: Abandon put back goods
+ *  bought days before, for another list (2026-12-28). */
+export const packLogNow = () => (V.packLog.of === boardSig() && (!V.packLog.mat || V.packLog.mat === matSig()) ? V.packLog : { delta: {}, moves: [] });
+
 export function packApply(asked, want, from) {
 	const delta = {}, moves = [], rows = [];
 	// A tick that loads is held to the hold's free slots, as the game
@@ -250,7 +257,10 @@ export function packApply(asked, want, from) {
 	// Kept, net, for Abandon to put back: the run's own log once it is
 	// cast off, the wharf step's until then.
 	if (on) on.packLog = mergeApplied(on.packLog, { delta, moves });
-	else V.packLog = mergeApplied(V.packLog, { delta, moves });
+	else {
+		const was = packLogNow();
+		V.packLog = { ...mergeApplied(was, { delta, moves }), of: boardSig(), mat: was.mat || (V.goal === 'material' ? matSig() : '') };
+	}
 	persist();
 	const n = rows.length;
 	const sold = new Set(rows.filter(x => want && String(x.key).startsWith('s|')).map(x => x.item));

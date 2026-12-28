@@ -516,7 +516,56 @@ function finished(I, stationVisits, mu, { calls, must }) {
  * enough: an island may not be left with none while another makes more.
  */
 export function trimLoads(I, plan0) {
-	return loadLate(I, trimmed(I, plan0));
+	return boughtOnly(I, loadLate(I, trimmed(I, dealtOnly(I, plan0))));
+}
+/**
+ * The islands the run sails to and deals nothing at, left out: more climbs
+ * ticked than the Parley pays for kept every island of them on the way, up
+ * to thirteen, their legs in the run's hours (2026-12-28). What stopped each
+ * is kept in `tried`, for the run to say why the climb is cut.
+ */
+function dealtOnly(I, plan) {
+	const e = robustEval(I, plan), { station } = indexOf(I);
+	const none = e.run.log.filter(x => x.kind === 'station' && !(x.a > 0));
+	if (!none.length) return plan;
+	const out = new Set(none.map(x => x.at));
+	// Nor what was taken aboard for them alone, which was sold off a storage
+	// for want of an island to take it.
+	const kept = plan.visits.filter(v => !out.has(v.at)), takes = new Set(kept.filter(v => station.has(v.at)).map(v => station.get(v.at).in));
+	const theirs = new Set([...out].map(id => station.get(id).in).filter(g => !takes.has(g)));
+	const strip = h => { const c = { ...h }; for (const k of ['buy', 'load', 'bag', 'store', 'fromBag']) if (h[k]) c[k] = Object.fromEntries(Object.entries(h[k]).filter(([g]) => !theirs.has(g))); return c; };
+	// Two calls at one wharf with no island left between them are one.
+	const visits = [];
+	for (const v of kept.map(strip)) {
+		const last = visits[visits.length - 1];
+		if (last && last.at === v.at && !station.has(v.at)) {
+			for (const k of ['load', 'fromBag']) if (v[k]) { last[k] = { ...(last[k] || {}) }; for (const [g, n] of Object.entries(v[k])) last[k][g] = (last[k][g] || 0) + n; }
+		} else visits.push(v);
+	}
+	const less = { ...strip(plan), visits, tried: { ...(plan.tried || {}), ...Object.fromEntries(none.map(x => [x.at, { why: x.why, W: x.W, slotsUsed: x.slotsUsed }])) } };
+	const was = robustEval(I, less);
+	const sold = e.run.log.reduce((a, x) => a + Object.entries(x.sold || {}).reduce((m, [g, n]) => m + (theirs.has(g) ? n * I.goods[g].p : 0), 0), 0);
+	// Judged by what the run brings, not by f: a session's overtime made a few
+	// seconds by a longer leg weigh more than an island sailed to for nothing.
+	return was.R >= e.R - sold - 1e-6 && (was.fill || 0) >= (e.fill || 0) - 1e-6 && was.T <= e.T + 0.05 && was.run.trades >= e.run.trades && was.run.deviations.starved <= e.run.deviations.starved ? less : plan;
+}
+/** No more bought ashore than the islands take of it. */
+function boughtOnly(I, plan) {
+	const e = robustEval(I, plan), used = {};
+	for (const x of e.run.log) if (x.kind === 'station' && x.a > 0) used[x.in] = (used[x.in] || 0) + x.a * x.q;
+	const over = Object.keys(plan.buy || {}).filter(g => plan.buy[g] > (used[g] || 0) + 1e-9);
+	if (!over.length) return plan;
+	const cap = (m, left) => Object.fromEntries(Object.entries(m || {}).map(([g, n]) => {
+		if (!over.includes(g)) return [g, n];
+		const k = Math.min(n, left[g]);
+		left[g] -= k;
+		return [g, k];
+	}).filter(([, n]) => n > 1e-9));
+	const full = () => Object.fromEntries(over.map(g => [g, used[g] || 0]));
+	const loads = full();
+	const less = { ...plan, buy: cap(plan.buy, full()), ...(plan.store ? { store: cap(plan.store, full()) } : {}), visits: plan.visits.map(v => (v.load ? { ...v, load: cap(v.load, loads) } : v)) };
+	const was = robustEval(I, less);
+	return was.f >= e.f - 1e-6 && was.run.trades >= e.run.trades ? less : plan;
 }
 function trimmed(I, plan0) {
 	let best = robustEval(I, plan0);

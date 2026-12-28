@@ -32,10 +32,10 @@ import { castOffFx } from './setsail.js';
 import { aboardStock, unloadTo, held, openSheet, shoreAboard } from './hold.js';
 import { fitAboard, refusedSaid, inHoldAt } from '../hold-room.js';
 import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
-import { packedNow, unloadMoves, packApply, toldOf } from './packing.js';
+import { packedNow, unloadMoves, packApply, packLogNow, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
-import { sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, claimOn, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
+import { canCastOff, cleanApplied, sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, claimOn, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
 import { proposeAsync, redrawSoon } from './search.js';
 import { studyOf, noteLaid } from './study.js';
 import { setStep, restore, persist, persistNamed, flushView } from './view.js';
@@ -466,7 +466,7 @@ export function barterAction(act, el, redraw) {
 			return true;
 		}
 		case 'barter-sail': {
-			if (!V.shownPlan || V.shownPlan.rough) return false;
+			if (!canCastOff()) return false;
 			// Another run is still to be recorded: cast off over it, its trades
 			// left no count and no entry. Asked first (2026-12-28).
 			if (stranded()) { askAbandon(redraw); return false; }
@@ -477,7 +477,7 @@ export function barterAction(act, el, redraw) {
 			// the checklist does not ask it again.
 			const rec = sailRecord(V.shownPlan), paid = boardPaid();
 			const known = Object.fromEntries(rec.stops.filter(s => s.npcId && paid[s.npcId] && rangeOf(s).hi > rangeOf(s).lo).map(s => [s.npcId, paid[s.npcId]]));
-			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: V.packLog, told: toldOf(V.shownPlan, fromPort()) };
+			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: cleanApplied(packLogNow()), told: toldOf(V.shownPlan, fromPort()) };
 			// The board it is sailed on, for the record: a board refreshed
 			// before the run is recorded is another board (2026-12-27).
 			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); V.sail.matOf = matSig(); }

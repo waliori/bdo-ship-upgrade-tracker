@@ -170,3 +170,46 @@ test('everything put back takes the rewards of the quests handed in on the way',
 	assert.equal(store.getStock(item), before);
 	assert.ok(!(q.id in (store.getProfile('questsDone', {}) || {})));
 });
+
+test('goods the hold lacked and a storage gave go back to that storage, not into the hold (2026-12-28)', async () => {
+	const { held, tick } = await afloat();
+	store.setStockAt(A, '', 0);
+	store.setStockAt(A, 'Velia', 3);
+	store.setStockAt(A, 'Iliya Island', 2);
+	tick(0);
+	const ashore = () => ['Velia', 'Iliya Island'].map(t => store.stockAt(A, t));
+	assert.equal(ashore()[0] + ashore()[1], 3, 'two handed over, off the storages');
+	tick(0);
+	assert.deepEqual([held()[0], ...ashore()], [0, 3, 2]);
+	V.sail = null;
+	for (const t of ['Velia', 'Iliya Island']) store.setStockAt(A, t, 0);
+});
+
+test('nothing to do on the way, nothing to cast off for', async () => {
+	const { canCastOff } = await import('../js/barter/sail.js');
+	const home = { wharf: { at: 'Velia', name: 'x' }, dropped: [] };
+	V.shownPlan = { stops: [home] };
+	assert.equal(canCastOff(), false);
+	V.shownPlan = { stops: [{ npcId: 58958, times: 1 }, home] };
+	assert.equal(canCastOff(), true);
+	V.shownPlan = { stops: [{ quest: true, quests: [] }, home] };
+	assert.equal(canCastOff(), true, 'a quest is reason enough');
+	V.shownPlan = { rough: true, stops: [{ npcId: 58958 }] };
+	assert.equal(canCastOff(), false);
+	V.shownPlan = null;
+});
+
+test('goods packed for a board since refreshed are not the next run\'s to put back (2026-12-28)', async () => {
+	const { packApply } = await import('../js/barter/packing.js');
+	const good = '[Level 1] Fertile Soil', from = { id: 1002, name: 'Iliya Island' };
+	V.sail = null; V.goal = 'silver';
+	V.board = { day: barterKey(), answers: [], own: false, fresh: true, freshAt: 1 };
+	V.packLog = { delta: {}, moves: [] };
+	store.setStockAt(good, from.name, 20);
+	packApply([{ key: `l|${good}`, item: good, n: 5 }], true, from);
+	packApply([{ key: `l|${good}`, item: good, n: 2 }], true, from);
+	assert.equal(V.packLog.moves.reduce((a, m) => a + m.n, 0), 7, 'one board, one log');
+	barterAction('barter-board-clear', { dataset: {} }, () => {});
+	packApply([{ key: `l|${good}`, item: good, n: 3 }], true, from);
+	assert.equal(V.packLog.moves.reduce((a, m) => a + m.n, 0), 3, 'only what was packed for this board');
+});
