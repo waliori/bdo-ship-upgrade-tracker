@@ -107,7 +107,6 @@ test('a stop ticked moves the clock to the next stop of the run being sailed, no
 });
 
 test('fewer trades than planned, or an island passed by: the stops ahead trade, bag and sell what there is', async () => {
-	const { V } = await import('../js/barter/state.js');
 	const isle = (npcId, give, item, times, over = {}) => ({ npcId, npc: `n${npcId}`, give, giveN: 1, item, recv: 1, recvMin: 1, recvMax: 1, times, parley: times * 100, chain: 0, ...over });
 	const L5 = '[Level 5] Golden Fish Scale', L6 = '[Level 6] Kamasylvian Sculpture', L7 = '[Level 7] Sausan Military Supply', L4 = '[Level 4] Green Salt Lump';
 	const stops = [
