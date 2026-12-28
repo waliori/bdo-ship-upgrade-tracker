@@ -32,7 +32,7 @@ const opts = { stock: {}, dock, hold, parley, npcById, start: iliya, stashes, pa
 const all = chains(data, {}, dock);
 
 test('the answer carries the request id and what propose() returns', () => {
-	const out = handleRequest({ id: 7, chains: all, opts, ship, timeCap: 0 });
+	const out = handleRequest({ id: 7, chains: all, opts, ship, timeCap: 0, budgetMs: Infinity }); // the clock is the next test's business: a slow machine ran out of the default budget
 	assert.equal(out.id, 7);
 	assert.equal(out.error, undefined);
 	const direct = propose({ chains: all, opts, ship });

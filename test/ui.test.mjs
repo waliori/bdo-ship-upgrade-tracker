@@ -1512,8 +1512,9 @@ test('the water shader is only started when it is switched on', async () => {
 	await wait(800);
 	assert.equal(await page.evaluate(() => !!document.querySelector('canvas')), false, 'a shader nobody asked for is running');
 	await page.click('[data-act="more"]'); await wait(200);
-	await page.click('[data-act="water"]'); await wait(2500);
-	assert.ok(await page.evaluate(() => !!document.querySelector('canvas')), 'switching it on started nothing');
+	await page.click('[data-act="water"]');
+	// However long the module takes to arrive: a fixed wait failed on a busy machine.
+	assert.ok(await page.waitForSelector('canvas', { state: 'attached', timeout: 20000 }).catch(() => null), 'switching it on started nothing');
 	assert.deepEqual(errors, []);
 	await context.close();
 });
