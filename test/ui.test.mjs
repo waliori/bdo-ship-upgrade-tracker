@@ -31,7 +31,9 @@ const app = (await import('../server.js')).default;
 const server = app.listen(0);
 await new Promise(resolve => server.once('listening', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await puppeteer.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// The runners have no graphics card, and from Chrome 159 the software one
+// is only there when asked for: without it the water had no WebGL.
+const browser = await puppeteer.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });
 test.after(async () => { await browser.close(); server.close(); });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
