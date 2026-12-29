@@ -148,7 +148,7 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 			if (k < 0) { skipped.push({ q, step, why: 'short', have, adds: total, left: Math.max(0, q.barters - have - total) }); continue; }
 			from = Math.max(from, k);
 		}
-		wants.push({ q, step, after: from > 0 ? route[from - 1] : null, grounds: m ? route.find(e => e.hunt && e.hunt.key === m.key) || null : null });
+		wants.push({ q, step, after: from > 0 ? route[from] : null, grounds: m ? route.find(e => e.hunt && e.hunt.key === m.key) || null : null });
 	}
 	// A taker shared with a hunt is handed in after the hunt's grounds,
 	// whatever the quest, so the run puts in at Oquilla's Eye once, after
@@ -158,7 +158,7 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 		if (route.some(e => e.fixed && d2(e, w.step) <= near * near)) continue;   // the run passes it anyway
 		for (const h of wants) {
 			if (h === w || !h.grounds || !h.after || d2(h.step, w.step) > near * near) continue;
-			if (!w.after || route.indexOf(h.after) > route.indexOf(w.after)) w.after = h.after;
+			if (route.indexOf(h.after) > Math.max(route.indexOf(w.after), route.indexOf(w.late))) w.late = h.after;
 		}
 	}
 	// Handed in where the run already passes, if it passes late enough;
@@ -166,7 +166,9 @@ export function layQuests(quests, points, { near = 1200, detour = 8000, share = 
 	// is never crowded out by one further off taken in before it.
 	const follows = w => (w.q.after ? route.findIndex(e => e.steps.some(x => x.q.id === w.q.after)) : -1);
 	const place = w => {
-		const from = Math.max(w.after ? route.indexOf(w.after) + 1 : 0, follows(w) + 1);
+		// Its own grounds or count, and the hunt it waits for: that one may
+		// have come off since, its own have not.
+		const from = Math.max(0, route.indexOf(w.after), route.indexOf(w.late), follows(w) + 1);
 		const k = route.findIndex((e, idx) => idx >= from && !e.hunt && d2(e, w.step) <= near * near);
 		if (k >= 0) return { k, cost: 0 };
 		// A stop of its own goes after the entry it must follow -- the

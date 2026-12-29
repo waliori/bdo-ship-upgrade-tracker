@@ -210,7 +210,7 @@ export function holdBarHTML(me, tickedLT = 0, slotsUsed = null) {
 					${prof.vouchers ? `<span class="hold-purse-n"><b>${F(prof.vouchers)}</b><span>${prof.vouchers === 1 ? T('voucher') : T('vouchers')}</span></span>` : ''}
 					<span class="hold-purse-n"><b>${F(V.goal === 'material' ? Math.floor(PARLEY.perMaterialTrade * parleyOf(prof).rate) : parleyOf(prof).perTrade)}</b><span>${V.goal === 'material' ? T('a material trade') : T('a trade')}</span></span>
 				</div>
-				<div class="hold-purse-sub">${esc(prof.level || T('no level set'))} · −${FD(levelDiscount(prof.level) * 100, 2)}%${prof.valuePack ? ` ${T('−10% pack')}` : ''}${prof.crew ? ` ${T('−10% crew')}` : ''}</div>
+				<div class="hold-purse-sub">${prof.level ? `${esc(prof.level)} · −${FD(levelDiscount(prof.level) * 100, 2)}%` : T('no level set')}${prof.valuePack ? ` ${T('−10% pack')}` : ''}${prof.crew ? ` ${T('−10% crew')}` : ''}</div>
 			</section>
 		</div>
 		${clock ? `<div class="hold-bar-timer">${clock}</div>` : ''}

@@ -10,7 +10,7 @@
 
 import { coins } from './sea_coins.js';
 import { falasi } from './falasi_vendor.js';
-import { marketSilver, marketStatus, marketUnlisted } from './market.js';
+import { marketSilver, marketStatus, marketUnlisted, marketStock } from './market.js';
 import { items as vendorItems, bulkExchanges } from './vendor_items.js';
 import { quests, cadenceOf } from './quests.js';
 import { forecast, dailyCapacity } from './barter.js';
@@ -19,6 +19,8 @@ import * as store from './state.js';
 import { snapshot, barterData, barterProfile, oddsIndex, CROW_COIN, SILVER } from './ui-state.js';
 import { groundsFor } from './ui-bits.js';
 import { wayToGet, readGetOrders } from './get-plan.js';
+import { parseEnhanced, expectedAttempts } from './planner.js';
+import { shipStats } from './ship_stats.js';
 
 let memo = null;
 // The barter table and the odds are read late and may be read again: a
@@ -51,7 +53,7 @@ export function theWay() {
 	const done = store.getProfile('questsDone', {}) || {};
 	const orders = getOrders();
 	const key = JSON.stringify([
-		snapshot.missing, store.getStock(CROW_COIN), store.getStock(SILVER), done, profile, orders,
+		snapshot.missing, snapshot.toCraft, store.getStock(CROW_COIN), store.getStock(SILVER), done, profile, orders,
 		marketStatus().at, idOf(barterData), idOf(oddsIndex()), periodKey('daily'), periodKey('weekly')
 	]);
 	if (memo && memo.key === key) return memo.way;
@@ -62,6 +64,7 @@ export function theWay() {
 			silver: falasi,
 			market: marketSilver(),
 			unlisted: marketUnlisted(),
+			listed: marketStock,
 			barter: barterData ? (item, qty) => forecast(item, qty, barterData, { ...profile, odds: oddsIndex() }) : null,
 			quests,
 			grounds: groundsFor,
@@ -71,12 +74,33 @@ export function theWay() {
 		state: {
 			purse: { coins: store.getStock(CROW_COIN), silver: store.getStock(SILVER) },
 			isDone: q => questDoneNow(q, done),
-			capacity: dailyCapacity(profile)
+			capacity: dailyCapacity(profile),
+			after: stillToMake()
 		},
 		orders
 	});
 	memo = { key, way };
 	return way;
+}
+
+/** What is left once everything is gathered: the ships to build, and the
+ *  attempts the parts are expected to take. */
+function stillToMake() {
+	let ships = 0, attempts = 0;
+	for (const [item, n] of Object.entries(snapshot.toCraft)) {
+		const { base, level } = parseEnhanced(item);
+		if (level > 0) attempts += n * expectedAttempts(base, level - 1);
+		else if (shipStats[item]) ships += n;
+	}
+	return { ships, attempts: Math.round(attempts) };
+}
+
+/** The bill the plan really pays, which is not every coin price on the
+ *  list: what the quests and the barter bring is not bought. */
+export function billToGo() {
+	const way = theWay();
+	const lines = Object.keys(snapshot.missing).length;
+	return way && way.coins ? { coins: way.coins.want, silver: way.silver.spend, lines } : { coins: 0, silver: 0, lines };
 }
 
 /** The quests the plan wants run today, still to do: for the Next line. */

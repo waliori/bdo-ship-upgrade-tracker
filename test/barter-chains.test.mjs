@@ -523,7 +523,7 @@ test('a run buys no more of a land good than the Market has listed', () => {
 
 test('a chain that starts on a good nobody is selling does not start, and says it was the Market', () => {
 	const c = chains(data).find(x => x.rungs[0].npc === 'Cazio');
-	const none = chainRun({ chosen: [c], stock: {}, hold, parley, npcById, start: ports[0], stashes, pace: 'fast', prices: { 'Copper Ingot': { each: 900, how: 'market', stock: 0 } }, land: new Map([['Copper Ingot', 300]]) });
+	const none = chainRun({ chosen: [c], stock: {}, hold, parley, npcById, start: ports[0], stashes, pace: 'fast', orders: { ...PLAIN_ORDERS, landFrom: 'market' }, prices: { 'Copper Ingot': { each: 900, how: 'market', stock: 0 } }, land: new Map([['Copper Ingot', 300]]) });
 	assert.deepEqual(none.bought, []);
 	assert.equal(none.silver, 0);
 	assert.equal(none.cut.length, 1);
@@ -537,6 +537,20 @@ test('a chain that starts on a good nobody is selling does not start, and says i
 	const few = chainRun({ chosen: [c], stock: {}, hold, parley, npcById, start: ports[0], stashes, pace: 'fast', prices: { 'Copper Ingot': { each: 900, how: 'market', stock: 3 } } });
 	assert.equal(few.cut[0].why, 'market');
 	assert.equal(few.cut[0].listed, 3);
+});
+
+test('the pile goes first and the Market gives the rest: one run, only what is bought is paid for (ccjmne, 2026-12-28)', () => {
+	const c = chains(data).find(x => x.rungs[0].npc === 'Cazio'), one = c.rungs[0].giveN;
+	const run = (own, stock) => chainRun({ chosen: [c], stock: {}, hold, parley, npcById, start: ports[0], stashes, pace: 'fast', prices: { 'Copper Ingot': { each: 900, how: 'market', stock } }, land: new Map([['Copper Ingot', own]]) });
+	const all = run(0, 1e6), wants = all.bought[0].n;
+	const some = run(one, 1e6);
+	assert.deepEqual([some.taken[0].n, some.bought[0].n], [one, wants - one]);
+	assert.equal(some.cost, (wants - one) * 900);
+	assert.equal(some.trades, all.trades, 'the same run, cheaper');
+	const dry = run(300, 0);
+	assert.deepEqual(dry.bought, [], 'none on the Market: the pile alone starts it');
+	assert.ok(dry.trades > 0 && dry.cost === 0);
+	assert.deepEqual(run(one - 1, 1).cut, [], 'what neither covers alone, the two cover together');
 });
 
 test('a count nobody has holds nothing back: made at home, a gold bar, a Market that did not say', () => {

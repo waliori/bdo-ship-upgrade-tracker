@@ -282,3 +282,16 @@ test('goods held but not paid for by the Parley are not said to be missing', () 
 	assert.equal(plan.trades, 0);
 	assert.equal([...(plan.missing || [])].length, 0);
 });
+
+test('a wanted material is not asked for so as to be handed over for another, and what the Market does not sell is not bought unpriced', () => {
+	const WOOD = 'Island Tree Coated Plywood';
+	const swap = [pick(1, WOOD, { give: SALT, giveN: 50, recv: '50' }), pick(2, SALT, { give: WOOD, giveN: 50, recv: '50' })];
+	const both = materialRun({ picks: swap, wants: { [WOOD]: 100, [SALT]: 97 }, prices: {}, assume: false, hold, start: velia, startWharf: veliaWharf, npcById });
+	assert.deepEqual([...both.missing], [], 'neither is something to get first for the other');
+	// Rock Salt for something else: a price never seen because the Market
+	// never sold one is not a good the shop has without limit.
+	const none = { [SALT]: { each: 0, how: 'unpriced', stock: 0 } };
+	const one = materialRun({ picks: [swap[0]], wants: { [WOOD]: 100 }, prices: none, assume: false, hold, start: velia, startWharf: veliaWharf, npcById });
+	assert.deepEqual(one.bought, []);
+	assert.equal([...one.missing].length, 1, 'said as something to get first');
+});

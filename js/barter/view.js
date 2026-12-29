@@ -72,7 +72,7 @@ export function restore() {
 	V.port = 0; V.routes = { key: '', ids: [] }; V.shape = 'full'; V.routesOther = { key: '', ids: [] }; V.stash = ''; V.setOut = 0; V.sail = null; V.reach = ''; V.minCoins = 0; V.planSec = 'none'; V.planDone = { day: '', board: '', ids: [] }; V.ownWay = false;
 	V.board = { day: '', answers: [], own: false }; V.matBoard = { day: '', answers: [], on: [] };
 	V.questSkip = { day: '', ids: [] }; V.questPull = { day: '', ids: [] }; V.routeEdit = { key: '', skip: [], nudge: {}, trips: [] }; V.advOpen = false; V.packed = new Set(); V.packLog = { delta: {}, moves: [] };
-	if (!s) return;
+	if (!s) { seen = layoutsNow(); return; }
 	try {
 		if (['material', 'stock', 'coin'].includes(s.goal)) V.goal = s.goal;
 		if (s.stock) V.stockGoal = readStock(s.stock);
@@ -183,6 +183,10 @@ export function restore() {
 			};
 		}
 	} catch { /* a view this build does not read: the defaults stand */ }
+	// What a save brings in -- a sync, an import, an undo -- was not read
+	// just now: against the lists seen before it, its material list was
+	// taken for news and the first click put the day's board down (2026-12-28).
+	seen = layoutsNow();
 }
 
 /**
@@ -209,8 +213,9 @@ export function persist() {
  */
 const sigOf = answers => answers.map(a => `${a.npcId}|${a.give}|${a.recv}`).sort().join('\n');
 let seen = null;
+const layoutsNow = () => ({ trade: sigOf(V.board.answers || []), material: sigOf(V.matBoard.answers || []) });
 function oneLayout() {
-	const now = { trade: sigOf(V.board.answers || []), material: sigOf(V.matBoard.answers || []) };
+	const now = layoutsNow();
 	if (!seen) { seen = now; return; }
 	const traded = now.trade && now.trade !== seen.trade;
 	const listed = now.material && now.material !== seen.material;

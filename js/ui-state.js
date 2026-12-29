@@ -177,7 +177,7 @@ export function recompute() {
 
 			if (!midChain) {
 				const r = rows[node.item] || (rows[node.item] = { need: 0, take: 0, craft: 0, short: 0 });
-				r.need += node.need;
+				r.need += node.need - (node.shared || 0);
 				r.take += node.fromStock;
 				r.craft += node.toCraft;
 				r.short += node.missing;

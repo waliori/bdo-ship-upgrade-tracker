@@ -213,3 +213,25 @@ test('goods packed for a board since refreshed are not the next run\'s to put ba
 	packApply([{ key: `l|${good}`, item: good, n: 3 }], true, from);
 	assert.equal(V.packLog.moves.reduce((a, m) => a + m.n, 0), 3, 'only what was packed for this board');
 });
+
+test('a good taken off the pile and bought besides: each row its own tick, bought once, and Undo takes the note back too (2026-12-28)', async () => {
+	const { packApply, packedNow, packingOf, boughtHere } = await import('../js/barter/packing.js');
+	const good = 'Copper Ingot', from = { id: 1002, name: 'Iliya Island' }, silver = () => store.getStock('Silver');
+	V.sail = null; V.packLog = { delta: {}, moves: [] };
+	const isle = 58958, combo = record.combos.find(c => c.offers.some(o => o[0] === isle));
+	V.board = { day: barterKey(), answers: combo.offers.map(o => ({ npcId: o[0], give: o[1], recv: o[3] })), own: false };
+	store.setStock(good, 40); store.setStock('Silver', 1e6);
+	const plan = { stops: [], taken: [{ item: good, n: 40, left: 0 }], bought: [{ item: good, n: 60, each: 100, total: 6000, how: 'market' }] };
+	const p = packingOf(plan, from, []), [buy] = p.market, [own] = p.storage;
+	packApply([own], true, from);
+	assert.ok(packedNow(own) && !packedNow(buy), 'the pile aboard is not the purchase');
+	packApply([buy], true, from);
+	assert.deepEqual([store.getStock(good), store.stockAt(good, store.ABOARD), silver(), boughtHere(good)], [100, 100, 994000, 60]);
+	assert.ok(packedNow(own) && packedNow(buy));
+	packApply([own], false, from);
+	assert.ok(!packedNow(own) && packedNow(buy), 'the pile put back, the purchase stays');
+	store.undo(); store.undo();
+	assert.deepEqual([store.getStock(good), silver()], [40, 1e6]);
+	const { packLog } = store.getView('barter') || {};
+	assert.equal(((packLog || {}).delta || {})[good] || 0, 0, 'and the note went with it');
+});

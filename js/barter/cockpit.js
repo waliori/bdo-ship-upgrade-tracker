@@ -136,7 +136,7 @@ export function stepperHTML(parts, now) {
 	const sailLock = plan ? '' : sailLocked(parts.stops);
 	return `<nav class="steps" aria-label="${T('The steps of a run')}">
 		${cell('plan', 1, T('Plan'), T('Plan the run'), forkSaid())}
-		${cell('load', 2, T('Load'), T('Pack at the wharf'), parts.stops ? (parts.things.later ? T('{n} to have aboard now · {m} picked up on the way', { n: parts.things.all, m: parts.things.later }) : parts.things.all === 1 ? T('{n} thing to have aboard', { n: parts.things.all }) : T('{n} things to have aboard', { n: parts.things.all })) : T('tick a chain first'), parts.stops || plan ? '' : T('Tick a chain in Plan first: there is nothing to pack yet'))}
+		${cell('load', 2, T('Load'), T('Pack at the wharf'), parts.stops ? (parts.things.later ? T('{n} to have aboard now · {m} picked up on the way', { n: parts.things.all, m: parts.things.later }) : parts.things.all === 1 ? T('{n} thing to have aboard', { n: parts.things.all }) : T('{n} things to have aboard', { n: parts.things.all })) : V.goal === 'material' ? T('nothing planned yet') : T('tick a chain first'), parts.stops || plan ? '' : T('Tick a chain in Plan first: there is nothing to pack yet'))}
 		${cell('sail', 3, T('step|Sail'), T('One stop at a time'), plan ? (at >= 0 ? T('stop {n} of {of}', { n: at + 1, of: plan.stops.length }) : T('every stop ticked')) : parts.stops ? `${parts.stops === 1 ? T('{n} stop', { n: parts.stops }) : T('{n} stops', { n: parts.stops })}${parts.time ? ` · ≈ ${esc(parts.time)}` : ''}` : T('nothing planned yet'), sailLock)}
 		${cell('results', 4, T('Results'), T('What the run did'), plan ? T('{n} of {of} stops done', { n: doneN, of: plan.stops.length }) : V.lastTrip ? T('recorded') : T('past runs'))}
 	</nav>`;
@@ -182,7 +182,10 @@ export function parleyNotes(book, k, s) {
 		return { cls: 'wait', tag: `<i class="rest-tag amber" title="${T('The bar runs short here; the ship waits for the voucher’s cooldown')}">⏳ ${T('waits {n} min', { n: F(row.wait) })}</i>`,
 			note: `<span class="run-note amber parley-note">${T('The bar runs short here — the ship waits <b>{n} min</b> for the voucher’s cooldown, {then}. Every stop after comes that much later.', { n: F(row.wait), then })}</span>` };
 	}
-	if (row.voucher) return { cls: 'voucher', tag: `<i class="rest-tag teal" title="${T('a voucher drawn on here — a quarter of a bar back')}">${icon} ${T('voucher')}</i>`, note: `<span class="run-note teal parley-note">${icon} ${T('a voucher drawn on here — a quarter of a bar back')}</span>` };
+	if (row.voucher) {
+		const when = k ? T('a voucher drawn on here — a quarter of a bar back') : T('a voucher drawn before casting off — a quarter of a bar back');
+		return { cls: 'voucher', tag: `<i class="rest-tag teal" title="${when}">${icon} ${T('voucher')}</i>`, note: `<span class="run-note teal parley-note">${icon} ${when}</span>` };
+	}
 	if (row.dry && k === book.dryAt) {
 		const why = ordersNow().vouchers === 'keep' ? T('the vouchers are kept') : T('there is no voucher to draw on');
 		return { cls: 'short', tag: `<i class="rest-tag warn">${T('{n} Parley short', { n: F(row.short) })}</i>`,
@@ -485,7 +488,7 @@ export function cockpitHTML({ map = false } = {}) {
 	const vouchSaid = !!(on.vouch && on.vouch[key] > 0);
 	const voucherBox = row && row.voucher && !s.wait ? `<div class="cockpit-voucher">
 		<span class="cockpit-voucher-icon">${img(VOUCHER, 'cockpit-voucher-img')}</span>
-		<div class="cockpit-voucher-text"><b>${T('Draw a voucher here')}</b><em>${T('+{n} Parley — a quarter of the bar back, and its two-hour cooldown starts', { n: F(PARLEY.voucher) })}</em></div>
+		<div class="cockpit-voucher-text"><b>${at ? T('Draw a voucher here') : T('Draw a voucher now')}</b><em>${T('+{n} Parley — a quarter of the bar back, and its two-hour cooldown starts', { n: F(PARLEY.voucher) })}</em></div>
 		<button class="chip voucher-drawn${vouchSaid ? ' active' : ''}" data-act="barter-voucher-drawn" data-k="${esc(key)}" data-n="${row.drawn || 1}" aria-pressed="${vouchSaid}" title="${T('Only a voucher said drawn is counted in the bar: a stop passed without it plans one at a later stop')}">${vouchSaid ? `✓ ${T('Drawn')}` : T('I drew it')}</button>
 	</div>` : '';
 	const endNote = s.wait && !done ? `<p class="cockpit-ask">${T('Ending here records what is ticked so far; the barters after this wait stay on the board for later.')}</p>` : '';
@@ -579,7 +582,7 @@ function restHTML(plan, on, book, legOf, at, along) {
 		const bars = stopBars(s, book.rows[k], along.after[k], along.slots[k]);
 		const what = s.npcId
 			? `${img(s.give, 'row-icon xs')}<span>${esc(s.giveText)}× ${esc(gameName(s.give))}</span><span class="faint">→</span>${img(sevenOf(s), 'row-icon xs')}<span class="tiered" style="--tier:${TIER(levelOf(s.item))}">${esc(s.recvText)}× ${esc(gameName(sevenOf(s)))}</span><b>×${F(s.times)}</b>`
-			: `<span>${s.wharf ? [s.toBag && s.toBag.length ? T('Into your bag') : '', s.fromBag && s.fromBag.length ? T('Out of your bag, aboard') : '', s.loads && s.loads.length ? T('Loads from storage') : '', s.dropped && s.dropped.length ? T('Leaves in storage') : '', s.shed && s.shed.length ? T('Keep this many aboard and leave any more here') : '', s.sale ? T('sells {n} {what} here for {silver}', { n: n1(s.sale.n), what: T('goods'), silver: FC(Math.round(s.sale.total)) }) : ''].filter(Boolean).join(' · ') || names.kind : names.kind}</span>`;
+			: `<span>${s.wharf ? [s.toBag && s.toBag.length ? T('Into your bag') : '', s.fromBag && s.fromBag.length ? T('Out of your bag, aboard') : '', s.loads && s.loads.length ? T('Loads from storage') : '', s.dropped && s.dropped.length ? T('Leaves in storage') : '', s.shed && s.shed.length ? (s.shed.some(d => d.n > 0) ? T('Keep this many aboard and leave any more here') : T('Leave here if any is still aboard')) : '', s.sale ? T('sells {n} {what} here for {silver}', { n: n1(s.sale.n), what: T('goods'), silver: FC(Math.round(s.sale.total)) }) : ''].filter(Boolean).join(' · ') || names.kind : names.kind}</span>`;
 		const pn = parleyNotes(book, k, s);
 		return `<div class="rest-row${k === at ? ' here' : ''}${k === due ? ' due' : ''}${done ? ' done' : ''}${V.skipped.has(key) && !done ? ' skipped' : ''}${pn.cls ? ` ${pn.cls}` : ''}" data-act="barter-sail-jump" data-k="${esc(key)}" role="button" tabindex="0">
 			<button class="rest-dot${done ? ' on' : ''}" data-act="barter-stop-done" data-k="${esc(key)}" aria-pressed="${done}" title="${T('tick this stop')}">${done ? '✓' : k + 1}</button>

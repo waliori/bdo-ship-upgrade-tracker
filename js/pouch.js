@@ -5,7 +5,8 @@ import { esc, F, FC } from './fmt.js';
 import { T, gameName } from './i18n.js';
 import * as store from './state.js';
 import { img } from './ui-bits.js';
-import { rows, totalsToGo, CROW_COIN, SILVER, SANGPYEONG, STONES } from './ui-state.js';
+import { billToGo } from './get-way.js';
+import { rows, CROW_COIN, SILVER, SANGPYEONG, STONES } from './ui-state.js';
 import { profileHTML, profilePeekHTML } from './profile-bar.js';
 import { tickClocks } from './clock.js';
 import { isPhone } from './viewport.js';
@@ -19,7 +20,7 @@ import { openDialog } from './dialogs.js';
  * a Carrack plan never carries a Panokseon currency it has no use for.
  */
 function purses() {
-	const totals = totalsToGo();
+	const totals = billToGo();
 
 	const entries = [
 		{ item: CROW_COIN, label: T('Crow Coins'), need: totals.coins, where: T("Crow Coin Shop, Oquilla's Eye") },

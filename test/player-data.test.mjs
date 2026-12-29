@@ -28,7 +28,7 @@ test('a save read back is the save written, empty storage notes and all', () => 
 });
 
 test('a copy taken in holds no more ashore than there is, and only counts that can be', () => {
-	store.adopt({ stock: { Steel: 2, 'Zinc Ingot': 1e999 }, targets: [{ item: 'Steel', qty: 1e999 }], strategy: {}, profile: { stash: { Steel: { Velia: 50 } } } });
+	store.adopt({ stock: { Steel: 2, 'Zinc Ingot': Infinity }, targets: [{ item: 'Steel', qty: Infinity }], strategy: {}, profile: { stash: { Steel: { Velia: 50 } } } });
 	assert.equal(store.getProfile('stash').Steel.Velia, 2);
 	assert.ok(Number.isSafeInteger(store.getStock('Zinc Ingot')));
 	assert.ok(Number.isSafeInteger(store.getTargets()[0].qty));

@@ -405,6 +405,11 @@ export function readProfile(raw) {
 	}
 	// How the shopping list is to be got: the goal, the days a week the
 	// sea gets, the coins kept back. Cleaned by the module that owns it.
+	// Ships and parts the sailor said they do not have yet (ship.js, unrecorded).
+	if (Array.isArray(raw.notMine)) {
+		const items = raw.notMine.filter(i => typeof i === 'string' && i && i.length <= 80).slice(0, 40);
+		if (items.length) out.notMine = items;
+	}
 	if (isProfile(raw.getOrders)) out.getOrders = readGetOrders(raw.getOrders);
 	// The runs sailed: day, silver, cost, trades, Parley, stops -- the
 	// last sixty, for the week's view.

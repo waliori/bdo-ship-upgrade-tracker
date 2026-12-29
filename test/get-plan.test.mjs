@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-import { wayToGet, readGetOrders, groupLegs, wayText, DEFAULT_ORDERS } from '../js/get-plan.js';
+import { wayToGet, readGetOrders, groupLegs, wayText, wayHeadline, thingsIn, DEFAULT_ORDERS } from '../js/get-plan.js';
 import { plan } from '../js/planner.js';
 import { coins } from '../js/sea_coins.js';
 import { falasi } from '../js/falasi_vendor.js';
@@ -184,7 +184,7 @@ test('coins kept back are not spent', () => {
 	assert.equal(way.reachable, false);
 	assert.equal(way.stalled, false);
 	assert.equal(way.days, 1);
-	assert.match(wayText(way), /but for 1 item/);
+	assert.match(wayText(way), /200 coins short/);
 });
 
 test('a short purse is stretched by the coin quests, and the horizon says how long that takes', () => {
@@ -254,7 +254,7 @@ test('the legs are grouped in the order the screen shows, with totals', () => {
 	assert.equal(way.groups[1].coins, 350);
 	assert.equal(way.groups[2].silver, 1000);
 	assert.deepEqual(groupLegs([]), []);
-	assert.match(wayText(way), /Done in 1 day/);
+	assert.match(wayText(way), /1 day for what can be counted[^\n]*\n1,000 silver more than you hold/);
 	assert.match(wayText(way), /take 14× T/);
 });
 
@@ -280,7 +280,7 @@ test('a real shortfall is accounted for to the unit, and nothing is promised twi
 	const H = way.days;
 	assert.ok(H > 1 && H <= 365);
 	for (const q of way.quests) {
-		const cap = q.cadence === 'daily' ? H : q.cadence === 'weekly' ? Math.ceil(H / 7) : 1;
+		const cap = q.cadence === 'daily' ? H : q.cadence === 'weekly' ? 1 + Math.ceil((H - 1) / 7) : 1;
 		assert.ok(q.completions <= cap, `${q.name}: ${q.completions} in ${H} days`);
 	}
 	const omg = way.quests.filter(q => q.quest.group === 'omg-hunt' && q.cadence === 'daily').reduce((a, q) => a + q.completions, 0);
@@ -338,4 +338,123 @@ test('a quest left out is not counted, and the row says why', () => {
 	assert.equal(way.days, 10);
 	assert.match(JSON.stringify(wayToGet(args(['hunt', 'fetch'])).residual.concat(wayToGet(args(['hunt', 'fetch'])).legs)), /switched off/);
 	assert.deepEqual(readGetOrders({ skip: ['a', 'a', 3, ''] }).skip, ['a']);
+});
+
+/* ---- what the players read, 2026-12-28 ---- */
+
+const LONG = Date.parse('2026-12-23T12:00:00Z');   // a Wednesday: the week turns the next day
+
+test('the pace is never longer than the days, and a weekly opens at its reset', () => {
+	const sources = { quests: [weekly('w', null, { T: 5 })], acquisition: {} };
+	const way = wayToGet({ missing: { T: 10 }, sources, state: { purse: { coins: 0 }, capacity, now: LONG } });
+	assert.ok(way.days <= 3, `${way.days} days`);
+	const said = way.longPole ? Number((way.longPole.text.match(/over (\d+) days/) || [])[1] || 1) : 1;
+	assert.ok(said <= way.days, `${said} within ${way.days}`);
+});
+
+test('what no day can be given for is said, never folded into "all gathered"', () => {
+	const grounds = i => (i === 'BONE' ? [{ name: 'Lyngbakr' }] : []);
+	const sources = { coins: { P: 10 }, grounds, acquisition: { BONE: { 'Monster Drop': ['Lyngbakr'] } } };
+	const some = wayToGet({ missing: { P: 1, BONE: 125 }, sources, state: { purse: { coins: 50, silver: 0 }, capacity } });
+	assert.equal(wayHeadline(some), '1 day for what can be counted');
+	assert.match(some.aside.join('\n'), /No rate is known for BONE/);
+	const none = wayToGet({ missing: { BONE: 125 }, sources, state: { purse: { coins: 0, silver: 0 }, capacity } });
+	assert.equal(wayHeadline(none), 'No day can be given');
+	const all = wayToGet({ missing: { P: 1 }, sources, state: { purse: { coins: 50, silver: 0 }, capacity, after: { ships: 1, attempts: 80 } } });
+	assert.equal(wayHeadline(all), 'All gathered in 1 day');
+	assert.deepEqual(all.notes, ['Then 1 ship to build', 'Then about 80 enhancement attempts']);
+});
+
+test('silver not held and a Market that lists too few are said beside the days', () => {
+	const sources = { market: { L: 5000 }, listed: () => 42, acquisition: {} };
+	const way = wayToGet({ missing: { L: 10000 }, sources, state: { purse: { coins: 0, silver: 1000 }, capacity } });
+	assert.match(way.aside.join('\n'), /lists 42 of the 10,000 L/);
+	assert.match(way.aside.join('\n'), /49,999,000 silver more than you hold/);
+	// With another counted way, only what is listed is bought.
+	const two = wayToGet({ missing: { L: 50 }, sources: { ...sources, coins: { L: 2 } }, state: { purse: { coins: 100, silver: 1e9 }, capacity } });
+	assert.equal(got(two, 'L', 'market'), 42);
+	assert.equal(got(two, 'L', 'coin'), 8);
+});
+
+test('a reward is said as the quest gives it, however long the quest is run', () => {
+	const sources = { coins: { P: 100 }, quests: [daily('hunt', null, { T: 8, 'Crow Coin': 100 })], acquisition: {} };
+	const way = wayToGet({ missing: { T: 8, P: 20 }, sources, state: { purse: { coins: 0 }, capacity } });
+	assert.ok(way.quests[0].completions > 10);
+	assert.match(legsOf(way, 'T')[0].why, /^8 a day/);
+});
+
+test('a pick is not "chosen over" what the plan also takes from the same quest', () => {
+	const sources = { quests: [daily('hunt', [{ A: 10 }, { B: 10 }])], acquisition: {} };
+	const way = wayToGet({ missing: { A: 30, B: 10 }, sources, state: { purse: { coins: 0 }, capacity } });
+	const q = way.quests[0];
+	assert.deepEqual(q.over, []);
+	assert.deepEqual([q.pick, q.then], [0, [{ pick: 1, times: 1 }]]);
+});
+
+test('the coins the barter pays count, once bartering is on', () => {
+	const sources = { coins: { P: 1000 }, barter: barterer({ 'Crow Coin': { per: 450, list: 'trade' } }), quests: [], acquisition: {} };
+	const way = wayToGet({ missing: { P: 9 }, sources, state: { purse: { coins: 0 }, capacity } });
+	assert.equal(way.stalled, false);
+	assert.equal(way.days, 7);   // 20 draws at three a day
+	assert.ok(way.coins.bartered >= 9000 && way.coins.bartered < 9450);
+	assert.equal(got(way, 'P', 'coin'), 9);
+	assert.match(wayText(way), /for the coins/);
+	const off = wayToGet({ missing: { P: 9 }, sources, state: { purse: { coins: 0 }, capacity }, orders: { barter: false } });
+	assert.match(off.aside.join('\n'), /9,000 coins short/);
+});
+
+test('what the lists hardly ever show, and a sea monster drops, is a hunt and not a year of draws', () => {
+	const barter = barterer({ SCALE: { per: 0.05, list: 'material' }, EASY: { per: 5, list: 'material' } });
+	const sources = { barter, acquisition: { SCALE: { 'Monster Drop': ['Young Sea Monster'] } }, quests: [weekly('w', null, { SCALE: 1 })] };
+	const way = wayToGet({ missing: { SCALE: 100, EASY: 30 }, sources, state: { purse: { coins: 0 }, capacity } });
+	assert.equal(way.stalled, false);
+	assert.equal(way.days, 2, 'the days are what the rest takes');
+	assert.match(way.legs.find(l => l.item === 'SCALE' && l.open).why, /too rarely, about 667 days of draws · drops from Young Sea Monster/);
+	assert.match(way.aside.join(), /No rate is known for SCALE/);
+	// Nothing else gives it: the draws stand, as long as they are.
+	const only = wayToGet({ missing: { SCALE: 100 }, sources: { barter, acquisition: {} }, state: { purse: { coins: 0 }, capacity } });
+	assert.equal(only.stalled, true);
+});
+
+test('a quest the plan runs again is not said to be done for now', () => {
+	// Rare on the lists and dropped by a monster, with a weekly that pays a
+	// little: the plan ran the weekly and told the player it was over.
+	const acquisition = { S: { 'Monster Drop': ['Croc'] } };
+	const sources = { barter: barterer({ S: { per: 0.05, list: 'material' } }), quests: [weekly('croc', [{ S: 5 }])], acquisition };
+	const why = done => legsOf(wayToGet({ missing: { S: 300 }, sources, state: { purse: { coins: 0 }, capacity, isDone: () => done } }), 'S').filter(l => l.kind === 'find').map(l => l.why).join();
+	assert.ok(why(false), 'the rest is left to go and get');
+	assert.doesNotMatch(why(false), /done for now/);
+});
+
+test('a Market with none on the shelf says so, and how else the thing is made', () => {
+	const acquisition = { T: { Market: ['Central Market'], Processing: ['Chopping Log'] } };
+	const way = wayToGet({ missing: { T: 450 }, sources: { market: { T: 160000 }, listed: () => 0, acquisition }, state: { purse: { coins: 0, silver: 1e12 }, capacity } });
+	assert.match(way.aside.join(), /lists no T right now/);
+	assert.match(legsOf(way, 'T')[0].also, /Chopping Log/);
+});
+
+test('no way of making a thing starts from the thing itself', () => {
+	for (const [item, m] of Object.entries(vendorItems)) for (const how of m.Processing || []) assert.ok(!how.endsWith(` ${item}`), `${item}: ${how}`);
+});
+
+test('the coins earned on the way are not one of the things to obtain', () => {
+	assert.equal(thingsIn([{ item: 'A', kind: 'coin' }, { item: 'A', kind: 'quest' }, { item: 'Crow Coin', kind: 'barter' }, { item: 'B', kind: 'short' }]), 2);
+});
+
+test('drops that share a list are too rare together, even when each alone is not', () => {
+	// Four drops of 11 to 54 days each made "all gathered in 122 days" of
+	// what a few evenings at sea bring home (2026-12-28).
+	const barter = barterer({ A: { per: 1, list: 'material' }, B: { per: 1, list: 'material' }, EASY: { per: 5, list: 'material' } });
+	const from = { 'Monster Drop': ['Young Sea Monster'] };
+	const plan = missing => wayToGet({ missing, sources: { barter, acquisition: { A: from, B: from } }, state: { purse: { coins: 0 }, capacity } });
+	const both = plan({ A: 150, B: 150, EASY: 30 });
+	assert.equal(both.days, 2);
+	assert.match(both.legs.find(l => l.item === 'A').why, /these drops too rarely, about 100 days of draws for all of them/);
+	assert.equal(plan({ A: 150 }).days, 50, 'one of them alone is drawn for');
+	assert.equal(thingsIn(both.legs), 3);
+});
+
+test('a thing the coins do not reach is still one of the things to obtain', () => {
+	const way = wayToGet({ missing: { P: 5, Q: 5 }, sources: { coins: { P: 100, Q: 100 }, quests: [], acquisition: {} }, state: { purse: { coins: 200 }, capacity } });
+	assert.equal(thingsIn(way.legs), 2);
 });

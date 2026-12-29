@@ -31,7 +31,9 @@ const app = (await import('../server.js')).default;
 const server = app.listen(0);
 await new Promise(resolve => server.once('listening', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await puppeteer.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// The runners have no graphics card, and from Chrome 159 the software one
+// is only there when asked for: without it the water had no WebGL.
+const browser = await puppeteer.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });
 test.after(async () => { await browser.close(); server.close(); });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -173,7 +175,7 @@ test('To Get opens on the way to get it, follows the goal picked, and hands a pi
 		store.setStock('Crow Coin', 5000);
 	});
 	await page.waitForSelector('.way-head', { timeout: 10000 });
-	assert.match(await text(page, '.way-headline'), /done in|not inside/i);
+	assert.match(await text(page, '.way-headline'), /gathered in|for what can be counted|not inside/i);
 	// The plan is a numbered run of steps, not a heap of groups.
 	assert.ok(await count(page, '.way-step') >= 2, 'more than one step');
 	assert.equal(await page.evaluate(() => document.querySelector('.way-step-n').textContent.trim()), '1');
@@ -1512,8 +1514,9 @@ test('the water shader is only started when it is switched on', async () => {
 	await wait(800);
 	assert.equal(await page.evaluate(() => !!document.querySelector('canvas')), false, 'a shader nobody asked for is running');
 	await page.click('[data-act="more"]'); await wait(200);
-	await page.click('[data-act="water"]'); await wait(2500);
-	assert.ok(await page.evaluate(() => !!document.querySelector('canvas')), 'switching it on started nothing');
+	await page.click('[data-act="water"]');
+	// However long the module takes to arrive: a fixed wait failed on a busy machine.
+	assert.ok(await page.waitForSelector('canvas', { state: 'attached', timeout: 20000 }).catch(() => null), 'switching it on started nothing');
 	assert.deepEqual(errors, []);
 	await context.close();
 });

@@ -65,6 +65,73 @@ export const DATA = [
  */
 export const RELEASES = [
 	{
+		id: '1.7.5',
+		name: TT('Yours first, and plans that make sense'),
+		date: '2026-12-29',
+		sum: TT('A run takes the land goods you hold first and buys only what is missing. And everything Builds, To Get and the runs advise was read again as a player reads it: what made no sense is fixed.'),
+		blurb: TT('The last check made sure the figures were right. This one asked of each piece of advice: is it useful, can it be done, and do you not have it already?'),
+		thanks: {
+			text: TT('Two players asked for the same thing a month apart, and one of them kept saying what still looked wrong.'),
+			who: [
+				{
+					name: 'ccjmne',
+					said: 'it\'d be nice to not have to have these down in two separate runs',
+					did: TT('Wanted a surplus used and the rest bought in one run, and was still told to get Rock Salt Ingot and Island Tree Coated Plywood for a Caravel already built. Both are fixed.')
+				},
+				{
+					name: 'GodSpeedGT',
+					said: 'how would you set it to choose land goods when available and purchase if out of stock?',
+					did: TT('Asked for it first, in November. It is now how every run starts.')
+				}
+			]
+		},
+		sections: [
+			{
+				title: TT('Yours first, then bought'),
+				media: 'docs/media/small/yours-first.png',
+				alt: TT('The same board before and after: everything bought and 1.06 billion silver, then two goods taken from storage and 1.57 billion'),
+				points: [
+					TT('Land goods come from your storage first, and only what is missing is bought. To buy them all, or to use only what you hold, change <i>land goods</i> under <i>How to sail it</i>.'),
+					TT('On this board the Market had no Ground Bird Meat, and 804 lay in storage. One chain more, and 1.57 billion silver instead of 1.06.')
+				]
+			},
+			{
+				title: TT('Do you have it?'),
+				media: 'docs/media/small/do-you-have-it.png',
+				alt: TT('Builds before: 40 things short. After: the question about the Caravel, and 17 things short once it is answered'),
+				points: [
+					TT('You sail a ship or use a part that your inventory does not have, and a build makes another one: Builds now asks, and nothing is added without your answer. This list went from 40 things to 17.'),
+					TT('A part two builds need is counted once, and sailor certificates are asked for only where no hired sailor fits.')
+				]
+			},
+			{
+				title: TT('Days you can believe'),
+				media: 'docs/media/small/what-the-days-count.png',
+				alt: TT('The head of the plan in To Get: before, Done in 52 days; after, 25 days for what can be counted, and the list of what is not'),
+				points: [
+					TT('To Get says what its days leave out: drops with no known rate, goods the Market does not list, silver you do not have yet, ships still to build and parts to enhance.'),
+					TT('The Crow Coins your barters pay are counted. What sea monsters drop and the lists hardly ever show is a hunt, not months of refreshes.')
+				]
+			},
+			{
+				title: TT('Runs'),
+				points: [
+					TT('A material run never gives a material you want for another one you want, and never asks you to buy what the Market does not list. When it has nothing to do, it says why.'),
+					TT('A quest is handed in after its hunt and after its barters, never before.'),
+					TT('No first call back at the wharf you sail from. The first voucher is drawn before casting off, so its two hours run while you sail.')
+				]
+			},
+			{
+				title: TT('Fixes'),
+				points: [
+					TT('Quest rewards in To Get, trades in a refill, trades per good and counts of things are the right ones.'),
+					TT('Ticking a box at the wharf no longer closes the orders you had open.'),
+					TT('When your save comes in from another device, the first click no longer clears the board you had picked.')
+				]
+			}
+		]
+	},
+	{
 		id: '1.7.4',
 		name: TT('Your bag, and a full check'),
 		date: '2026-12-28',
@@ -1652,6 +1719,15 @@ export const RELEASES = [
 export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
+	{
+		date: '2026-12-29',
+		title: TT('1.7.5: yours first, and plans that make sense'),
+		notes: [
+			TT('<b>Land goods.</b> Yours first, the rest bought, in one run.'),
+			TT('<b>Builds and To Get.</b> A question when you use a ship or part you did not record; what the days leave out; Crow Coins from barters counted; rare drops as a hunt.'),
+			TT('<b>Runs.</b> Quests after their hunt, no needless first call, the first voucher before casting off, no material traded in circles.')
+		]
+	},
 	{
 		date: '2026-12-28',
 		title: TT('1.7.4: your bag, and a full check'),

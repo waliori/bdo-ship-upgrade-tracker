@@ -103,6 +103,16 @@ test('a good the plan hands over partway up a chain, once aboard, stays on the l
 	assert.deepEqual(packingOf(plan, null, []).aboard.map(x => [x.key, x.n]), [[`a|${good}`, 3]]);
 });
 
+test('a good three islands take is said with the trades of all three, and no count each where the islands ask different ones', async () => {
+	// 29,000 Essence of Liquor read "1,000 a trade · 10 trades" (2026-12-28).
+	const { packingOf } = await import('../js/barter/packing.js');
+	const plan = { taken: [{ item: 'Essence of Liquor', n: 29000, left: 0 }], stops: [10, 10, 9].map((times, i) => ({ npcId: i + 1, give: 'Essence of Liquor', times, giveN: 1000 })) };
+	const per = () => packingOf(plan, null, []).storage[0].per;
+	assert.match(per(), /1,000 a trade · 29 trades/);
+	plan.stops[2].giveN = 500;
+	assert.equal(per(), '29 trades');
+});
+
 test('a packing tick loads only what the hold has slots for, and hands back what did not go aboard', async () => {
 	const store = await import('../js/state.js');
 	const { packApply } = await import('../js/barter/packing.js');

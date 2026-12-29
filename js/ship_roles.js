@@ -37,55 +37,55 @@ import { TT } from './i18n.js';
  */
 export const SHIP_ROLES = {
 	'Carrack (Advance)': {
-		role: 'bartering',
+		role: TT('bartering'),
 		why: TT('the biggest hold of the four, and a barter run pays by what it carries'),
 		crystal: 'weight',
 		note: TT('the usual first Carrack: bartering out-earns monster hunting, and this is the hull that barters')
 	},
 	'Carrack (Volante)': {
-		role: 'speed',
+		role: TT('speed'),
 		why: TT('the fastest hull, for runs where the sailing time is the cost'),
 		crystal: 'speed',
 		note: TT('quicker between islands, but it carries less than the Advance, so a barter run trades cargo for minutes')
 	},
 	'Carrack (Valor)': {
-		role: 'sea monsters',
+		role: TT('sea monsters'),
 		why: TT('the heaviest guns of the four'),
 		crystal: 'damage',
 		note: TT('no advantage at bartering — it gives up hold for firepower')
 	},
 	'Carrack (Balance)': {
-		role: 'both, neither best',
+		role: TT('both, neither best'),
 		why: TT('even across cargo and guns'),
 		crystal: 'weight',
 		note: TT('the choice for not choosing; the Advance out-barters it and the Valor out-shoots it')
 	},
 	Panokseon: {
-		role: 'sea monsters',
+		role: TT('sea monsters'),
 		why: TT('built around its cannons and its crew'),
 		crystal: 'damage',
 		note: TT('its own upgrade line, the Cheongun parts, rather than the Carrack’s')
 	},
 	'Epheria Caravel': {
-		role: 'bartering, before a Carrack',
+		role: TT('bartering, before a Carrack'),
 		why: TT('the hold to run [Level 5]s while the Carrack is being built'),
 		crystal: 'weight',
 		note: TT('the Carrack is the upgrade, not a different ship')
 	},
 	'Epheria Galleass': {
-		role: 'sea monsters, before a Carrack',
+		role: TT('sea monsters, before a Carrack'),
 		why: TT('the guns to hunt while the Carrack is being built'),
 		crystal: 'damage',
 		note: ''
 	},
 	'Improved Epheria Sailboat': {
-		role: 'bartering, early',
+		role: TT('bartering, early'),
 		why: TT('the first hull that carries enough to make a run worth sailing'),
 		crystal: 'weight',
 		note: ''
 	},
 	'Improved Epheria Frigate': {
-		role: 'sea monsters, early',
+		role: TT('sea monsters, early'),
 		why: TT('the first hull that fights back'),
 		crystal: 'damage',
 		note: ''

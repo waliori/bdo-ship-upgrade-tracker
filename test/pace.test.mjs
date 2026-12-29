@@ -30,8 +30,7 @@ test('the pace is the change over the window, and the finish follows', () => {
 	const p = paceOf(t(700), day(4));
 	assert.equal(p.perDay, 50);
 	assert.equal(p.span, 4);
-	assert.equal(p.daysLeft, 14);
-	assert.equal(paceText(t(700), day(4)), "about 14 days at the last 4 days' pace");
+	assert.equal(paceText(t(700), day(4)), '+200 in the last 4 days');
 });
 
 test('standing still is said plainly, and a finished build says nothing', () => {

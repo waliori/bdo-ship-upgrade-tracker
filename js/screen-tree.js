@@ -47,7 +47,7 @@ export function collapseAll() {
  */
 function nodeState(node) {
 	if (node.missing > 0) return 'missing';
-	if (node.toCraft > 0) return parseEnhanced(node.item).level > 0 ? 'enhance' : 'make';
+	if (node.toCraft > 0 || node.from) return parseEnhanced(node.item).level > 0 ? 'enhance' : 'make';
 	return 'covered';
 }
 
@@ -156,6 +156,7 @@ export function renderTree() {
 
 		const bits = [];
 		if (node.fromStock) bits.push(T('{n} from stock', { n: F(node.fromStock) }));
+		if (node.shared) bits.push(T('{n} from its own build in the queue', { n: F(node.shared) }));
 		if (node.toCraft) bits.push(parseEnhanced(node.item).level > 0 ? T('{n} to enhance', { n: F(node.toCraft) }) : T('{n} to craft', { n: F(node.toCraft) }));
 		if (node.missing) bits.push(T('{n} missing', { n: F(node.missing) }));
 		// A branch that came away with less than is held, because another

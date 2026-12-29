@@ -54,6 +54,10 @@ const face = (t, s) => t && iconSrc(t.type) !== 'icon.png'
 export const crewShip = shipName;
 
 const roster = () => store.getProfile('roster', []) || [];
+/** Certificates still worth buying for a hull: its places, less the sailors
+ *  hired and the certificates held. It asked one for each sailor already
+ *  aboard, which is a certificate already spent. */
+const toHire = ship => (shipStats[ship] ? Math.min(SAILOR_CAP, seatsFor(ship, shipStats[ship]).length) - roster().length - store.getStock(contract.item) : 0);
 // Seats kept to the hull: an arrangement saved for a different shape
 // leaves nobody at a seat this hull does not have.
 const seatsOf = ship => fitSeats(ship, (store.getProfile('seats', {}) || {})[ship] || {}, shipStats[ship]);
@@ -173,7 +177,7 @@ function board(ship, stats, totals) {
 			const lineTitle = s ? seatPitch(seat.pos, s) : held ? T('for {name}: {what}', { name: held.name, what: seatPitch(seat.pos, held) }) : said(seat.effect);
 			return `<button class="seat-line${s ? ' taken' : ''}${armed && !s ? ' armed' : ''}${s && s.id === selId ? ' picked' : ''}" data-act="crew-seat" data-seat="${esc(seat.key)}" data-tip="${esc(lineTitle || said(seat.effect))}">
 				${seatBox(ship, seat, armed).replace(/<button[^>]*>|<\/button>$/g, '')}
-				<span class="seat-line-text">${s ? `${esc(s.name)} <small>${T('{type} · Lv {lv}', { type: esc(gameName(s.type)), lv: s.lv })}</small>` : `<small>${T('empty — {effect}', { effect: esc(said(seat.effect)) })}</small>`}</span>
+				<span class="seat-line-text">${s ? `${esc(s.name)} <small>${s.name === gameName(s.type) ? T('Lv {n}', { n: s.lv }) : T('{type} · Lv {lv}', { type: esc(gameName(s.type)), lv: s.lv })}</small>` : `<small>${T('empty — {effect}', { effect: esc(said(seat.effect)) })}</small>`}</span>
 			</button>`;
 		}).join('')}</div>
 	</div>`).join('');
@@ -292,6 +296,7 @@ function rosterPanel(ship) {
 			`<option value="${esc(x.id)}"${x.id === sort ? ' selected' : ''}>${esc(sortLabel(x))}</option>`).join('')}</optgroup>`).join('');
 	const tabs = `<select class="purse-inline crew-sort" data-act="crew-sort" aria-label="${T('Order the sailor list')}">${groups}</select>`;
 	const n = roster().length;
+	const more = toHire(ship);
 	return `<div class="panel crew-panel">
 		<div class="panel-head crew-head">
 			<h2 class="panel-title">${T('Sailor list')}</h2>
@@ -304,7 +309,7 @@ function rosterPanel(ship) {
 		</div>
 		<p class="crew-note">${esc(said(SAILOR_NOTE[roleOf(ship) && roleOf(ship).role.startsWith('bartering') ? 'barter' : 'hunt']))}</p>
 		${bulk}${n ? `<div class="roster-grid">${cards}</div>` : `<p class="empty">${T('Nobody hired yet. A sailor costs a {item} ({silver} silver) at {where}.', { item: esc(gameName(contract.item)), silver: F(contract.silver), where: esc(said(contract.hireAt)) })}</p>`}
-		${n ? `<div class="crew-actions"><button class="act quiet small" data-act="crew-queue" title="${T('Queues one certificate per sailor, so the silver shows in To Get')}">${n === 1 ? T('Put {n} {item} on the list', { n, item: esc(gameName(contract.item)) }) : T('Put {n} {item}s on the list', { n, item: esc(gameName(contract.item)) })}</button></div>` : ''}
+		${more > 0 ? `<div class="crew-actions"><button class="act quiet small" data-act="crew-queue" title="${T('One certificate for each place aboard no sailor of yours can fill, so the silver shows in To Get')}">${more === 1 ? T('Put {n} {item} on the list', { n: more, item: esc(gameName(contract.item)) }) : T('Put {n} {item}s on the list', { n: more, item: esc(gameName(contract.item)) })}</button></div>` : ''}
 	</div>`;
 }
 
@@ -831,7 +836,7 @@ export function renderCrew() {
 		// anything the app acts on.
 		const r = roleOf(ship);
 		if (!r) return '';
-		return `<div class="ship-role"><b>${T('for {role}', { role: esc(r.role) })}</b> — ${esc(said(r.why))}${r.note ? `<small>${esc(said(r.note))}</small>` : ''}</div>`;
+		return `<div class="ship-role"><b>${T('for {role}', { role: esc(said(r.role)) })}</b> — ${esc(said(r.why))}${r.note ? `<small>${esc(said(r.note))}</small>` : ''}</div>`;
 	})()}
 			</div>
 		</div>
@@ -1188,8 +1193,8 @@ export function crewAction(act, el) {
 			return true;
 		}
 		case 'crew-queue': {
-			const n = roster().length;
-			if (!n) return true;
+			const n = toHire(ship);
+			if (n < 1) return true;
 			const existing = store.getTargets().find(t => t.item === contract.item);
 			if (existing) store.setTargetQty(existing.id, n);
 			else store.addTarget(contract.item, n);
@@ -1216,7 +1221,7 @@ function shipPicker() {
 			// separates them -- which one pays at bartering -- is nowhere
 			// in those numbers. The picker searches `sub`, so "barter"
 			// finds the barter hulls.
-			sub: r ? T('for {role} · {figures}', { role: r.role, figures }) : figures,
+			sub: r ? T('for {role} · {figures}', { role: said(r.role), figures }) : figures,
 			meta: stock[name] ? T('you hold one') : queued.has(name) ? T('in your queue') : '',
 			group: s.crew ? T('Ships') : T('Small craft')
 		};
@@ -1289,7 +1294,7 @@ function crystalPicker(ship) {
 	}
 	openPicker({
 		title: T('Which sea crystal?'),
-		hint: `${T('One slot, and it carries one stat. Rusalka lifts it most and works in every sea, and the Oceanteared Nol is a Rusalka crystal with the Nol\'s BreezySail on top.')}${role ? ` ${T('A hull for {role} wants {want}: {why}', { role: role.role, want: CRYSTAL_FOR[role.crystal] ? said(CRYSTAL_FOR[role.crystal].label) : role.crystal, why: CRYSTAL_FOR[role.crystal] ? said(CRYSTAL_FOR[role.crystal].why) : '' })}` : ''}`,
+		hint: `${T('One slot, and it carries one stat. Rusalka lifts it most and works in every sea, and the Oceanteared Nol is a Rusalka crystal with the Nol\'s BreezySail on top.')}${role ? ` ${T('A hull for {role} wants {want}: {why}', { role: said(role.role), want: CRYSTAL_FOR[role.crystal] ? said(CRYSTAL_FOR[role.crystal].label) : role.crystal, why: CRYSTAL_FOR[role.crystal] ? said(CRYSTAL_FOR[role.crystal].why) : '' })}` : ''}`,
 		items, selected: now ? String(now.id) : null,
 		onPick: id => setCrystal(ship, Number(id))
 	});

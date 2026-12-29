@@ -40,7 +40,10 @@ export function landCost(name, made = []) {
 	if (FIXED[name]) return { each: FIXED[name], how: 'fixed' };
 	const p = marketPrice(name);
 	// `stock` is how many are listed, null where the Market did not say
-	return p > 0 ? { each: p, how: 'market', stock: marketStock(name) } : { each: 0, how: 'unpriced' };
+	const stock = marketStock(name);
+	// No price and none listed is a good the Market never sold, not one
+	// it has without limit; no answer at all still says nothing.
+	return p > 0 ? { each: p, how: 'market', stock } : { each: 0, how: 'unpriced', ...(stock === null ? {} : { stock }) };
 }
 
 /** The prices of every land good, as the run takes them: name -> { each, how }. */

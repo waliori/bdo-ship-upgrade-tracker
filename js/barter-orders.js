@@ -174,10 +174,13 @@ export const HOUR_CHOICES = [[0, TT('no limit')], [1, TT('an hour')], [2, TT('tw
  * run, or taken from a pile the sailor already keeps. A sailor filling
  * a stock has usually made or bought the shore goods in bulk already,
  * and a plan that tells them to buy another few million of what is
- * sitting in their storage is a plan they cannot follow.
+ * sitting in their storage is a plan they cannot follow. The way every
+ * run starts on ('buy', the value saves have always held) takes the
+ * pile first and buys the rest, in one run (ccjmne, godspeedgt).
  */
 export const LAND_CHOICES = [
-	['buy', TT('bought ashore'), TT('A chain that starts on land buys its first good ashore')],
+	['buy', TT('mine first, then bought'), TT('The shore goods you already keep go first, less what your ship still needs, and only the rest is bought')],
+	['market', TT('bought ashore'), TT('A chain that starts on land buys its first good ashore')],
 	['stock', TT('from my storage'), TT('The shore goods you already keep, and no more chains than they cover')],
 	['no', TT('only what is held'), TT('No land chains: only the [Level N] goods already held')]
 ];
@@ -226,7 +229,7 @@ export function readOrders(raw) {
 		}
 	}
 	o.pause = pause;
-	if (raw.landFrom === 'stock' || raw.landFrom === 'buy') o.landFrom = raw.landFrom;
+	if (['buy', 'market', 'stock'].includes(raw.landFrom)) o.landFrom = raw.landFrom;
 	if (raw.pace === 'full' || raw.pace === 'fast' || raw.pace === 'steady') o.pace = raw.pace;
 	if (HOUR_CHOICES.some(([h]) => h === Number(raw.hours))) o.hours = Number(raw.hours);
 	if (WAY_CHOICES.some(([w]) => w === raw.way)) o.way = raw.way;

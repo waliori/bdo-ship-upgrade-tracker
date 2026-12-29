@@ -674,7 +674,7 @@ export function routeEditBar(plan) {
  *  the wharf's Load Cargo. */
 function bagMovesHTML(s) {
 	const line = (k, list) => (list && list.length ? `<div class="run-leave bag"><span class="run-leave-k">${k}</span>${list.map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}<b>${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
-	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), s.shed);
+	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), (s.shed || []).filter(d => d.n > 0)) + ((s.shed || []).some(d => !(d.n > 0)) ? `<div class="run-leave bag"><span class="run-leave-k">${T('Leave here if any is still aboard')}</span>${s.shed.filter(d => !(d.n > 0)).map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
 }
 
 /**
@@ -912,7 +912,7 @@ export function cutsHTML(plan, pace, name) {
 		// sailor's own: the orders can take it from there instead.
 		if (c.why === 'market') {
 			const own = c.held >= c.want
-				? T('You keep <b>{n}</b> of it — {link}', { n: F(c.held), link: `<button class="chip tiny primary" data-act="barter-land-from" data-id="stock" title="${T('Start the land chains from the shore goods you already keep, instead of buying them')}">${T('take land goods from my storage')}</button>` })
+				? T('You keep <b>{n}</b> of it — {link}', { n: F(c.held), link: `<button class="chip tiny primary" data-act="barter-land-from" data-id="buy" title="${T('Start the land chains from the shore goods you already keep, instead of buying them')}">${T('take land goods from my storage')}</button>` })
 				: `<span class="run-cut-out">${T('it comes back when somebody lists some; the prices are asked again every half hour')}</span>`;
 			return `<li><b>${name(chain)}</b> ${got} — ${why}. ${own}${untick}</li>`;
 		}
