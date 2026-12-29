@@ -61,7 +61,7 @@ import { statusLine } from './today.js';
 import { renderQuests, questAction, questDone, wantedQuests, setQuestPay, setQuestFocus } from './screen-quests.js';
 import { openResetsDialog } from './today.js';
 import { startClocks, tickClocks } from './clock.js';
-import { recordProgress } from './pace.js';
+import { recordProgress, resetPace } from './pace.js';
 import { openJump } from './jump.js';
 import { openItemCard } from './item-card.js';
 import { attachSheet } from './sheet.js';
@@ -1553,6 +1553,15 @@ function wire() {
 				if (!askMade(item, units, label)) toast(`${label}`, true);
 				return;
 			}
+			case 'own-have':
+				store.addStock(el.dataset.item, 1, T('+1 {item}', { item: gameName(el.dataset.item) }));
+				// A hull owned all along is no day's progress: the pace starts over.
+				resetPace();
+				toast(T('{item} recorded in your inventory', { item: gameName(el.dataset.item) }), true);
+				return;
+			case 'own-not':
+				store.setProfile('notMine', [...new Set([...(store.getProfile('notMine', []) || []), el.dataset.item])].slice(-40));
+				return;
 			case 'build-made': {
 				const id = targetIdFrom(el);
 				const t = id && store.getTarget(id);

@@ -407,7 +407,7 @@ function chainRunOnce({ chosen: picked = [], stock = {}, dock = {}, hold, parley
 	// home, a gold bar, or one the Market never answered about is not
 	// held back by a number nobody has.
 	const listed = new Map();
-	for (const [name, p] of Object.entries(prices)) if (p && p.how === 'market' && Number.isFinite(p.stock)) listed.set(name, p.stock);
+	for (const [name, p] of Object.entries(prices)) if (p && Number.isFinite(p.stock)) listed.set(name, p.stock);
 	// A run already cast off has the shore goods it bought and no more:
 	// what it bought is all there is to buy, run down the same way.
 	for (const [name, n] of bought || []) listed.set(name, Math.min(listed.has(name) ? listed.get(name) : Infinity, n));

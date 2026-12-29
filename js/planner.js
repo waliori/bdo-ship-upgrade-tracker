@@ -215,7 +215,30 @@ function explode(item, qty, pool, acc, ctx, seen, via) {
 		});
 	}
 
-	const outstanding = qty - take;
+	let outstanding = qty - take;
+	// An ingredient that is a build of its own in the queue is that
+	// build's: made once, there, and used here.
+	for (const l of via ? ctx.lent[item] || [] : []) {
+		const n = Math.min(l.left, outstanding);
+		if (n <= 0) continue;
+		l.left -= n;
+		outstanding -= n;
+		node.shared = (node.shared || 0) + n;
+		// The units its build holds are now set aside for this craft.
+		const held = Math.min(l.held, n);
+		if (held > 0) {
+			l.held -= held;
+			const from = acc.reservedBy[item].find(h => h.targetId === l.targetId && h.via === null);
+			from.qty -= held;
+			if (!from.qty) acc.reservedBy[item].splice(acc.reservedBy[item].indexOf(from), 1);
+			acc.reservedBy[item].push({ targetId: ctx.targetId, targetItem: ctx.targetItem, qty: held, via });
+		}
+		if (n > held) {
+			const part = (n - held) / l.toMake;
+			(node.from || (node.from = [])).push({ tree: l.tree, part });
+			ctx.owed += l.missingUnits * part;
+		}
+	}
 	if (outstanding <= 0) return node;
 
 	const recipe = recipeFor(item, ctx.strategy, ctx.recipes);
@@ -277,7 +300,6 @@ export function plan({ stock = {}, targets = [], strategy = {}, recipes = defaul
 	recipes = resolveRoutes(strategy, recipes);
 	const pool = { ...stock };
 	const acc = { reserved: {}, reservedBy: {}, toCraft: {}, missing: {} };
-	const results = [];
 
 	// What a build has already made is its own, not stock for the rest:
 	// set aside first, so neither this build nor one above it counts the
@@ -294,12 +316,27 @@ export function plan({ stock = {}, targets = [], strategy = {}, recipes = defaul
 		});
 	}
 
-	for (const target of targets) {
-		if (target.active === false) continue;
+	// A thing queued on its own and also an ingredient of another build is
+	// one thing, not two: the parts of a Carrack queued beside the Carrack
+	// were planned for themselves and again inside the ship. So a build is
+	// planned after the queued ones it is made from, and takes theirs.
+	const lent = {};
+	const planned = new Map();
+	const madeFrom = (item, seen = new Set()) => {
+		for (const ing of Object.keys(recipeFor(item, strategy, recipes) || {})) if (!seen.has(ing)) { seen.add(ing); madeFrom(ing, seen); }
+		return seen;
+	};
+	const planTarget = target => {
+		if (target.active === false || planned.has(target)) return;
+		planned.set(target, null);
+		const inside = madeFrom(target.item);
+		for (const t of targets) if (t.item !== target.item && inside.has(t.item)) planTarget(t);
 		const made = Math.min(target.made || 0, target.qty - 1);
 
 		const before = { missing: { ...acc.missing } };
 		const ctx = {
+			lent,
+			owed: 0,
 			targetId: target.id,
 			targetItem: target.item,
 			strategy,
@@ -313,13 +350,18 @@ export function plan({ stock = {}, targets = [], strategy = {}, recipes = defaul
 		for (const [item, qty] of Object.entries(acc.missing)) {
 			missingUnits += qty - (before.missing[item] || 0);
 		}
+		// What the builds it takes from still wait for, it waits for too.
+		missingUnits += Math.ceil(ctx.owed - 1e-9);
+		(lent[target.item] || (lent[target.item] = [])).push({
+			targetId: target.id, tree, left: tree.need, held: tree.fromStock, toMake: tree.need - tree.fromStock, missingUnits
+		});
 		// On the same footing as the shortfall: the stones scaled by the
 		// failstack the player carries, as explode() scales them, or the
 		// progress was measured against a total the plan never asked for.
 		const total = totalUnits(target.item, target.qty, strategy, recipes, new Set(), failstacks);
 		const progress = total > 0 ? Math.max(0, Math.min(100, ((total - missingUnits) / total) * 100)) : 100;
 
-		results.push({
+		planned.set(target, {
 			id: target.id,
 			item: target.item,
 			qty: target.qty,
@@ -330,7 +372,9 @@ export function plan({ stock = {}, targets = [], strategy = {}, recipes = defaul
 			progress,
 			complete: missingUnits === 0
 		});
-	}
+	};
+	targets.forEach(planTarget);
+	const results = targets.filter(t => planned.get(t)).map(t => planned.get(t));
 
 	const free = {};
 	for (const [item, qty] of Object.entries(stock)) {
@@ -712,10 +756,12 @@ export function costRoutes(item, ctx = {}, seen = new Set()) {
  */
 export function remainingCost(node, ctx = {}) {
 	const total = emptyCost();
-	(function walk(n) {
-		if (n.missing > 0) mergeCost(total, pickRoute(n.item, ctx, new Set()), n.missing);
-		for (const child of n.children || []) walk(child);
-	})(node);
+	(function walk(n, share) {
+		if (n.missing > 0) mergeCost(total, pickRoute(n.item, ctx, new Set()), n.missing * share);
+		for (const child of n.children || []) walk(child, share);
+		// The part of another build's bill it waits for.
+		for (const f of n.from || []) walk(f.tree, share * f.part);
+	})(node, 1);
 	return total;
 }
 

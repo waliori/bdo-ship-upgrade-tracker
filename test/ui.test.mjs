@@ -175,7 +175,7 @@ test('To Get opens on the way to get it, follows the goal picked, and hands a pi
 		store.setStock('Crow Coin', 5000);
 	});
 	await page.waitForSelector('.way-head', { timeout: 10000 });
-	assert.match(await text(page, '.way-headline'), /done in|not inside/i);
+	assert.match(await text(page, '.way-headline'), /gathered in|for what can be counted|not inside/i);
 	// The plan is a numbered run of steps, not a heap of groups.
 	assert.ok(await count(page, '.way-step') >= 2, 'more than one step');
 	assert.equal(await page.evaluate(() => document.querySelector('.way-step-n').textContent.trim()), '1');

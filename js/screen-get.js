@@ -24,12 +24,12 @@ import { T, TT, said, gameName, nameHas } from './i18n.js';
 import * as store from './state.js';
 import { img, codexName, copyName, costCtx, costText, groundsFor, heldBox } from './ui-bits.js';
 import {
-	snapshot, barterData, barterOpts, totalsToGo, query, setQuery, rows, recipes, CROW_COIN, SILVER
+	snapshot, barterData, barterOpts, query, setQuery, rows, recipes, CROW_COIN, SILVER
 } from './ui-state.js';
 import { shoppingList, waysToGet, yieldOf } from './planner.js';
 import { coinBuyButton } from './coin-shop.js';
-import { PRESETS, DAY_CHOICES, DOING, wayText, groupLegs, listDraws, questPays } from './get-plan.js';
-import { theWay, getOrders, questDoneNow } from './get-way.js';
+import { PRESETS, DAY_CHOICES, DOING, wayText, wayHeadline, groupLegs, listDraws, questPays } from './get-plan.js';
+import { theWay, billToGo, getOrders, questDoneNow } from './get-way.js';
 import { todayFor, sailToday } from './barter/get-today.js';
 import { openDialog } from './dialogs.js';
 import { openPicker } from './picker.js';
@@ -106,7 +106,7 @@ let allWanted = false;
  * am I missing" to "so how do I get that one".
  */
 function stillToGet(q) {
-	const totals = totalsToGo();
+	const totals = billToGo();
 	const market = marketSilver();
 	// The two currencies are in the pouch above, priced and held; here
 	// they would be two icons with no source and no recipe.
@@ -187,7 +187,7 @@ export function renderGet() {
 	}
 
 	const body = groups.map(g => {
-		const total = g.coins ? T('{n} coins', { n: F(g.coins) }) : g.silver ? T('{n} silver', { n: F(g.silver) })
+		const total = g.coins || g.silver ? T('If you buy it all: {cost}', { cost: g.coins ? T('{n} coins', { n: F(g.coins) }) : T('{n} silver', { n: F(g.silver) }) })
 			: g.items.length === 1 ? T('{n} item', { n: g.items.length }) : T('{n} items', { n: g.items.length });
 		const col = g.coins ? 'amber' : g.silver ? 'blue' : 'plain';
 		return `<div class="panel">
@@ -340,12 +340,9 @@ function stepTotal(g) {
  *  that moved it there, so the answer and its reasons are one card. */
 function planHead(way, steps, things) {
 	const o = way.orders;
-	const headline = way.stalled ? T('Not inside a year')
-		: way.reachable ? T('Done in {days}', { days: dayWord(way.days) })
-		: way.residual.length === 1
-			? T('Done in {days}, but for {n} thing', { days: dayWord(way.days), n: way.residual.length })
-			: T('Done in {days}, but for {n} things', { days: dayWord(way.days), n: way.residual.length });
+	const headline = wayHeadline(way);
 	const pace = way.longPole ? way.longPole.text
+		: way.undated || way.aside.length ? ''
 		: way.days === 1 ? T('Everything on the list fits inside today.')
 		: T('Nothing on the list is waiting on a clock.');
 	// The barter is the one part nobody can promise a day for.
@@ -387,7 +384,9 @@ function planHead(way, steps, things) {
 			<div class="way-head-say">
 				<div class="way-eyebrow">${T('Your plan')}</div>
 				<div class="way-headline">${esc(headline)}</div>
-				<p class="way-pace">${esc(guess && !/[.!?]$/.test(pace) ? `${pace}.${guess}` : pace + guess)}</p>
+				<p class="way-pace">${esc(guess && pace && !/[.!?]$/.test(pace) ? `${pace}.${guess}` : (pace + guess).trim())}</p>
+				${way.aside.length ? `<div class="way-aside"><b>${T('Not counted in the days')}</b><ul>${way.aside.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+				${way.notes.length ? `<ul class="way-notes">${way.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
 			</div>
 			<div class="way-tiles">
 				<div class="way-tile amber">
@@ -473,6 +472,7 @@ function questStep(way, n, q) {
 				<div class="way-where">${esc(said(x.quest.where || ''))}</div>
 				<div class="quest-rewards way-pays">${takeChips}${fixedChips}${coins}${pick}</div>
 				${over}
+				${x.then.map(t => `<div class="way-over">${T('on {n} of the runs take {list} instead', { n: F(t.times), list: Object.entries(x.quest.choice[t.pick]).map(([i, n]) => `${F(n)}× ${esc(gameName(i))}`).join(', ') })}</div>`).join('')}
 			</div>
 		</div>`;
 	};
@@ -498,7 +498,7 @@ function questStep(way, n, q) {
 			<div class="way-legend">
 				<span><i class="sw teal"></i>${T('materials handed to you')}</span>
 				<span><i class="sw amber"></i>${T('Crow Coins it pays')}</span>
-				${way.coins.income ? `<span class="way-knob-note">${T('they pay {n} coins in all', { n: F(way.coins.income) })}</span>` : ''}
+				${way.coins.income > way.coins.bartered ? `<span class="way-knob-note">${T('they pay {n} coins in all', { n: F(way.coins.income - way.coins.bartered) })}</span>` : ''}
 			</div>
 			${groups}
 		</div>`}
@@ -606,7 +606,7 @@ function blockedDialog() {
 /** A barter row's word on today: on the board and how much, or not. */
 function todayLine(item) {
 	const t = today();
-	if (!t.layout) return '';
+	if (!t.layout || item === CROW_COIN) return '';
 	const r = t.rows.find(x => x.item === item);
 	if (!r) return `<div class="row-sub way-today off">${T('not on today’s layout ({layout})', { layout: layoutName(t.layout) })}</div>`;
 	const isles = esc(r.deals.map(d => gameName(d.isle)).filter((x, i, a) => a.indexOf(x) === i).join(', '));
@@ -673,7 +673,8 @@ function renderWay(q) {
 	const legs = q ? way.legs.filter(l => nameHas(l.item, q)) : way.legs;
 	const groups = groupLegs(legs);
 	const questsHTML = way.orders.quests ? questStep(way, 1, q) : '';
-	const things = legs.filter(l => l.kind !== 'short').length;
+	// One thing got two ways is still one thing: the count matches the list above.
+	const things = new Set(legs.filter(l => l.kind !== 'short').map(l => l.item)).size;
 	const steps = groups.length + (questsHTML ? 1 : 0);
 	let n = questsHTML ? 1 : 0;
 
@@ -691,13 +692,13 @@ function renderWay(q) {
 		const sub = draws ? `${said(meta.sub)} ${T('{draws}, over {days}.', { draws, days: dayWord(way.days) })}` : said(meta.sub);
 		const id = `step-${g.kind}`;
 		const foot = g.kind === 'coin' ? `<div class="way-step-foot">${esc(coinFoot(way))}</div>`
-			: g.kind === 'quest' && way.coins.income ? `<div class="row way-coin-row">
+			: g.kind === 'quest' && way.coins.income > way.coins.bartered ? `<div class="row way-coin-row">
 				${img(CROW_COIN, 'row-icon sm')}
 				<div class="row-main">
 					<div class="row-name amber">${T('Crow Coins from these quests')}</div>
 					<div class="row-sub">${T('added up across every quest in step 1, and spent in the shop below')}</div>
 				</div>
-				<div class="way-qty"><div class="qty-out amber">${F(way.coins.income)}</div></div>
+				<div class="way-qty"><div class="qty-out amber">${F(way.coins.income - way.coins.bartered)}</div></div>
 			</div>` : '';
 		return `<div class="panel way-step">
 			${stepHead(n, meta.tone, said(meta.title), sub, stepTotal(g), id)}
@@ -721,7 +722,8 @@ function renderWay(q) {
 function coinFoot(way) {
 	const c = way.coins;
 	const parts = [T('{n} held', { n: F(c.purse) })];
-	if (c.income) parts.push(T('{n} the quests pay', { n: F(c.income) }));
+	if (c.income > c.bartered) parts.push(T('{n} the quests pay', { n: F(c.income - c.bartered) }));
+	if (c.bartered) parts.push(T('{n} the barter pays', { n: F(c.bartered) }));
 	if (c.reserve) parts.push(T('{n} kept back', { n: F(c.reserve) }));
 	parts.push(T('{n} left after this', { n: F(Math.max(0, c.purse - c.reserve + c.income - c.spend)) }));
 	return parts.join(' · ');

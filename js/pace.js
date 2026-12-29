@@ -1,15 +1,14 @@
-// How fast a build is actually moving, and when it lands at that pace.
+// How fast a build is actually moving.
 //
-// The plan says how much is left; the thing a grinder wants to know is
-// how many more evenings that is. Each day a build is in the queue, the
-// units it has covered are noted once; the pace is the change over the
-// last fortnight, and the finish is the shortfall divided by it. The
+// Each day a build is in the queue, the units it has covered are noted
+// once; the pace is the change over the last fortnight. The
 // diary rides in the profile, so it syncs with the save and a phone and
 // a desktop agree on the pace -- written quietly, since nobody typed it
 // and nobody would want to undo it.
 
 import * as store from './state.js';
 import { T } from './i18n.js';
+import { F } from './fmt.js';
 
 const WINDOW_DAYS = 14;
 const KEEP_DAYS = 30;
@@ -52,8 +51,8 @@ export function recordProgress(targets, now = Date.now()) {
 }
 
 /**
- * The pace of one build: units a day over the window, and the days left
- * at that pace. Null until there are two different days to compare;
+ * The pace of one build: units a day over the window, and the days
+ * they cover. Null until there are two different days to compare;
  * `perDay` 0 when nothing has moved.
  */
 export function paceOf(target, now = Date.now()) {
@@ -67,22 +66,21 @@ export function paceOf(target, now = Date.now()) {
 	if (span < 1) return null;
 	const covered = Math.max(0, target.totalUnits - target.missingUnits);
 	const perDay = Math.max(0, (covered - entry[first]) / span);
-	const left = target.missingUnits;
-	return { perDay, span, daysLeft: left <= 0 ? 0 : perDay > 0 ? left / perDay : Infinity };
+	return { perDay, span };
 }
 
-/** "about 19 days at this fortnight's pace", or why there is no figure. */
+/** What the last days brought, in the units the card counts in. How long
+ *  the rest takes is To Get's to say: units spread over the pace read "81
+ *  days" beside its 6, ten thousand saps weighing what one rare part does. */
 export function paceText(target, now = Date.now()) {
 	const p = paceOf(target, now);
-	if (!p) return '';
-	if (target.missingUnits <= 0) return '';
-	if (p.perDay <= 0) return p.span === 1 ? T('no progress in the last day') : T('no progress in the last {n} days', { n: p.span });
-	const d = p.daysLeft;
-	const when = d < 1 ? T('less than a day') : d < 1.5 ? T('about a day') : T('about {n} days', { n: Math.round(d) });
-	return p.span === 1 ? T("{when} at the last day's pace", { when }) : T("{when} at the last {n} days' pace", { when, n: p.span });
+	if (!p || target.missingUnits <= 0) return '';
+	const n = Math.round(p.perDay * p.span);
+	if (n <= 0) return p.span === 1 ? T('no progress in the last day') : T('no progress in the last {n} days', { n: p.span });
+	return p.span === 1 ? T('+{n} in the last day', { n: F(n) }) : T('+{n} in the last {days} days', { n: F(n), days: p.span });
 }
 
-/** For tests: forget everything. */
+/** Forget everything: what was covered jumped for a reason that is no pace. */
 export function resetPace() {
 	store.setProfileQuiet('progress', null);
 }

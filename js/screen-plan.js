@@ -9,15 +9,15 @@ import * as store from './state.js';
 import { img, codexName, amountInput, sourceOf } from './ui-bits.js';
 import {
 	recipes, rows, snapshot, query, planFilter, sort, sorter, sortSelect,
-	readyCrafts, craftStock, totalsToGo
+	readyCrafts, craftStock
 } from './ui-state.js';
 import { maxCraftable, parseEnhanced } from './planner.js';
 import { pendingEnhancements } from './screen-workshop.js';
-import { todaysQuests } from './get-way.js';
+import { todaysQuests, billToGo } from './get-way.js';
 
 
 export function renderPlan() {
-	const totals = totalsToGo();
+	const totals = billToGo();
 	const ready = readyCrafts();
 
 	// Raw units, the Builds card's measure: summing the rows counted a
@@ -29,7 +29,7 @@ export function renderPlan() {
 		need += t.totalUnits;
 		have += Math.max(0, t.totalUnits - t.missingUnits);
 	}
-	const pct = need ? Math.round((have / need) * 100) : 0;
+	const pct = need ? Math.floor((have / need) * 100) : 0;
 
 	// What the money costs is on the pouch, right above these -- To Get
 	// carries the exact breakdown -- so it is not repeated here.
@@ -214,6 +214,7 @@ function shortFor(item) {
 					map.set(node.item, set);
 				}
 				(node.children || []).forEach(walk);
+				(node.from || []).forEach(f => walk(f.tree));
 			};
 			if (target.tree) walk(target.tree);
 		}

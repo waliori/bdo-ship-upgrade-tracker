@@ -903,6 +903,7 @@ const PROFILE_LABELS = {
 	orders: () => T('Changed the sailing orders'),
 	bag: () => T('Changed how your bag is used'),
 	getOrders: () => T('Changed how the list is to be got'),
+	notMine: () => T('Said a ship or part is not yours yet'),
 	homemade: () => T('Changed what your workers make'),
 	matSeen: () => T('Noted what the material list shows'),
 	shutOffers: () => T('Noted an island that would not trade')

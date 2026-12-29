@@ -5,6 +5,7 @@ import { esc, F, FC } from '../fmt.js';
 import { T, gameName } from '../i18n.js';
 import * as store from '../state.js';
 import { img, copyName } from '../ui-bits.js';
+import { marketStock } from '../market.js';
 import { barterProfile, SILVER, CROW_COIN, totalsToGo } from '../ui-state.js';
 import { barterKey } from '../clock.js';
 import { currentShip, shownHold, shownSlots } from '../ship.js';
@@ -690,7 +691,7 @@ export function materialParts(me, data) {
 	// none is held anywhere. The route is laid out with it all the same,
 	// so the sailor sees what the day would bring and what it takes.
 	const missing = toClimb.length ? `<section class="panel run-list orange mat-goods"><div class="panel-head"><h2 class="panel-title">${T('To get first')}</h2><span class="panel-sub">${T('not held, or not enough of it · the run goes without')}</span></div>
-		${toClimb.map(m => good(m.give, m.climb, `${T('for {isles}', { isles: esc(m.islands.map(n => isleShort(n)).join(', ')) })} · ${m.kind === 'good' ? T('a trade good: climbed for on an item refresh, another day') : m.kind === 'land' ? T('a land good, bought ashore') : T('a ship material the table deals: tick islands for it too')}`, m.kind === 'material' && materials().some(x => x.name === m.give) ? `<button class="chip" data-act="barter-mat-go" data-item="${esc(m.give)}" title="${T('Tick the islands showing it today')}">${T('tick it')}</button>` : '')).join('')}
+		${toClimb.map(m => good(m.give, m.climb, `${T('for {isles}', { isles: esc(m.islands.map(n => isleShort(n)).join(', ')) })} · ${m.kind === 'good' ? T('a trade good: climbed for on an item refresh, another day') : m.kind === 'land' ? (marketStock(m.give) === 0 ? T('a land good the Market lists none of right now') : T('a land good, bought ashore')) : T('a ship material the table deals: tick islands for it too')}`, m.kind === 'material' && materials().some(x => x.name === m.give) ? `<button class="chip" data-act="barter-mat-go" data-item="${esc(m.give)}" title="${T('Tick the islands showing it today')}">${T('tick it')}</button>` : '')).join('')}
 	</section>` : '';
 	// Gives held that the run could not take aboard: on a fast run, the
 	// full pace would go back for them; on a full run, one island asks

@@ -61,6 +61,21 @@ export function shipName() {
 	return 'Epheria Sailboat';
 }
 
+/**
+ * What the sailor says they sail with and the inventory does not hold: the
+ * hull they chose, and whatever is fitted or kept in a setup that the queue
+ * is about to make again. `wanted` is what the plan has still to craft or
+ * get. Asked, never assumed: a ship can be picked just to look at it.
+ */
+export function unrecorded(wanted = {}) {
+	const no = new Set(store.getProfile('notMine', []) || []);
+	const chosen = store.getProfile('crewShip', null);
+	const kept = Object.values(store.getProfile('setups', {}) || {}).map(s => s && s.ship);
+	const fitted = Object.values(store.getProfile('fitted', {}) || {}).flatMap(f => Object.values(f || {}));
+	return [...new Set([chosen, ...[...kept, ...fitted].filter(i => wanted[i] > 0)])]
+		.filter(i => i && (shipStats[i] || partStats[splitLevel(i).part]) && !no.has(i) && !(store.getStock(i) > 0));
+}
+
 /** Every part that goes in a slot on a hull, best tier first. */
 export function partsForSlot(ship, slot) {
 	return Object.keys(partStats)

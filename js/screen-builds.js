@@ -13,7 +13,9 @@ import { img, codexName, amountInput, costCtx, costText, buildableItems } from '
 import { snapshot } from './ui-state.js';
 import { planOne, bottlenecks, routeOf, routeKey, remainingCost } from './planner.js';
 import { paceText } from './pace.js';
-import { currentShip } from './ship.js';
+import { theWay } from './get-way.js';
+import { wayHeadline } from './get-plan.js';
+import { currentShip, unrecorded } from './ship.js';
 
 /* Remove is a bin, set apart from pause: two same-sized squares side by
    side, with a 10-pixel × the one the thumb met first, made the queue's
@@ -94,6 +96,16 @@ export function renderBuilds() {
 		<button class="act add-build" data-act="add-build">${T('+ Add a build')}</button>
 	</div>`;
 
+	const wanted = { ...snapshot.toCraft, ...snapshot.missing };
+	const mine = unrecorded(wanted).map(item => `<div class="build-held own-ask">
+		${img(item, 'row-icon')}
+		<span>${wanted[item] > 0
+			? T('You sail with {item}, but it is not in your inventory, so the queue makes another one. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` })
+			: T('You sail {item}, but it is not in your inventory. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` })}</span>
+		<button class="act go small" data-act="own-have" data-item="${esc(item)}">${T('I have it')}</button>
+		<button class="act quiet small" data-act="own-not" data-item="${esc(item)}">${T('Not yet')}</button>
+	</div>`).join('');
+
 	const list = targets.length ? targets.map((t, i) => {
 		const r = byId.get(t.id);
 		const pct = r ? r.progress : 0;
@@ -115,7 +127,7 @@ export function renderBuilds() {
 					<span class="build-state ${state}">${stateLabel}</span>
 				</div>
 				<div class="bar tall"><i class="fill" style="width:${pct.toFixed(1)}%"></i></div>
-				<div class="build-meta">${T('Priority {n}', { n: i + 1 })} · <span class="n">${FD(pct, 1)}%</span> · ${esc(units)}${made}${routeNote(t.item)}</div>
+				<div class="build-meta">${T('Priority {n}', { n: i + 1 })} · <span class="n">${FD(r && r.missingUnits > 0 ? Math.floor(pct * 10) / 10 : pct, 1)}%</span> · ${esc(units)}${made}${routeNote(t.item)}</div>
 				${held > 0 ? `<div class="build-held">
 					<span>${held < t.qty - (t.made || 0)
 						? T('In your inventory: {n} of the {left} still to make', { n: F(held), left: F(t.qty - (t.made || 0)) })
@@ -125,13 +137,13 @@ export function renderBuilds() {
 				${statsLine(t.item) ? `<div class="build-meta build-stats" title="${T('What this hull is, in the game\'s own numbers — see Crew for the rest')}">${esc(statsLine(t.item))}</div>` : ''}
 				${(() => {
 					// The bill for finishing this one: every leaf its tree
-					// could neither cover from stock nor make, priced the
-					// way the plan will actually get it.
+					// could neither cover from stock nor make, at its
+					// shop price: To Get finds cheaper ways.
 					if (!r || r.missingUnits <= 0) return '';
 					const left = remainingCost(r.tree, costCtx());
 					const pace = paceText(r);
-					return `<div class="build-cost">${T('Still to get: {cost}', { cost: esc(costText(left)) })}</div>${pace
-						? `<div class="build-meta build-pace" title="${T('Units covered over the last fortnight, against what is left')}">${esc(pace)}</div>` : ''}`;
+					return `<div class="build-cost">${T('If you buy it all: {cost}', { cost: esc(costText(left)) })}</div>${pace
+						? `<div class="build-meta build-pace" title="${T('Units covered over the last fortnight')}">${esc(pace)}</div>` : ''}`;
 				})()}
 			</div>
 			<div class="build-actions">
@@ -151,16 +163,17 @@ export function renderBuilds() {
 	// What is still missing is To Get's to list; the queue only says how
 	// much there is and opens it, so the same rows are not read twice.
 	const every = bottlenecks(snapshot, Infinity);
+	const way = every.length ? theWay() : null;
 	const blockHTML = every.length ? `<div class="panel builds-short">
 		<div class="panel-head">
 			<h2 class="panel-title amber">${T('Still to get')}</h2>
-			<span class="panel-sub">${every.length === 1 ? T('{n} thing short', { n: F(every.length) }) : T('{n} things short', { n: F(every.length) })} · ${T('Missing items holding up the queue')}</span>
+			<span class="panel-sub">${every.length === 1 ? T('{n} thing short', { n: F(every.length) }) : T('{n} things short', { n: F(every.length) })} · ${T('Missing items holding up the queue')}${way && way.legs.length ? ` · <b>${esc(wayHeadline(way))}</b>` : ''}</span>
 			<span class="panel-spacer"></span>
 			<button class="act quiet small" data-act="view" data-id="get">${T('Open To Get')}</button>
 		</div>
 	</div>` : '';
 
-	return head + list + blockHTML;
+	return head + mine + list + blockHTML;
 }
 
 /**

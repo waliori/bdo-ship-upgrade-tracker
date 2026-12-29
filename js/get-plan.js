@@ -67,6 +67,11 @@ export const DOING = [
 
 export const DEFAULT_ORDERS = { preset: 'soon', days: 7, reserve: 0, quests: true, barter: true, hunt: false, skip: [] };
 
+/** Draws past this many days are no plan for what a sea monster drops: a
+ *  scale the lists show one time in thirty was a year of refreshes, when
+ *  sailors go and kill for it, alone or with others. */
+export const RARE_DAYS = 60;
+
 /** The longest horizon looked for, in days. Past it the plan says so. */
 export const HORIZON = 365;
 
@@ -88,7 +93,6 @@ const COIN = 'Crow Coin';
 const fmt = F;
 const dayText = n => (n === 1 ? T('{n} day', { n: fmt(n) }) : T('{n} days', { n: fmt(n) }));
 const drawText = n => (n === 1 ? T('{n} draw', { n: fmt(n) }) : T('{n} draws', { n: fmt(n) }));
-const itemText = n => (n === 1 ? T('{n} item', { n: fmt(n) }) : T('{n} items', { n: fmt(n) }));
 const andMoreQuests = n => (n === 1 ? T('and {n} more quest', { n: fmt(n) }) : T('and {n} more quests', { n: fmt(n) }));
 export const listDraws = (n, list) => (list === 'material'
 	? (n === 1 ? T('{n} draw of the material list', { n: fmt(n) }) : T('{n} draws of the material list', { n: fmt(n) }))
@@ -96,6 +100,8 @@ export const listDraws = (n, list) => (list === 'material'
 
 /** A quest's name without its [Daily] / [Weekly] / [Barter] tags. */
 const shortName = q => q.name.replace(/\[[^\]]*\]\s*/g, '').replace(/\s+—.*$/, '');
+
+const rareText = f => (f.rare ? `${T('the lists show it too rarely, about {span} of draws', { span: dayText(Math.ceil(f.rare)) })} · ` : '');
 
 /** The pick-one options of a quest as [{ item, n }], and its fixed rewards likewise. */
 const options = q => (q.choice || []).map(c => Object.entries(c).map(([item, n]) => ({ item, n })));
@@ -112,7 +118,7 @@ export const questPays = (q, item) => fixed(q).some(r => r.item === item) || opt
  * else; 2 has a coin price; 3 a silver one. A lower tier wins a pick,
  * because the other item can still be got another way.
  */
-function factsFor(item, qty, sources, orders) {
+function factsFor(item, qty, sources, orders, lists) {
 	const { coins = {}, silver = {}, market = {}, barter = null, grounds = null, bulk = {}, acquisition = {} } = sources;
 	const f = { item, qty, coin: 0, falasi: 0, market: 0, forecast: null, perRefresh: 0, list: null, grounds: [], bulk: bulk[item] || null, node: '' };
 	if (coins[item] > 0) f.coin = coins[item];
@@ -137,8 +143,12 @@ function factsFor(item, qty, sources, orders) {
 	// ...or one it has none of and never sold: no buy, and said so.
 	if (methods.Market && !f.market && !f.falasi) f.unpriced = (sources.unlisted || {})[item] ? 'unlisted' : 'market';
 	if (methods.Purchase && !f.coin && !f.falasi) f.buy = methods.Purchase.join(', ');
+	// How many the Market lists right now, null where it did not say.
+	f.listed = f.market && sources.listed ? sources.listed(item) : null;
 	f.instant = f.falasi > 0 || f.market > 0;
 	f.timed = f.perRefresh > 0;
+	const wait = f.timed ? qty / f.perRefresh / (lists[f.list] || 1) : 0;
+	if (wait > RARE_DAYS && f.drops.length && !f.coin && !f.instant) { f.timed = false; f.rare = wait; }
 	f.tier = f.instant ? 3 : f.coin ? 2 : f.timed ? 1 : 0;
 	return f;
 }
@@ -190,7 +200,7 @@ function allocate(H, facts, sources, state, orders) {
 	}
 	const sched = new Map();   // id -> { q, completions, picks: {i: n}, pays: {item: n}, coins }
 	const take = (q, pick, over = null) => {
-		const s = sched.get(q.id) || { q, completions: 0, picks: {}, pays: {}, gives: {}, coins: 0, forCoins: false, over: null };
+		const s = sched.get(q.id) || { q, completions: 0, picks: {}, pays: {}, gives: {}, coins: 0, forCoins: false, overs: {} };
 		s.completions += 1;
 		for (const { item, n } of fixed(q)) {
 			if (item === COIN) { s.coins += n; continue; }
@@ -207,7 +217,7 @@ function allocate(H, facts, sources, state, orders) {
 		}
 		if (pick !== null && pick !== undefined) {
 			s.picks[pick] = (s.picks[pick] || 0) + 1;
-			if (over && !s.over) s.over = over;
+			if (over && !s.overs[pick]) s.overs[pick] = over;
 			for (const { item, n } of options(q)[pick]) {
 				const left = short.get(item);
 				if (left > 0) {
@@ -221,6 +231,10 @@ function allocate(H, facts, sources, state, orders) {
 		if (q.group) groupLeft[q.group] -= 1;
 		sched.set(q.id, s);
 	};
+	// What one completion pays of an item, as the game gives it: an average
+	// over every completion read "0 a day" of a quest run on for its coins.
+	const pays1 = (s, item) => fixed(s.q).reduce((a, r) => a + (r.item === item ? r.n : 0), 0)
+		+ Math.max(0, ...Object.keys(s.picks).map(i => options(s.q)[i].reduce((a, r) => a + (r.item === item ? r.n : 0), 0)));
 	const used = q => (sched.get(q.id) || { completions: 0 }).completions;
 	const room = q => used(q) < capOf(q) && (!q.group || groupLeft[q.group] > 0);
 	// Which pick-one option does the most good right now, by the tier of
@@ -279,7 +293,7 @@ function allocate(H, facts, sources, state, orders) {
 			// strung together with dots they read as one long one.
 			lines: from.slice(0, 5).map(s => {
 				const c = cadenceOf(s.q);
-				const each = (s.gives[item] || s.pays[item]) / s.completions;
+				const each = pays1(s, item);
 				const per = c === 'daily' ? T('{n} a day', { n: fmt(each) }) : c === 'weekly' ? T('{n} a week', { n: fmt(each) }) : T('{n} once', { n: fmt(each) });
 				const pick = Object.keys(s.picks).length
 					? T('{per} from {quest} (take it)', { per, quest: gameName(shortName(s.q)) })
@@ -292,7 +306,7 @@ function allocate(H, facts, sources, state, orders) {
 			}).concat(from.length > 5 ? [andMoreQuests(from.length - 5)] : []),
 			why: from.slice(0, 4).map(s => {
 				const c = cadenceOf(s.q);
-				const each = (s.gives[item] || s.pays[item]) / s.completions;
+				const each = pays1(s, item);
 				const per = c === 'daily' ? T('{n} a day', { n: fmt(each) }) : c === 'weekly' ? T('{n} a week', { n: fmt(each) }) : T('{n} once', { n: fmt(each) });
 				return Object.keys(s.picks).length
 					? T('{per} from {quest} (take it)', { per, quest: gameName(shortName(s.q)) })
@@ -311,9 +325,17 @@ function allocate(H, facts, sources, state, orders) {
 			silverSpend += f.falasi * left;
 			short.set(f.item, 0);
 		} else if (f.market) {
-			leg(f.item, { kind: 'market', qty: left, silver: f.market * left, why: T('about {n} silver each on the Central Market, last sold', { n: fmt(f.market) }) });
-			silverSpend += f.market * left;
-			short.set(f.item, 0);
+			// Past what is listed, another counted way when there is one;
+			// else the Market all the same, said as a wait on its sellers.
+			const few = f.listed !== null && f.listed < left;
+			const units = few && ((f.coin && orders.preset !== 'coins') || (f.timed && orders.barter)) ? f.listed : left;
+			if (units <= 0) continue;
+			leg(f.item, {
+				kind: 'market', qty: units, silver: f.market * units, ...(few && units === left ? { listed: f.listed } : {}),
+				why: T('about {n} silver each on the Central Market, last sold', { n: fmt(f.market) }) + (few ? ` · ${T('{n} listed now', { n: fmt(f.listed) })}` : '')
+			});
+			silverSpend += f.market * units;
+			short.set(f.item, left - units);
 		}
 	}
 
@@ -321,12 +343,13 @@ function allocate(H, facts, sources, state, orders) {
 	const purseCoins = Math.max(0, (purse.coins || 0) - orders.reserve);
 	const scheduledCoins = () => [...sched.values()].reduce((a, s) => a + s.coins, 0);
 	let coinSpend = 0;
+	let barterCoins = 0;
 	const buy = (f, units, why) => {
 		leg(f.item, { kind: 'coin', qty: units, coins: f.coin * units, unit: T('{n} coins each', { n: fmt(f.coin) }), why });
 		coinSpend += f.coin * units;
 		short.set(f.item, short.get(f.item) - units);
 	};
-	const budget = () => purseCoins + scheduledCoins() - coinSpend;
+	const budget = () => purseCoins + scheduledCoins() + barterCoins - coinSpend;
 	// Nothing else sells it: the coins go here first, whatever the goal.
 	const mustBuy = facts.filter(f => f.coin && !f.timed && !f.instant);
 	for (const f of mustBuy) {
@@ -350,6 +373,9 @@ function allocate(H, facts, sources, state, orders) {
 	// sure count.
 	const cap = { trade: playDays * lists.trade, material: playDays * lists.material };
 	const usedRefreshes = { trade: 0, material: 0 };
+	// The coins one draw of the trade list pays, by the same forecast.
+	const paid = orders.barter && sources.barter && lists.trade > 0 ? sources.barter(COIN, 1000) : null;
+	const coinDraw = paid && !paid.gate && paid.limit && paid.limit.refreshes > 0 ? 1000 / paid.limit.refreshes : 0;
 	const bartered = orders.barter
 		? facts.filter(f => f.timed && short.get(f.item) > 0)
 			.sort((a, b) => (a.coin ? 1 : 0) - (b.coin ? 1 : 0) || b.coin - a.coin)
@@ -413,12 +439,23 @@ function allocate(H, facts, sources, state, orders) {
 				sched.get(q.id).forCoins = true;
 			}
 		}
+		// Then the islands that pay in coins, on the draws the materials
+		// left: a sailor who barters was told to run errands for a year.
+		const draws = coinDraw ? Math.min(cap.trade - usedRefreshes.trade, Math.ceil((coinsShort() - budget()) / coinDraw)) : 0;
+		if (draws > 0) {
+			barterCoins = Math.floor(draws * coinDraw);
+			usedRefreshes.trade += draws;
+			legs.set(COIN, [...(legs.get(COIN) || []), {
+				kind: 'barter', qty: barterCoins, refreshes: draws, list: 'trade', days: draws / lists.trade,
+				why: `${listDraws(draws, 'trade')} · ${T('for the coins')}`
+			}]);
+		}
 		for (const f of facts) {
 			const left = short.get(f.item);
 			if (!f.coin || left <= 0) continue;
 			if (orders.preset === 'coins' && !mustBuy.includes(f)) continue;
 			const units = Math.min(left, Math.floor(budget() / f.coin));
-			if (units > 0) buy(f, units, T('the coin quests pay for it'));
+			if (units > 0) buy(f, units, barterCoins ? T('the quests and the barter pay for it') : T('the coin quests pay for it'));
 		}
 	}
 
@@ -435,10 +472,10 @@ function allocate(H, facts, sources, state, orders) {
 		if (coinable && coinsShort() > 0) {
 			leg(f.item, { kind: 'short', qty: left, coins: f.coin * left, why: T('{n} coins short', { n: fmt(f.coin * left) }) });
 			residual.push({ item: f.item, qty: left, reason: 'coins' });
-			growable = growable || quests.some(q => (q.rewards || {})[COIN] > 0 && cadenceOf(q) !== 'once');
+			growable = growable || coinDraw > 0 || quests.some(q => (q.rewards || {})[COIN] > 0 && cadenceOf(q) !== 'once');
 			continue;
 		}
-		if ((f.timed && orders.barter) || repeating) {
+		if ((f.timed && orders.barter) || (repeating && !f.rare)) {
 			leg(f.item, { kind: 'short', qty: left, why: T('more days than this horizon holds') });
 			residual.push({ item: f.item, qty: left, reason: 'days' });
 			growable = true;
@@ -451,8 +488,8 @@ function allocate(H, facts, sources, state, orders) {
 		// it drops would shorten the days on a promise nobody can make.
 		if (orders.hunt && f.drops.length) {
 			leg(f.item, {
-				kind: 'hunt', qty: left,
-				why: `${T('yours to hunt')} · ${T('drops from {names}', { names: f.drops.slice(0, 3).map(gameName).join(', ') })} · ${T('never counted in the days')}`
+				kind: 'hunt', qty: left, open: true,
+				why: `${T('yours to hunt')} · ${rareText(f)}${T('drops from {names}', { names: f.drops.slice(0, 3).map(gameName).join(', ') })} · ${T('never counted in the days')}`
 			});
 			continue;
 		}
@@ -463,7 +500,8 @@ function allocate(H, facts, sources, state, orders) {
 		const ways = [];
 		if (f.unpriced === 'unlisted') ways.push(T('none listed on the Central Market'));
 		if (f.buy) ways.push(T('sold by {who}', { who: f.buy }));
-		if (f.grounds.length) ways.push(T('drops from {names}', { names: f.grounds.map(g => gameName(g.name || g)).slice(0, 3).join(', ') }));
+		if (f.rare) ways.push(`${rareText(f)}${T('drops from {names}', { names: f.drops.slice(0, 3).map(gameName).join(', ') })}`);
+		else if (f.grounds.length) ways.push(T('drops from {names}', { names: f.grounds.map(g => gameName(g.name || g)).slice(0, 3).join(', ') }));
 		if (f.bulk) ways.push(T('{n}× {give} buys {gets} at a time', { n: fmt(Math.ceil(left / f.bulk.gets)), give: gameName(f.bulk.give), gets: fmt(f.bulk.gets) }));
 		if (f.node) ways.push(f.node);
 		if (f.forecast && f.forecast.gate) ways.push(T('barter opens after {n} more barters', { n: fmt(f.forecast.gate.short) }));
@@ -473,7 +511,9 @@ function allocate(H, facts, sources, state, orders) {
 		if (orders.quests ? (sources.quests || []).some(q => orders.skip.includes(q.id) && questPays(q, f.item)) : f.quested.length) ways.push(T('a quest reward, which you have switched off'));
 		const unrated = f.grounds.length || f.node;
 		leg(f.item, {
-			kind: 'find', qty: left,
+			// Sold by somebody is a walk to the shop; anything else is a
+			// thing no day can be given for.
+			kind: 'find', qty: left, open: !f.buy,
 			why: !ways.length ? T('no source the app can count')
 				: unrated ? `${ways.join(' · ')} · ${T('no rate is known, so it is not counted in the days')}`
 				: ways.join(' · ')
@@ -482,7 +522,7 @@ function allocate(H, facts, sources, state, orders) {
 
 	return {
 		legs, sched, residual, feasible: !growable,
-		coins: { spend: coinSpend, purse: purse.coins || 0, reserve: orders.reserve, income: scheduledCoins(), short: Math.max(0, coinsShort() - budget()) },
+		coins: { spend: coinSpend, purse: purse.coins || 0, reserve: orders.reserve, income: scheduledCoins() + barterCoins, bartered: barterCoins, want: coinSpend + coinsShort(), short: Math.max(0, coinsShort() - budget()) },
 		silver: { spend: silverSpend, purse: purse.silver || 0, short: Math.max(0, silverSpend - (purse.silver || 0)) },
 		refreshes: { ...usedRefreshes, cap, lists },
 		playDays
@@ -501,7 +541,7 @@ function allocate(H, facts, sources, state, orders) {
  */
 export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} } = {}) {
 	const o = readGetOrders(orders);
-	const facts = Object.entries(missing).filter(([, q]) => q > 0).map(([item, qty]) => factsFor(item, qty, sources, o));
+	const facts = Object.entries(missing).filter(([, q]) => q > 0).map(([item, qty]) => factsFor(item, qty, sources, o, (state.capacity && state.capacity.lists) || { trade: 4, material: 4 }));
 	const empty = { orders: o, days: 0, reachable: true, stalled: false, legs: [], quests: [], groups: [], longPole: null, coins: null, silver: null, residual: [] };
 	if (!facts.length) return empty;
 
@@ -574,7 +614,7 @@ export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} }
 		const also = [];
 		// A hunt leg, or a find leg drawn from the grounds, names the drops
 		// already; said again here it read "drops from X … also: drops from X".
-		const named = mine.some(l => l.kind === 'hunt' || (l.kind === 'find' && f.grounds.length));
+		const named = mine.some(l => l.kind === 'hunt' || (l.kind === 'find' && (f.grounds.length || f.rare)));
 		if (f.drops.length && !named) also.push(T('drops from {names}', { names: f.drops.slice(0, 3).map(gameName).join(', ') }));
 		if (f.bulk) also.push(T('{give} exchanges for {n} at once', { give: gameName(f.bulk.give), n: fmt(f.bulk.gets) }));
 		if (f.node && !mine.some(l => l.kind === 'find' || l.kind === 'hunt')) also.push(f.node);
@@ -589,8 +629,11 @@ export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} }
 		pays: Object.entries(s.pays).map(([it, n]) => ({ item: it, qty: n, gives: s.gives[it] || n })),
 		// What the reward it takes was chosen over, when the other side
 		// of the choice was also something the plan wants. Without this
-		// the pick reads as arbitrary, which is exactly how it read.
-		over: s.over ? s.over.pays.map(x => ({ item: x.item, qty: x.n })) : [],
+		// the pick reads as arbitrary, which is exactly how it read. A
+		// plan that takes both, on different runs, chose neither over the
+		// other: it says how often it takes the second.
+		over: Object.keys(s.picks).length === 1 && Object.values(s.overs)[0] ? Object.values(s.overs)[0].pays.map(x => ({ item: x.item, qty: x.n })) : [],
+		then: Object.keys(s.picks).sort((a, b) => s.picks[b] - s.picks[a]).slice(1).map(i => ({ pick: Number(i), times: s.picks[i] })),
 		coins: s.coins,
 		// "For the coins" only when the coins are all it pays toward.
 		forCoins: s.forCoins && !Object.keys(s.pays).length
@@ -602,15 +645,35 @@ export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} }
 		|| ['daily', 'weekly', 'once'].indexOf(a.cadence) - ['daily', 'weekly', 'once'].indexOf(b.cadence)
 		|| b.completions - a.completions);
 
+	/* ---- what the days leave out, so the answer never promises it ---- */
+	const names = l => l.slice(0, 3).map(gameName).join(', ') + (l.length > 3 ? ` ${T('and {n} more', { n: fmt(l.length - 3) })}` : '');
+	const aside = [];
+	const open = [...new Set(legs.filter(l => l.open).map(l => l.item))];
+	if (open.length) aside.push(T('No rate is known for {items}: go and get it, on top of the days', { items: names(open) }));
+	for (const l of legs) if (l.listed !== undefined) aside.push(T('The Market lists {n} of the {want} {item}: the rest waits on its sellers', { n: fmt(l.listed), want: fmt(Math.ceil(l.qty)), item: gameName(l.item) }));
+	if (result.silver.short > 0) aside.push(T('{n} silver more than you hold: earning it is not counted', { n: fmt(Math.ceil(result.silver.short)) }));
+	if (result.feasible && result.coins.short > 0) aside.push(T('{n} coins short, and nothing you switched on pays them', { n: fmt(Math.ceil(result.coins.short)) }));
+	// Short of coins with nothing to earn them is said once, above.
+	const pole = result.feasible && result.coins.short > 0 ? null : longPole(result, legs, quests, o, H, state);
+	const notes = [];
+	if (!result.coins.purse && result.coins.spend > 0) notes.push(T('Counted from 0 Crow Coins: type what you hold at the top of the page'));
+	const { ships = 0, attempts = 0 } = state.after || {};
+	if (ships) notes.push(ships === 1 ? T('Then {n} ship to build', { n: fmt(ships) }) : T('Then {n} ships to build', { n: fmt(ships) }));
+	if (attempts) notes.push(attempts === 1 ? T('Then {n} enhancement attempt', { n: fmt(attempts) }) : T('Then about {n} enhancement attempts', { n: fmt(attempts) }));
+
 	return {
 		orders: o,
+		aside,
+		notes,
+		// Nothing on the list has a day to give.
+		undated: legs.every(l => l.open),
 		days: H,
 		reachable,
 		stalled: !result.feasible,
 		legs,
 		quests,
 		groups: groupLegs(legs),
-		longPole: longPole(result, legs, quests, o),
+		longPole: pole,
 		coins: result.coins,
 		silver: result.silver,
 		refreshes: result.refreshes,
@@ -653,7 +716,7 @@ export function groupLegs(legs) {
  * with the item that stretches it, since "the material list" on its
  * own tells nobody what to do about it.
  */
-function longPole(result, legs, quests, orders) {
+function longPole(result, legs, quests, orders, H, { isDone = () => false, now = Date.now() } = {}) {
 	const { refreshes, coins } = result;
 	const days = { quest: 0, material: 0, trade: 0, coins: 0 };
 	const item = { quest: null, material: null, trade: null, coins: null };
@@ -663,12 +726,15 @@ function longPole(result, legs, quests, orders) {
 	const most = { material: 0, trade: 0 };
 	for (const l of legs) {
 		if (l.kind !== 'barter') continue;
-		days[l.list] = refreshes[l.list] / (refreshes.lists[l.list] || 1) / perWeek;
+		days[l.list] = Math.min(H, refreshes[l.list] / (refreshes.lists[l.list] || 1) / perWeek);
 		if (l.refreshes > most[l.list]) { most[l.list] = l.refreshes; item[l.list] = l.item; }
 	}
-	// A run of completions as days: the last of n weeklies falls in
-	// the nth week, not at its end.
-	const span = q => q.cadence === 'daily' ? q.completions / perWeek : q.cadence === 'weekly' ? (q.completions - 1) * 7 + 1 : 0;
+	// A run of completions as days: the first weekly is today's, unless it
+	// is done, and each one after it opens at a Thursday reset. Counted in
+	// whole weeks it said eight days under a plan of three.
+	const reset = 2 + Math.floor((untilWeekly(now, currentPlan()) - untilDaily(now, currentPlan())) / 86400e3);
+	const nth = q => q.completions + (isDone(q.quest) ? 1 : 0);
+	const span = q => Math.min(H, q.cadence === 'daily' ? q.completions / perWeek : q.cadence === 'weekly' ? (nth(q) < 2 ? 1 : reset + (nth(q) - 2) * 7) : 0);
 	for (const q of quests) {
 		if (q.forCoins) continue;
 		const d = span(q);
@@ -709,6 +775,15 @@ function longPole(result, legs, quests, orders) {
 		: T('The trade list sets the pace: {draws} for {item}, {pace}', { draws: drawText(draws), item: gameName(item[kind]), pace }) };
 }
 
+/** The answer in a line: when all of it is gathered, or what the days are of. */
+export function wayHeadline(way) {
+	const days = dayText(way.days);
+	return way.stalled ? T('Not inside a year')
+		: way.undated ? T('No day can be given')
+		: way.aside.length ? T('{days} for what can be counted', { days })
+		: T('All gathered in {days}', { days });
+}
+
 /**
  * The plan as text, for the clipboard: the ways as headings, an item a
  * line with its why.
@@ -716,12 +791,10 @@ function longPole(result, legs, quests, orders) {
 export function wayText(way) {
 	if (!way || !way.legs.length) return '';
 	const at = said((PRESETS.find(p => p.id === way.orders.preset) || PRESETS[0]).label);
-	const head = way.stalled ? T('Not inside a year at {at}', { at })
-		: way.reachable ? T('Done in {span} at {at}', { span: dayText(way.days), at })
-		: T('Done in {span} at {at}, but for {items}', { span: dayText(way.days), at, items: itemText(way.residual.length) });
-	const pole = way.longPole ? `\n${way.longPole.text}` : '';
+	const head = `${wayHeadline(way)} · ${at}`;
+	const pole = [way.longPole ? way.longPole.text : '', ...way.aside, ...way.notes].filter(Boolean).map(x => `\n${x}`).join('');
 	const quests = way.quests.length
-		? `\n\n${T('Quests')}\n${way.quests.map(q => `  ${gameName(q.name)}${q.pick !== null && q.quest.choice ? ` — ${T('take {list}', { list: Object.entries(q.quest.choice[q.pick]).map(([i, n]) => `${n}× ${gameName(i)}`).join(', ') })}` : ''}${q.forCoins ? ` — ${T('for the coins')}` : ''} · ${q.cadence === 'once' ? T('once') : `${q.completions}×`}`
+		? `\n\n${T('Quests')}\n${way.quests.map(q => `  ${gameName(q.name)}${q.pick !== null && q.quest.choice ? ` — ${T('take {list}', { list: Object.entries(q.quest.choice[q.pick]).map(([i, n]) => `${n}× ${gameName(i)}`).join(', ') })}` : ''}${q.forCoins ? ` — ${T('for the coins')}` : ''} · ${q.cadence === 'once' ? T('once') : `${q.completions}×, ${q.cadence === 'weekly' ? T('Once a week') : T('Every day')}`}`
 			+ (q.over.length ? `\n      ${T('chosen over {list}', { list: q.over.map(o => `${fmt(o.qty)}× ${gameName(o.item)}`).join(', ') })}` : '')).join('\n')}`
 		: '';
 	const groups = way.groups.map(g => {

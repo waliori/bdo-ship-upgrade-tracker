@@ -119,7 +119,7 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 				// Only what the Market lists: a land good it has never sold
 				// was bought by the hundred (ccjmne, #16).
 				const p = prices[give];
-				const listed = p && p.how === 'market' && Number.isFinite(p.stock) ? Math.max(0, p.stock) : Infinity;
+				const listed = p && Number.isFinite(p.stock) ? Math.max(0, p.stock) : Infinity;
 				if (buy && isLandGood(give) && listed > 0) out.push({ src: 'shop', n: listed });
 			}
 			// The shortfall, got first: into the start harbour's storage,
@@ -167,7 +167,7 @@ export function materialRun({ picks = [], wants = new Map(), reach = 'want', pac
 		// What is not held -- not what the Parley does not pay for, which is
 		// no reason to go and get more of it.
 		const lacks = Math.min(x.tries, want) - Math.min(x.tries, want, canPay);
-		if (lacks > 0) {
+		if (lacks > 0 && !wantOf.has(x.give)) {
 			const m = missing.get(x.give) || { n: 0, islands: [] };
 			m.n += lacks * x.giveN;
 			m.islands.push(place(x));
