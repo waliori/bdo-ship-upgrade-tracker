@@ -7,7 +7,7 @@ someone who has been away. The same notes are in the app itself, under
 
 ## 1.7.5 — Yours first, and plans that make sense
 
-*2026-12-28*
+*2026-12-29*
 
 The last check made sure the figures were right. This one asked of each piece of advice: is it useful, can it be done, and do you not have it already?
 

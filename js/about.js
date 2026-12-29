@@ -67,7 +67,7 @@ export const RELEASES = [
 	{
 		id: '1.7.5',
 		name: TT('Yours first, and plans that make sense'),
-		date: '2026-12-28',
+		date: '2026-12-29',
 		sum: TT('A run takes the land goods you hold first and buys only what is missing. And everything Builds, To Get and the runs advise was read again as a player reads it: what made no sense is fixed.'),
 		blurb: TT('The last check made sure the figures were right. This one asked of each piece of advice: is it useful, can it be done, and do you not have it already?'),
 		thanks: {
@@ -1720,7 +1720,7 @@ export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
 	{
-		date: '2026-12-28',
+		date: '2026-12-29',
 		title: TT('1.7.5: yours first, and plans that make sense'),
 		notes: [
 			TT('<b>Land goods.</b> Yours first, the rest bought, in one run.'),

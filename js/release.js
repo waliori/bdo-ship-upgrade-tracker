@@ -8,5 +8,5 @@
 export const RELEASE = "1.7.5";
 
 /** The newest diary entry, as the "seen" key and as its title. */
-export const LATEST = "2026-12-28:1.7.5: yours first, and plans that make sense";
+export const LATEST = "2026-12-29:1.7.5: yours first, and plans that make sense";
 export const LATEST_TITLE = "1.7.5: yours first, and plans that make sense";
