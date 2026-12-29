@@ -177,7 +177,7 @@ function board(ship, stats, totals) {
 			const lineTitle = s ? seatPitch(seat.pos, s) : held ? T('for {name}: {what}', { name: held.name, what: seatPitch(seat.pos, held) }) : said(seat.effect);
 			return `<button class="seat-line${s ? ' taken' : ''}${armed && !s ? ' armed' : ''}${s && s.id === selId ? ' picked' : ''}" data-act="crew-seat" data-seat="${esc(seat.key)}" data-tip="${esc(lineTitle || said(seat.effect))}">
 				${seatBox(ship, seat, armed).replace(/<button[^>]*>|<\/button>$/g, '')}
-				<span class="seat-line-text">${s ? `${esc(s.name)} <small>${T('{type} · Lv {lv}', { type: esc(gameName(s.type)), lv: s.lv })}</small>` : `<small>${T('empty — {effect}', { effect: esc(said(seat.effect)) })}</small>`}</span>
+				<span class="seat-line-text">${s ? `${esc(s.name)} <small>${s.name === gameName(s.type) ? T('Lv {n}', { n: s.lv }) : T('{type} · Lv {lv}', { type: esc(gameName(s.type)), lv: s.lv })}</small>` : `<small>${T('empty — {effect}', { effect: esc(said(seat.effect)) })}</small>`}</span>
 			</button>`;
 		}).join('')}</div>
 	</div>`).join('');

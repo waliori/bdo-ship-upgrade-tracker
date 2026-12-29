@@ -94,6 +94,15 @@ test('the second voucher waits two hours, and a stop that comes sooner waits wit
 	assert.equal(waited, 90);
 });
 
+test('the first voucher goes in before casting off, so its cooldown runs on the way to the first island', () => {
+	// Fifteen minutes to the first stop, two hours more to the second: drawn at
+	// the first island, the next one was fifteen minutes short of ready.
+	const at = [15, 125];
+	const { rows, waited } = parleyLedger([stop(200000), stop(400000)], { held: 210000, vouchers: 2, minutesAt: k => at[k] });
+	assert.deepEqual(rows.map(r => r.voucher), [true, true]);
+	assert.equal(waited, 0);
+});
+
 test('with no voucher to come the bar is dry, and every barter after it stands', () => {
 	const { rows, short, spent, dryAt, end } = parleyLedger([stop(900000), stop(200000), stop(200000), { wharf: {} }, stop(100000)], { held: 1000000, vouchers: 0 });
 	assert.deepEqual(rows.map(r => [r.dry, r.short, r.after]), [

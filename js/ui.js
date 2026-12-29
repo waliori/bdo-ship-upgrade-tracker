@@ -2635,7 +2635,7 @@ function olderHTML(RELEASES, points, words) {
 			<summary>
 				<span class="news-old-name">${esc(said(r.name))}</span>
 				<span class="news-old-when">${T('version {id} · {date}', { id: esc(r.id), date: esc(r.date) })}</span>
-				<span class="news-old-sum">${esc(said(r.sum || ''))}</span>
+				<span class="news-old-sum">${said(r.sum || '')}</span>
 			</summary>
 			<div class="news-old-body">
 				${r.sections.map(s => `<section class="news-item plain">

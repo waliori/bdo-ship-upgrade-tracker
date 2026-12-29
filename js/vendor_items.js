@@ -152,7 +152,7 @@ export const items = {
 		"Processing": ["Grinding Flax Thread"]
 	},
 	"Hard Pillar": {"Market": ["Central Market"], "Processing": ["Log","Plywood Hardener"]},
-	"Jade Coral Ingot": {"Market": ["Central Market"], "Processing": ["Heating Jade Coral Ingot"]},
+	"Jade Coral Ingot": {"Market": ["Central Market"], "Processing": ["Heating Melted Titanium Shard and coral"]},
 	"Pine Coated Plywood": {"Market": ["Central Market"], "Processing": ["Heating Pine Plywood"]},
 	"Enhanced Flax Fabric": {"Market": ["Central Market"], "Processing": ["Processing Flax Fabric"]},
 

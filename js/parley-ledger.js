@@ -76,8 +76,10 @@ export function parleyLedger(stops, { held = 0, max = PARLEY.max, vouchers = 0, 
 		let now = minutesAt(k) + delay;
 		let drawn = 0;
 		let wait = 0;
+		// The first stop's goes in before casting off: the bar is the same, and
+		// its cooldown runs while the ship sails there.
 		const room = () => max - bar >= voucher;
-		const draw = () => { bar = Math.min(max, bar + voucher); left--; used++; lastVoucherAt = now; drawn++; };
+		const draw = () => { bar = Math.min(max, bar + voucher); left--; used++; lastVoucherAt = k ? now : Math.min(now, delay); drawn++; };
 		const told = said(k);
 		if (told !== undefined) {
 			// Passed, or said: the vouchers drawn here are the ones that were.

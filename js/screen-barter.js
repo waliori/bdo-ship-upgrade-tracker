@@ -77,7 +77,7 @@ export function renderBarter() {
 	const boardRead = material ? matBoardNow().answers.length > 0 : Boolean(b.combo);
 	const boardSaid = material
 		? (matPage ? T('Material layout {id}', { id: esc(matPage.id) }) : boardRead ? T('looked at') : T('the board is not read yet'))
-		: b.combo ? T('Layout {id}', { id: esc(b.combo.id) }) : T('the board is not read yet');
+		: b.combo ? (b.combo.own ? T('Your own board') : T('Layout {id}', { id: esc(b.combo.id) })) : T('the board is not read yet');
 	const cells = [
 		['goal', T('What is today for?'), goalSaid(), goalCardsHTML()],
 		['board', material ? T('Today’s material list') : T('Today’s board'), boardSaid, `${pinnedHTML(b)}${boardHTML(b)}`],

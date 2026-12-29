@@ -287,11 +287,14 @@ export function packApply(asked, want, from) {
  *  Market, to take out of a storage or off the pile of shore goods, and
  *  what the run starts from that is aboard already. */
 export function packingOf(plan, from, chosen = []) {
+	// Over every island that takes it: 29,000 Essence of Liquor for three
+	// islands read "1,000 a trade · 10 trades", the first one's alone.
 	const perTrade = item => {
-		const st = (plan.stops || []).find(x => x.npcId && x.give === item);
-		if (!st) return '';
-		const times = st.times === 1 ? T('{n} trade', { n: F(st.times) }) : T('{n} trades', { n: F(st.times) });
-		return st.giveN > 1 ? `${T('{n} a trade', { n: F(st.giveN) })} · ${times}` : times;
+		const at = (plan.stops || []).filter(x => x.npcId && x.give === item);
+		if (!at.length) return '';
+		const n = at.reduce((a, s) => a + s.times, 0), each = at[0].giveN;
+		const times = n === 1 ? T('{n} trade', { n: F(n) }) : T('{n} trades', { n: F(n) });
+		return each > 1 && at.every(s => s.giveN === each) ? `${T('{n} a trade', { n: F(each) })} · ${times}` : times;
 	};
 	// A good bought for a later trip is a row of its own: into the harbour's
 	// storage, not the hold, and loaded at the call home before its island.
@@ -453,7 +456,7 @@ export function tripsHTML(plan, from, chosen, hold) {
 	const l7 = t => (t.sale ? t.sale.items.filter(i => levelOf(i.item) === 7).reduce((a, i) => a + i.n, 0) : 0);
 	const line = t => {
 		const isl = t.stops.filter(s => s.npcId).length;
-		return `${t.chains.map(cn).join(' · ')} · ${isl === 1 ? T('{n} island', { n: isl }) : T('{n} islands', { n: isl })}${t.sale ? ` · ${lvChips(T('back at {port}: sells {n} [Level 7]', { port: esc(port), n: n1(l7(t)) }))}` : ''}`;
+		return [...t.chains.map(cn), isl ? (isl === 1 ? T('{n} island', { n: isl }) : T('{n} islands', { n: isl })) : '', l7(t) > 0 ? lvChips(T('back at {port}: sells {n} [Level 7]', { port: esc(port), n: n1(l7(t)) })) : ''].filter(Boolean).join(' · ');
 	};
 	const w = lt => shownHold(hold, lt).text;
 	// The fullest a trip gets, by weight and by slots.
@@ -583,6 +586,7 @@ export function afterShelfHTML(plan, from) {
 	const noteOf = x => [x.at ? T('at {where}', { where: gameName(x.at) }) : '', x.how === 'stock' ? T('kept for the stock') : x.how === 'left' ? T('left on the way') : ''].filter(Boolean).join(' · ');
 	const backRows = [...back.values()].filter(x => x.n > 0).sort((a, b) => rankOf(b.item) - rankOf(a.item) || b.n - a.n);
 	const kinds = n => (n === 1 ? T('{n} kind', { n }) : T('{n} kinds', { n }));
+	const goodsSaid = n => (n === 1 ? T('{n} good', { n: F(n) }) : T('{n} goods', { n: F(n) }));
 	const sold = plan.silver > 0 ? `<span class="shelf-tile silver"><b>${FC(Math.round(plan.silver))}</b><span>${T('sold at the wharf')}</span></span>` : '';
 	// Coins are not cargo, so they are not a tile like a good is -- but
 	// they are the whole of what a coin run brings back, and a shelf
@@ -591,7 +595,7 @@ export function afterShelfHTML(plan, from) {
 	const paid = plan.coins > 0 ? `<span class="shelf-tile silver coin">${img(COIN, 'shelf-icon')}<b>${coinRange(purse.min, purse.max)}</b><span>${T('Crow Coins')}</span>${purse.pct ? `<em>${T('+{pct}% for {n} barters', { pct: purse.pct, n: F(purse.count) })}</em>` : ''}</span>` : '';
 	if (!backRows.length && !sold && !paid) return '';
 	return `<section class="panel run-shelves after"><div class="shelf">
-		<div class="shelf-head"><h2 class="panel-title">${T('In the storage after')}</h2><span class="panel-sub">${backRows.length ? `${kinds(backRows.length)} · ${T('{n} goods', { n: F(Math.round(backRows.reduce((a, x) => a + x.n, 0))) })}${plan.silver ? ` · ${T('{silver} sold', { silver: FC(Math.round(plan.silver)) })}` : ''}${plan.coins ? ` · ${T('{n} coins', { n: coinRange(purse.min, purse.max) })}` : ''}` : plan.coins ? T('{n} Crow Coins, and nothing else to carry', { n: coinRange(purse.min, purse.max) }) : plan.silver ? T('all of it sold at the wharf') : T('nothing comes back')}</span></div>
+		<div class="shelf-head"><h2 class="panel-title">${T('In the storage after')}</h2><span class="panel-sub">${backRows.length ? `${kinds(backRows.length)} · ${goodsSaid(Math.round(backRows.reduce((a, x) => a + x.n, 0)))}${plan.silver ? ` · ${T('{silver} sold', { silver: FC(Math.round(plan.silver)) })}` : ''}${plan.coins ? ` · ${T('{n} coins', { n: coinRange(purse.min, purse.max) })}` : ''}` : plan.coins ? T('{n} Crow Coins, and nothing else to carry', { n: coinRange(purse.min, purse.max) }) : plan.silver ? T('all of it sold at the wharf') : T('nothing comes back')}</span></div>
 		<div class="shelf-tiles">${paid}${sold}${backRows.map(x => tile(x.item, x.n, noteOf(x))).join('')}</div>
 	</div></section>`;
 }

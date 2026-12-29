@@ -101,11 +101,16 @@ export const listDraws = (n, list) => (list === 'material'
 /** A quest's name without its [Daily] / [Weekly] / [Barter] tags. */
 const shortName = q => q.name.replace(/\[[^\]]*\]\s*/g, '').replace(/\s+—.*$/, '');
 
-const rareText = f => (f.rare ? `${T('the lists show it too rarely, about {span} of draws', { span: dayText(Math.ceil(f.rare)) })} · ` : '');
+const rareText = f => (f.rare ? `${f.rareOf > 1 ? T('the lists show these drops too rarely, about {span} of draws for all of them', { span: dayText(Math.ceil(f.rare)) }) : T('the lists show it too rarely, about {span} of draws', { span: dayText(Math.ceil(f.rare)) })} · ` : '');
 
 /** The pick-one options of a quest as [{ item, n }], and its fixed rewards likewise. */
 const options = q => (q.choice || []).map(c => Object.entries(c).map(([item, n]) => ({ item, n })));
 const fixed = q => Object.entries(q.rewards || {}).map(([item, n]) => ({ item, n }));
+
+/** How many different things a set of legs brings home. One thing got two
+ *  ways is one thing, one out of reach is still one to get, and the coins
+ *  earned on the way are the means. */
+export const thingsIn = legs => new Set(legs.filter(l => l.item !== COIN).map(l => l.item)).size;
 
 /** Whether a quest gives an item, outright or as one of its picks. */
 export const questPays = (q, item) => fixed(q).some(r => r.item === item) || options(q).some(o => o.some(r => r.item === item));
@@ -132,6 +137,7 @@ function factsFor(item, qty, sources, orders, lists) {
 	if (grounds) f.grounds = grounds(item) || [];
 	const methods = acquisition[item] || {};
 	if (methods.Gathering) f.node = methods.Gathering.join(', ');
+	f.made = (methods.Processing || []).join(', ');
 	// What drops it, as the catalogue names it. The chart only knows the
 	// water for the species it has habitats for, so `grounds` is a subset
 	// of this and never a replacement: Khan drops a tendon whether or not
@@ -147,10 +153,21 @@ function factsFor(item, qty, sources, orders, lists) {
 	f.listed = f.market && sources.listed ? sources.listed(item) : null;
 	f.instant = f.falasi > 0 || f.market > 0;
 	f.timed = f.perRefresh > 0;
-	const wait = f.timed ? qty / f.perRefresh / (lists[f.list] || 1) : 0;
-	if (wait > RARE_DAYS && f.drops.length && !f.coin && !f.instant) { f.timed = false; f.rare = wait; }
+	f.wait = f.timed ? qty / f.perRefresh / (lists[f.list] || 1) : 0;
 	f.tier = f.instant ? 3 : f.coin ? 2 : f.timed ? 1 : 0;
 	return f;
+}
+
+/** What sea monsters drop and the lists hardly show is a hunt: judged by
+ *  all of it together, since it waits on the same draws. Judged one by one,
+ *  four drops under sixty days each made a plan of 122 (2026-12-28). */
+function rareDrops(facts) {
+	for (const list of ['material', 'trade']) {
+		const drops = facts.filter(f => f.timed && f.list === list && f.drops.length && !f.coin && !f.instant);
+		const wait = drops.reduce((a, f) => a + f.wait, 0);
+		if (wait > RARE_DAYS) for (const f of drops) Object.assign(f, { timed: false, rare: wait, rareOf: drops.length, tier: 0 });
+	}
+	return facts;
 }
 
 /**
@@ -505,7 +522,8 @@ function allocate(H, facts, sources, state, orders) {
 		if (f.bulk) ways.push(T('{n}× {give} buys {gets} at a time', { n: fmt(Math.ceil(left / f.bulk.gets)), give: gameName(f.bulk.give), gets: fmt(f.bulk.gets) }));
 		if (f.node) ways.push(f.node);
 		if (f.forecast && f.forecast.gate) ways.push(T('barter opens after {n} more barters', { n: fmt(f.forecast.gate.short) }));
-		if (quests.some(q => fixed(q).some(r => r.item === f.item) || options(q).some(o => o.some(r => r.item === f.item)))) ways.push(T('its quests are done for now'));
+		const payers = quests.filter(q => questPays(q, f.item));
+		if (payers.length && payers.every(q => isDone(q))) ways.push(T('its quests are done for now'));
 		if (f.coin && orders.preset === 'coins') ways.push(T('{n} coins each at the shop, kept back by your orders', { n: fmt(f.coin) }));
 		if (f.timed && !orders.barter) ways.push(T('bartered for at sea, which you have switched off'));
 		if (orders.quests ? (sources.quests || []).some(q => orders.skip.includes(q.id) && questPays(q, f.item)) : f.quested.length) ways.push(T('a quest reward, which you have switched off'));
@@ -541,7 +559,7 @@ function allocate(H, facts, sources, state, orders) {
  */
 export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} } = {}) {
 	const o = readGetOrders(orders);
-	const facts = Object.entries(missing).filter(([, q]) => q > 0).map(([item, qty]) => factsFor(item, qty, sources, o, (state.capacity && state.capacity.lists) || { trade: 4, material: 4 }));
+	const facts = rareDrops(Object.entries(missing).filter(([, q]) => q > 0).map(([item, qty]) => factsFor(item, qty, sources, o, (state.capacity && state.capacity.lists) || { trade: 4, material: 4 })));
 	const empty = { orders: o, days: 0, reachable: true, stalled: false, legs: [], quests: [], groups: [], longPole: null, coins: null, silver: null, residual: [] };
 	if (!facts.length) return empty;
 
@@ -618,6 +636,8 @@ export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} }
 		if (f.drops.length && !named) also.push(T('drops from {names}', { names: f.drops.slice(0, 3).map(gameName).join(', ') }));
 		if (f.bulk) also.push(T('{give} exchanges for {n} at once', { give: gameName(f.bulk.give), n: fmt(f.bulk.gets) }));
 		if (f.node && !mine.some(l => l.kind === 'find' || l.kind === 'hunt')) also.push(f.node);
+		// Too few on the Market: how the thing is made is the way left.
+		if (f.made && mine.some(l => l.listed !== undefined)) also.push(f.made);
 		if (f.coin && !mine.some(l => l.kind === 'coin')) also.push(T('{n} coins each at the shop', { n: fmt(f.coin) }));
 		if (f.timed && !mine.some(l => l.kind === 'barter')) also.push(T('bartered for at sea'));
 		if (also.length) mine[0].also = also.join(' · ');
@@ -650,7 +670,8 @@ export function wayToGet({ missing = {}, sources = {}, state = {}, orders = {} }
 	const aside = [];
 	const open = [...new Set(legs.filter(l => l.open).map(l => l.item))];
 	if (open.length) aside.push(T('No rate is known for {items}: go and get it, on top of the days', { items: names(open) }));
-	for (const l of legs) if (l.listed !== undefined) aside.push(T('The Market lists {n} of the {want} {item}: the rest waits on its sellers', { n: fmt(l.listed), want: fmt(Math.ceil(l.qty)), item: gameName(l.item) }));
+	for (const l of legs) if (l.listed === 0) aside.push(T('The Market lists no {item} right now: it waits on its sellers', { item: gameName(l.item) }));
+	else if (l.listed !== undefined) aside.push(T('The Market lists {n} of the {want} {item}: the rest waits on its sellers', { n: fmt(l.listed), want: fmt(Math.ceil(l.qty)), item: gameName(l.item) }));
 	if (result.silver.short > 0) aside.push(T('{n} silver more than you hold: earning it is not counted', { n: fmt(Math.ceil(result.silver.short)) }));
 	if (result.feasible && result.coins.short > 0) aside.push(T('{n} coins short, and nothing you switched on pays them', { n: fmt(Math.ceil(result.coins.short)) }));
 	// Short of coins with nothing to earn them is said once, above.

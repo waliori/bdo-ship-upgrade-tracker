@@ -709,8 +709,15 @@ export function materialParts(me, data) {
 		<div class="run-seg-head"><span class="mat-seg-icons">${(got.length ? got : mats.slice(0, 1)).map(m => img(m.it, 'row-icon xs')).join('')}</span><b>${esc(few(got.length ? got : mats.slice(0, 1), m => gameName(m.it)))}</b><span>${plan.islands === 1 ? T('{n} island', { n: plan.islands }) : T('{n} islands', { n: plan.islands })} · ${plan.trades === 1 ? T('{n} trade', { n: plan.trades }) : T('{n} trades', { n: plan.trades })}${plan.calls ? ` · ${plan.calls === 1 ? T('{n} harbour call', { n: plan.calls }) : T('{n} harbour calls', { n: plan.calls })}` : ''}${plan.returns ? ` · ${T('{n} departures', { n: plan.returns + 1 })}` : ''}</span>${got.map(m => { const g = plan.got.get(m.it); return `<em class="mat-got${g.min >= m.qty ? ' met' : ''}" title="${esc(gameName(m.it))}: ${T('{got} of the {want} wanted', { got: gotText(m), want: wantSaid(m.qty) })}">${T('{got} of {want}', { got: gotText(m), want: wantSaid(m.qty) })}</em>`; }).join('')}</div>
 		${rationsLine(plan.stops)}${sailing() ? '' : routeEditBar(plan)}<div class="run-stops">${stopRows(plan.stops, legs, { sailing: sailing(), notes: qp, ledger: book, edit: !sailing() })}</div>
 	</section>` : '';
+	// Why nothing is sailed for: the list not read, nothing on it the builds
+	// want, or no island of it the sailor can deal with. It said to tap the
+	// islands in game, on a list the app had filled in itself (2026-12-28).
+	const idle = !showing.length ? T('Read today’s material list above: the islands dealing what your builds need show here, and the run is laid for them.')
+		: !mats.length ? T('Today’s layout deals nothing your builds are short of.')
+		: skipped.size ? T('nothing comes of it today')
+		: T('None of today’s islands can trade with you yet: you do not hold what they take, or your barter count has not opened them.');
 	const empty = !plan.ticked
-		? `<div class="run-empty">${it ? T('Nothing ticked. Open the barter window in game and tap each island of the list that shows <b>{name}</b> today — the run lays itself out here.', { name: esc(gameName(it)) }) : T('Nothing ticked. Open a material and tap each island showing it today — the run lays itself out here.')}</div>`
+		? `<div class="run-empty">${idle}</div>${skipped.size ? routeEditBar(plan) : ''}`
 		: !plan.stops.length ? `<div class="run-empty">${T('The islands ticked deal nothing today.')}</div>` : '';
 	const foot = plan.ticked ? runDockHTML([
 		...mats.filter(m => !nothing.includes(m)).slice(0, 4).map(m => { const g = plan.got.get(m.it); return `${img(m.it, 'row-icon xs')}${T('{got} of {want}', { got: `<b class="${g.min >= m.qty ? 'teal' : ''}">${gotText(m)}</b>`, want: wantSaid(m.qty) })}`; }),
@@ -723,13 +730,13 @@ export function materialParts(me, data) {
 	const routeFold = plan.stops.length ? `<details class="panel route-fold"${sailing() || narrow() ? '' : ' open'}><summary><b>${T('The route, stop by stop')}</b><span class="panel-sub">${mats.length ? T('for {materials}', { materials: esc(few(got.length ? got : mats, m => gameName(m.it))) }) : T('for a material')}${legs.total ? ` · ≈ ${esc(runTime(legs, book))}` : ''}${atSea ? ` · ${T('from {port}', { port: esc(gameName(isleShort(npcById.get(V.matAt)))) })}` : from ? ` · ${T('from {port}', { port: esc(gameName(from.name)) })}` : ''}</span>${questsLine(qp, V.matOrders.quests)}<span class="panel-spacer"></span>${chartButton(plan.stops, it || (mats[0] && mats[0].it) || '')}</summary>${segs}</details>` : '';
 	const matsSaid = mats.length ? few(mats, m => (Number.isFinite(m.qty) ? `${F(m.qty)}× ${gameName(m.it)}` : `${gameName(m.it)} (${T('all')})`)) : T('nothing on the run yet');
 	const gotSome = mats.filter(m => !nothing.includes(m));
-	const comes = plan.ticked && gotSome.length ? few(gotSome, m => `${gotText(m)} ${T('of {want}', { want: wantSaid(m.qty) })} ${gameName(m.it)}`) : plan.ticked ? (plan.missing.length ? T('nothing comes of it: the goods its islands take are not held — see To get first') : T('nothing comes of it today')) : T('nothing ticked yet');
+	const comes = plan.ticked && gotSome.length ? few(gotSome, m => `${gotText(m)} ${T('of {want}', { want: wantSaid(m.qty) })} ${gameName(m.it)}`) : plan.ticked ? (plan.missing.length ? T('nothing comes of it: the goods its islands take are not held — see To get first') : T('nothing comes of it today')) : showing.length ? idle : T('nothing ticked yet');
 	return {
 		secs: [
 			['parley', T('Before you sail'), esc(parleyLine(barterProfile())), parleyHTML(barterProfile())],
 			['ladder', T('The materials wanted'), esc(matsSaid), `${listPanel}<div class="plan-next"><span class="panel-spacer"></span><button class="act" data-act="barter-next" data-id="ladder">${T('OK, that’s the goal')}</button></div>`],
 			['how', T('How to sail it'), esc([V.matOrders.reach === 'all' ? T('every island I can trade with') : T('the wants, then home'), atSea ? T('from {port}', { port: gameName(isleShort(npcById.get(V.matAt))) }) : from ? T('from {port}', { port: gameName(from.name) }) : ''].filter(Boolean).join(' · ')), `${ordersRow}<div class="plan-next"><span class="panel-spacer"></span><button class="act" data-act="barter-next" data-id="how">${T('OK, see what comes of it')}</button></div>`],
-			['chains', T('What comes of it'), esc(comes), summary || `<p class="empty">${T('Nothing ticked. Open a material and tap each island showing it today — the run lays itself out here.')}</p>`]
+			['chains', T('What comes of it'), esc(comes), summary || `<p class="empty">${idle}</p>`]
 		],
 		load: `${heavyStart}${empty}${packing}${before}${missing}${ashore}${after}${questsPanels(qp, from, { atSea })}${routeFold}`,
 		dock: foot, things: plan.stops.length ? packingCount(packPlan, from, fromAboard) : { all: 0, done: 0 }, stops: plan.stops.length, time: runTime(legs, book) || ''

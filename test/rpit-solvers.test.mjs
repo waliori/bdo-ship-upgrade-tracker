@@ -286,6 +286,28 @@ test('two islands side by side are not sailed with a call home between them, and
 	assert.equal(twice.visits.length, 5, 'the plan given is left as it was');
 });
 
+test('a first call at the harbour the ship is in goes, however little time it takes', () => {
+	const I = pair();
+	I.travel.matrix[0][1] = I.travel.matrix[1][0] = 10;
+	I.service = { station: 0, depot: 0, leg: 0 };
+	const plan = shorten(I, { visits: twice.visits.slice(0, 2).concat(twice.visits.slice(-1)) }, ['a']);
+	assert.deepEqual(plan.visits.map(v => v.at), ['a', 'H']);
+	assert.deepEqual(plan.load, { A: 2 });
+});
+
+test('goods the run does not take, put ashore before casting off, leave no first call home behind them', () => {
+	// A run of 2026-12-25, found with twelve Scout Binoculars aboard: it cast
+	// off empty and loaded at Port Epheria's own wharf, 190 m on, though the
+	// wharf step had already put the Binoculars ashore.
+	const I = pair(1000), rungs = [['a'], ['b']].map(r => ({ rungs: r }));
+	I.stations.pop();
+	I.goods.X = { level: 3, w: 900, p: 0, b: 0, cap: null };
+	const plan = { visits: twice.visits.slice(0, 2).concat(twice.visits.slice(-1)) };
+	const out = packedPlan(I, { plan, hold: { X: 1 } }, rungs.slice(0, 1), { effort: 0, seed: 1 });
+	assert.deepEqual(out.visits.map(v => v.at), ['a', 'H']);
+	assert.deepEqual(out.load, { A: 2 });
+});
+
 test('the call home between them stays when the hold cannot take both', () => {
 	const I = pair(1900), was = robustEval(I, twice), plan = shorten(I, twice, ['a', 'b']), now = robustEval(I, plan);
 	assert.equal(was.run.trades, 4);

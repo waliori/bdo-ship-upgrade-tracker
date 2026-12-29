@@ -17,6 +17,7 @@ import { V } from '../js/barter/state.js';
 import { likelyAt, rollAsks, assumedRolls, noteRolls } from '../js/barter/rolls.js';
 import { todayFor, todaySides } from '../js/barter/get-today.js';
 import { matBoardNow } from '../js/barter/material.js';
+import { restore, persist, flushView } from '../js/barter/view.js';
 
 useGame(game);
 
@@ -128,4 +129,18 @@ test('To Get’s today reads the material list, and says what cannot be done and
 	t = todayFor({ [want]: 5 });
 	assert.equal(t.blocked.find(d => d.npcId === npcId).state, 'done');
 	V.matBoard = { day: barterKey(), answers: [], on: [], used: {} };
+});
+
+test('a save that comes in from elsewhere keeps its board: its own material list is not news', () => {
+	const offer = n => { const [npcId, o] = [...materialPages()[n].offers][0]; return { npcId, give: o.give, recv: o.recv }; };
+	const view = (n, pinned) => ({ goal: 'silver', board: { day: barterKey(), answers: [], pinned }, matBoard: { day: barterKey(), answers: [offer(n)], on: [] } });
+	V.sail = null;
+	store.setView('barter', view(0, '')); restore(); persist(); flushView();
+	// Another device's save: a board picked off the book, and an older material list.
+	store.setView('barter', view(5, '33')); restore(); persist();
+	assert.equal(V.board.pinned, '33', 'the first click after a sync put the board down');
+	// Reading the material list after that is news, and still puts the board down.
+	V.matBoard.answers = [offer(9)]; persist();
+	assert.ok(!V.board.pinned);
+	clearTimeout(V.writeTimer);
 });

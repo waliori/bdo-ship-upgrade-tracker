@@ -221,19 +221,20 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 	const gap = (a, b) => (idx.has(a) && idx.has(b) ? dist(a, b) : 0);
 	// Judged in the order of what it costs to ask: the quests last, and only
 	// of a way that could still be the shorter one.
-	const look = (p, than) => {
+	const look = (p, than, by = 1 / 120) => {
 		const e = robustEval(I, p), dealt = new Set(e.run.log.filter(x => x.kind === 'station' && x.a > 0).map(x => x.at)), cost = e.cost || 0;
 		const t = { earn: e.f + cost - (must.filter(id => !dealt.has(id)).length + (e.run.deviations.starved || 0)) * MISSED, cost, trades: e.run.trades, waste: e.run.pointless, dealt, off: 0, hours: e.T, left: Object.entries(e.run.hold).reduce((a, [g, n]) => a + (I.goods[g] && I.goods[g].level > 0 ? n : 0), 0) };
-		if (than && !(t.hours < than.hours - 1 / 120 && t.earn >= than.earn - 1e-6 && t.cost <= than.cost + 1e-6 && t.trades >= than.trades && t.left <= than.left + 1e-6
+		if (than && !(t.hours < than.hours - by && t.earn >= than.earn - 1e-6 && t.cost <= than.cost + 1e-6 && t.trades >= than.trades && t.left <= than.left + 1e-6
 			&& Object.keys(than.waste).every(k => t.waste[k] <= than.waste[k]) && [...than.dealt].every(id => dealt.has(id)))) return null;
 		const q = questsOn(I, e.run);
 		if (q) { t.off = q.off; t.hours += q.hours; }
-		return than && !(t.off <= than.off && t.hours < than.hours - 1 / 120) ? null : t;
+		return than && !(t.off <= than.off && t.hours < than.hours - by) ? null : t;
 	};
 	let plan = plan0, cur = look(plan0);
 	// A first call at the harbour the ship is in is no call: what it loads
 	// is loaded before casting off. It was the run's first stop, a minute
 	// at the wharf to take what the wharf step could have (2026-12-27).
+	// However little it saves: a ship that spends no time at a wharf kept it.
 	const castOff = () => {
 		const v = plan.visits[0];
 		if (!v || v.at !== I.rules.home || plan.visits.length < 2) return;
@@ -244,7 +245,7 @@ export function shorten(I, plan0, must = [], most = PAGE) {
 			if (kept > 0) { store[g] -= kept; if (!(store[g] > 1e-9)) delete store[g]; }
 			if (n - kept > 1e-9) load[g] = (load[g] || 0) + n - kept;
 		}
-		const p = { ...plan, load, ...(plan.store ? { store } : {}), visits: plan.visits.slice(1) }, t = look(p, cur);
+		const p = { ...plan, load, ...(plan.store ? { store } : {}), visits: plan.visits.slice(1) }, t = look(p, cur, -1e-9);
 		if (t) { plan = p; cur = t; }
 	};
 	castOff();
@@ -906,8 +907,10 @@ const dayOf = I => JSON.stringify([I.stations.map(s => [s.id, s.ymin, s.ymax, s.
  *  weights, so the run is laid afresh from the hold too, the better kept. */
 export function packedPlan(I, had, chains, laying) {
 	const packed = asPacked(had.plan, had.hold, I);
-	if (!packed.extra) return packed.plan;
 	const must = chains.map(c => c.rungs[c.rungs.length - 1]);
+	// Lighter than it was found with -- goods the run does not take, put ashore
+	// first -- the start may now carry what a first call home was for.
+	if (!packed.extra) return shorten(I, packed.plan, must, 0);
 	const fresh = findFor(I, chains, laying);
 	// Trimmed again: heavier from the start, an exchange early in the run deals
 	// fewer than the plan loaded for, and the rest went back ashore (seven of

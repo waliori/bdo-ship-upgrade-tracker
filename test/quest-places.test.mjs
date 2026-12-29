@@ -140,3 +140,26 @@ test('supplies that spoil are picked up at the last call before they are handed 
 	assert.deepEqual(slow.off.map(x => `${x.q.id}:${x.why}`).sort(), ['supplies-iliya:time', 'supplies-oquilla:after']);
 	assert.ok(!slow.route.some(e => e.steps.length), 'nothing of theirs left on the route');
 });
+
+test('no quest is handed in before its hunt, nor a barter quest before its count is made, whatever the run and the quests', () => {
+	// A run of 2026-12-22 handed "Win-win Situation" in at Oquilla's Eye and
+	// hunted its Ocean Stalker at the next stop: a second hunt laid in front
+	// of the first left the hand-in free to go between the two.
+	let s = 7;
+	const rnd = n => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % n; };
+	const pool = daily.filter(q => q.monster || q.barters);
+	for (let k = 0; k < 400; k++) {
+		const picked = pool.filter(() => rnd(3) === 0);
+		const points = [ports[rnd(ports.length)], ...Array.from({ length: 2 + rnd(8) }, () => npcs[rnd(npcs.length)]), ports[rnd(ports.length)]];
+		const trades = points.map((p, i) => (i && i < points.length - 1 ? 5 + rnd(20) : 0));
+		const { route } = layQuests(picked, points, { trades, forced: new Set(picked.filter(() => rnd(2)).map(q => q.id)) });
+		const trail = route.map(e => e.place || e.i).join(' > ');
+		for (const q of picked) {
+			const at = w => route.findIndex(e => e.steps.some(x => x.q.id === q.id && w(x.step.what)));
+			const back = at(w => w !== 'take' && w !== 'hunt'), hunt = at(w => w === 'hunt');
+			if (back < 0) continue;
+			if (hunt >= 0) assert.ok(hunt < back, `run ${k}: ${q.id} hunted at ${hunt}, handed in at ${back} (${trail})`);
+			if (q.barters) assert.ok(route.slice(0, back + 1).reduce((a, e) => a + (e.fixed ? trades[e.i] : 0), 0) >= q.barters, `run ${k}: ${q.id} handed in at ${back} short of its count (${trail})`);
+		}
+	}
+});

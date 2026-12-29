@@ -674,7 +674,7 @@ export function routeEditBar(plan) {
  *  the wharf's Load Cargo. */
 function bagMovesHTML(s) {
 	const line = (k, list) => (list && list.length ? `<div class="run-leave bag"><span class="run-leave-k">${k}</span>${list.map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}<b>${n1(d.n)}×</b>${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
-	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), s.shed);
+	return line(T('Into your bag'), s.toBag) + line(T('Out of your bag, aboard'), s.fromBag) + line(T('Keep this many aboard and leave any more here'), (s.shed || []).filter(d => d.n > 0)) + ((s.shed || []).some(d => !(d.n > 0)) ? `<div class="run-leave bag"><span class="run-leave-k">${T('Leave here if any is still aboard')}</span>${s.shed.filter(d => !(d.n > 0)).map(d => `<span class="run-leave-good">${img(d.item, 'row-icon sm')}${esc(gameName(d.item))}</span>`).join('')}</div>` : '');
 }
 
 /**

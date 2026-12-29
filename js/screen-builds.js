@@ -97,10 +97,13 @@ export function renderBuilds() {
 	</div>`;
 
 	const wanted = { ...snapshot.toCraft, ...snapshot.missing };
+	const sailed = store.getProfile('crewShip', null);
 	const mine = unrecorded(wanted).map(item => `<div class="build-held own-ask">
 		${img(item, 'row-icon')}
 		<span>${wanted[item] > 0
-			? T('You sail with {item}, but it is not in your inventory, so the queue makes another one. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` })
+			? (item === sailed
+				? T('You sail with {item}, but it is not in your inventory, so the queue makes another one. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` })
+				: T('Your Ship tab has {item}, but your inventory does not, so the queue makes another one. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` }))
 			: T('You sail {item}, but it is not in your inventory. Do you have it?', { item: `<b>${esc(gameName(item))}</b>` })}</span>
 		<button class="act go small" data-act="own-have" data-item="${esc(item)}">${T('I have it')}</button>
 		<button class="act quiet small" data-act="own-not" data-item="${esc(item)}">${T('Not yet')}</button>

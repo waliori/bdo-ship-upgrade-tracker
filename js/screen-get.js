@@ -28,7 +28,7 @@ import {
 } from './ui-state.js';
 import { shoppingList, waysToGet, yieldOf } from './planner.js';
 import { coinBuyButton } from './coin-shop.js';
-import { PRESETS, DAY_CHOICES, DOING, wayText, wayHeadline, groupLegs, listDraws, questPays } from './get-plan.js';
+import { PRESETS, DAY_CHOICES, DOING, wayText, wayHeadline, groupLegs, listDraws, questPays, thingsIn } from './get-plan.js';
 import { theWay, billToGo, getOrders, questDoneNow } from './get-way.js';
 import { todayFor, sailToday } from './barter/get-today.js';
 import { openDialog } from './dialogs.js';
@@ -350,10 +350,11 @@ function planHead(way, steps, things) {
 
 	const c = way.coins;
 	const budget = (c.purse - c.reserve) + c.income;
-	const over = c.spend - budget;
-	const fit = !c.spend ? T('no coins needed')
+	const over = Math.round(c.spend - budget);
+	const fit = c.short > 0 ? T('{n} coins short', { n: F(Math.ceil(c.short)) })
+		: !c.spend ? T('no coins needed')
 		: over > 0 ? T('{n} more than you can spare', { n: F(over) })
-		: T('fits, {n} coins spare', { n: F(-over) });
+		: T('fits, {n} coins spare', { n: F(Math.abs(over)) });
 
 	const prefs = PRESETS.map(p => `<button class="way-pref${p.id === o.preset ? ' on' : ''}" data-act="get-preset" data-id="${esc(p.id)}">
 		<span class="way-pref-title"><span class="way-pref-tick">${p.id === o.preset ? '◉' : '○'}</span>${esc(said(p.label))}</span>
@@ -392,7 +393,7 @@ function planHead(way, steps, things) {
 				<div class="way-tile amber">
 					<div class="way-tile-k">${T('Coins to spend')}</div>
 					<div class="way-tile-v">${F(c.spend)}</div>
-					<div class="way-tile-sub${over > 0 ? ' warn' : ' good'}">${esc(fit)}</div>
+					<div class="way-tile-sub${over > 0 || c.short > 0 ? ' warn' : ' good'}">${esc(fit)}</div>
 				</div>
 				${way.silver.spend ? `<div class="way-tile blue">
 					<div class="way-tile-k">${T('Silver to spend')}</div>
@@ -673,8 +674,7 @@ function renderWay(q) {
 	const legs = q ? way.legs.filter(l => nameHas(l.item, q)) : way.legs;
 	const groups = groupLegs(legs);
 	const questsHTML = way.orders.quests ? questStep(way, 1, q) : '';
-	// One thing got two ways is still one thing: the count matches the list above.
-	const things = new Set(legs.filter(l => l.kind !== 'short').map(l => l.item)).size;
+	const things = thingsIn(legs);
 	const steps = groups.length + (questsHTML ? 1 : 0);
 	let n = questsHTML ? 1 : 0;
 
