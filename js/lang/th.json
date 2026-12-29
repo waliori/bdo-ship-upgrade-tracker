@@ -1455,7 +1455,6 @@
 	"Goods aboard are not loaded again": "ของที่อยู่บนเรือจะไม่ถูกขนซ้ำ",
 	"Goods aboard past what the hull moves under no longer stop the run: the surplus is put in the harbour’s storage before casting off, for the run to load again. Left aboard, the ship never sailed and every ticked chain read <i>nothing left to hand over</i>.": "สินค้าบนเรือที่หนักเกินกว่าตัวเรือจะเคลื่อนได้ ไม่ทำให้การออกเรือหยุดอีกต่อไป: ส่วนที่เกินจะเก็บไว้ในคลังของท่าก่อนออกเรือ เพื่อให้กลับมาขนได้ภายหลัง เมื่อก่อนถ้าทิ้งไว้บนเรือ เรือจะไม่ออกเลย และทุกเชนที่ติ๊กไว้ขึ้นว่า <i>ไม่มีอะไรเหลือให้มอบ</i>",
 	"Goods by storage": "ของแยกตามคลัง",
-	"Goods only: what this stop takes aboard and hands over, on top of what was there": "เฉพาะของ: สิ่งที่จุดนี้รับขึ้นเรือและมอบให้ นอกเหนือจากที่มีอยู่แล้ว",
 	"Goods received": "สินค้าที่ได้รับ",
 	"Goods so far": "สินค้าจนถึงตอนนี้",
 	"Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.": "สินค้าที่ติ๊กว่าอยู่บนเรือจะไม่ถูกขนซ้ำเป็นครั้งที่สอง; เส้นทางถูกลองทีละจุดแวะหาทางที่สั้นกว่าก่อนส่งให้คุณ; เสบียงที่เน่าเสียได้รับทันเวลา; การแลกเหรียญตราอีกาดำใช้พลังการต่อรองของมันเอง; เปิดระวางระหว่างเดินเรือ; ปุ่ม <i>เจอแล้ว</i> บนมาตรวัดการแลกเปลี่ยนกะทันหัน; ตัวอ่านการแลกเปลี่ยนชั่งไอคอนของแต่ละแถว",
@@ -6565,5 +6564,10 @@
 	"a voucher drawn before casting off — a quarter of a bar back": "บัตรแลกที่ใช้ก่อนออกเรือ — หนึ่งในสี่ของแถบกลับมา",
 	"as many chains at once as the hold carries, the tops put ashore before the next lot": "สายพร้อมกันเท่าที่ระวางขนได้ ยอดถูกนำขึ้นฝั่งก่อนชุดถัดไป",
 	"the lists show these drops too rarely, about {span} of draws for all of them": "รายการแสดงของดรอปเหล่านี้น้อยเกินไป ต้องสุ่มราว {span} สำหรับทั้งหมด",
-	"When your save comes in from another device, the first click no longer clears the board you had picked.": "เมื่อเซฟของคุณเข้ามาจากอุปกรณ์อื่น การคลิกครั้งแรกจะไม่ล้างกระดานที่คุณเลือกไว้อีกแล้ว"
+	"When your save comes in from another device, the first click no longer clears the board you had picked.": "เมื่อเซฟของคุณเข้ามาจากอุปกรณ์อื่น การคลิกครั้งแรกจะไม่ล้างกระดานที่คุณเลือกไว้อีกแล้ว",
+	"As the game shows it: the goods aboard after this stop, with the crew and the gear": "ตามที่เกมแสดง: ของบนเรือหลังจุดแวะนี้ รวมลูกเรือและอุปกรณ์",
+	"Before this stop → after it": "ก่อนจุดแวะนี้ → หลังจากนั้น",
+	"Count {n} a trade here": "นับ {n} ต่อการค้าที่นี่",
+	"The hold is overfull leaving port.": "ระวางน้ำหนักเกินตั้งแต่ออกจากท่า",
+	"not aboard by then: {list}": "ยังไม่มีบนเรือเมื่อถึงตอนนั้น: {list}"
 }

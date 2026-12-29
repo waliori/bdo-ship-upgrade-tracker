@@ -1455,7 +1455,6 @@
 	"Goods aboard are not loaded again": "船上的貨不再重複裝",
 	"Goods aboard past what the hull moves under no longer stop the run: the surplus is put in the harbour’s storage before casting off, for the run to load again. Left aboard, the ship never sailed and every ticked chain read <i>nothing left to hand over</i>.": "船上貨物超過船體能承載的重量時，不會再讓航次無法出發：多出的部分在啟航前放進港口倉庫，航次之後可以回來再裝。以前留在船上時，船永遠不會出發，每條勾選的鏈都顯示<i>已經沒有可交出的東西了</i>。",
 	"Goods by storage": "按倉庫分列的貨物",
-	"Goods only: what this stop takes aboard and hands over, on top of what was there": "只有貨物：這一站裝上船和交出去的，在原有之外",
 	"Goods received": "收到的貨物",
 	"Goods so far": "目前的貨物",
 	"Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.": "勾選在船上的貨物不會再裝第二次；交出航線前逐個停靠試一遍找更短的路；會變質的補給準時領取；烏鴉硬幣交換按各自的交涉力計算；航行中打開船艙；突發物品交換計量條上的<i>我遇到了</i>按鈕；物品交換讀取器參考每一行的圖示。",
@@ -6565,5 +6564,10 @@
 	"a voucher drawn before casting off — a quarter of a bar back": "啟航前使用一張兌換券 — 換回那條欄的四分之一",
 	"as many chains at once as the hold carries, the tops put ashore before the next lot": "船艙能載多少條鏈條就同時進行多少條，頂層貨物在下一批之前卸到岸上",
 	"the lists show these drops too rarely, about {span} of draws for all of them": "清單上這些掉落太少出現，全部湊齊大約要更新{span}",
-	"When your save comes in from another device, the first click no longer clears the board you had picked.": "存檔從另一台裝置同步過來後，第一次點擊不會再清掉你選好的面板。"
+	"When your save comes in from another device, the first click no longer clears the board you had picked.": "存檔從另一台裝置同步過來後，第一次點擊不會再清掉你選好的面板。",
+	"As the game shows it: the goods aboard after this stop, with the crew and the gear": "與遊戲顯示一致：這一站之後船上的貨物，加上船員與裝備",
+	"Before this stop → after it": "這一站之前 → 之後",
+	"Count {n} a trade here": "這裡按每筆交易 {n} 計算",
+	"The hold is overfull leaving port.": "離港時船艙已超載。",
+	"not aboard by then: {list}": "屆時不在船上：{list}"
 }

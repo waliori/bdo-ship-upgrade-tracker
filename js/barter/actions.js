@@ -31,7 +31,7 @@ import { castOffFx } from './setsail.js';
 import { aboardStock, unloadTo, held, openSheet, shoreAboard } from './hold.js';
 import { fitAboard, refusedSaid, inHoldAt } from '../hold-room.js';
 import { matBoardNow, matSig, matFitNow, takeMatOffers, openMatBook, openMatRolls, pickGood, pickMaterial, matOn, openMatIsles, pickShipAt } from './material.js';
-import { packedNow, unloadMoves, packApply, packLogNow, toldOf } from './packing.js';
+import { packedNow, unloadMoves, packApply, packingOf, packLogNow, toldOf } from './packing.js';
 import { levelGoodsDialog, parleyRefilled, retickIfAuto, ordersNow, setOrders, applySaved, dropSaved, askSaveOrders, sellFrom, keepFrom, readBagShot, chainStepsDialog, chainClaimDialog } from './plan.js';
 import { STASHES, bagSet, legsOf, skippedToday, pulledToday, ledgerOf } from './route.js';
 import { canCastOff, cleanApplied, sailKey, sailing, stopKey, ticked, runLabel, runMarks, owesCount, rangeOf, abandonRun, markDone, noteProgress, sailRecord, planOfSail, claimOn, stranded, resumeRun, sailedPlan, recordTrip } from './sail.js';
@@ -474,9 +474,11 @@ export function barterAction(act, el, redraw) {
 			// An island whose count the board already knows -- read off its
 			// icon, or typed beside it -- is said before the ship leaves:
 			// the checklist does not ask it again.
-			const rec = sailRecord(V.shownPlan), paid = boardPaid();
+			const rec = sailRecord(V.shownPlan), paid = boardPaid(), from = fromPort();
+			// What the wharf step still had unticked to buy or take off the pile.
+			const pack = packingOf(V.shownPlan, from), owed = [...pack.market, ...pack.storage].filter(x => /^[btm]\|/.test(x.key) && !packedNow(x));
 			const known = Object.fromEntries(rec.stops.filter(s => s.npcId && paid[s.npcId] && rangeOf(s).hi > rangeOf(s).lo).map(s => [s.npcId, paid[s.npcId]]));
-			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: cleanApplied(packLogNow()), told: toldOf(V.shownPlan, fromPort()) };
+			V.sail = { key: sailKey(), done: [], seen: { ...known }, known: Object.keys(known), got: {}, kept: [], cal: sailCal(), ...rec, packLog: cleanApplied(packLogNow()), told: toldOf(V.shownPlan, from) };
 			// The board it is sailed on, for the record: a board refreshed
 			// before the run is recorded is another board (2026-12-27).
 			{ const b = boardNow(); V.sail.layout = b.combo ? String(b.combo.id) : ''; V.sail.boardOf = boardSig(); V.sail.matOf = matSig(); }
@@ -506,7 +508,11 @@ export function barterAction(act, el, redraw) {
 				&& ticking.marks.length === marks.length && ticking.marks.every((m, j) => m.k === marks[j].k);
 			const set = legs.mid > 0 && !mine ? startTimer(legs.mid, runLabel(V.shownPlan), marks, V.shownPlan.stops.length) : 0;
 			if (set) toast(T('Cast off — the clock is running, ≈ {span}. It has “again” and “stop” on it.', { span: spanText(set) }));
+			// The ship leaves loaded, ticked or not: what the run starts with is
+			// in the hold from here, or every figure along the way is short of it.
 			persist();
+			flushView();
+			if (owed.length) slotsSaid(packApply(owed, true, from));
 			return true;
 		}
 		case 'barter-got': {

@@ -108,6 +108,7 @@ export function gameImportApply(choice) {
 			if (mv.stops.length && mv.stops.join('.') !== g.stops.join('.')) stashRoute();
 			mv.stops = g.stops.slice();
 			mv.runTrades = {};
+			mv.planned = false;
 			mv.runStash = readStash(g.calls.map(c => [c.after, c.wharf.name, c.wharf.at, c.wharf.x, c.wharf.y, [], 0, 0]));
 			mv.stopsPick = mv.mapPick || '';
 			mv.startPort = 0;

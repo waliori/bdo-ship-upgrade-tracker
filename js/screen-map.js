@@ -17,7 +17,7 @@ export {
 	renderMap
 } from './map/render.js';
 export {
-	saveRouteDialog, openOwnStop, addOwnStop, removeOwnStop, openTradePick, setTradeTimes, openStashGoods, loadPreviousRoute, deletePreviousRoute, loadSavedRoute, deleteSavedRoute, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, openSailCal, setRationsAboard, putRationsCall, openRationCal, exportRoute, importRoute, setRunSheet
+	saveRouteDialog, openOwnStop, addOwnStop, removeOwnStop, openTradePick, setTradeTimes, setTradePays, openStashGoods, loadPreviousRoute, deletePreviousRoute, loadSavedRoute, deleteSavedRoute, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, openSailCal, setRationsAboard, putRationsCall, openRationCal, exportRoute, importRoute, setRunSheet
 } from './map/route.js';
 export {
 	setTraceTool, traceAction, openTraceLibrary, traceChange, currentMapData, traceLink, applyTraceLink, applyTraceObject, unpackTrace

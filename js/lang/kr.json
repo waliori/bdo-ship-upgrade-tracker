@@ -1455,7 +1455,6 @@
 	"Goods aboard are not loaded again": "배에 실린 것은 다시 싣지 않습니다",
 	"Goods aboard past what the hull moves under no longer stop the run: the surplus is put in the harbour’s storage before casting off, for the run to load again. Left aboard, the ship never sailed and every ticked chain read <i>nothing left to hand over</i>.": "선체가 움직일 수 있는 무게를 넘는 상품을 싣고 있어도 이제 항해가 막히지 않습니다. 넘는 만큼은 출항 전에 항구 창고에 넣어 두고, 나중에 다시 실을 수 있습니다. 예전에는 그대로 실어 두면 배가 출항하지 못했고, 체크한 체인마다 <i>건네줄 것이 남지 않았습니다</i>라고 나왔습니다.",
 	"Goods by storage": "창고별 물품",
-	"Goods only: what this stop takes aboard and hands over, on top of what was there": "물품만: 이 정박지가 싣고 건네주는 것, 이미 있던 것에 더해",
 	"Goods received": "받은 물품",
 	"Goods so far": "지금까지의 물품",
 	"Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.": "배에 실었다고 체크한 물품을 두 번 싣지 않습니다. 항로를 건네기 전에 정박마다 시험해 더 짧은 길을 찾습니다. 상하는 보급품은 제시간에 받습니다. 까마귀 주화 교환은 제 교섭력이 듭니다. 항해 중 적재칸을 엽니다. 돌발 물물교환 게이지에 <i>나왔어요</i> 버튼. 물물교환 판독기는 각 줄의 아이콘을 따집니다.",
@@ -6565,5 +6564,10 @@
 	"a voucher drawn before casting off — a quarter of a bar back": "출항 전에 쓴 교환권 — 바의 4분의 1 회복",
 	"as many chains at once as the hold carries, the tops put ashore before the next lot": "적재량이 감당하는 만큼 연쇄를 한 번에, 다음 묶음 전에 꼭대기 물품을 뭍에 내림",
 	"the lists show these drops too rarely, about {span} of draws for all of them": "이 전리품들은 목록에 너무 드물게 나와 모두 합쳐 약 {span}치 갱신이 필요합니다",
-	"When your save comes in from another device, the first click no longer clears the board you had picked.": "다른 기기에서 저장 데이터가 들어온 뒤 첫 클릭에 골라 둔 보드가 지워지지 않습니다."
+	"When your save comes in from another device, the first click no longer clears the board you had picked.": "다른 기기에서 저장 데이터가 들어온 뒤 첫 클릭에 골라 둔 보드가 지워지지 않습니다.",
+	"As the game shows it: the goods aboard after this stop, with the crew and the gear": "게임 표시와 같게: 이 정박지 이후 실린 물품에 선원단과 장비까지 더한 무게",
+	"Before this stop → after it": "이 정박지 전 → 후",
+	"Count {n} a trade here": "여기는 거래당 {n}개로 계산",
+	"The hold is overfull leaving port.": "출항할 때 이미 과적입니다.",
+	"not aboard by then: {list}": "그때 배에 없음: {list}"
 }

@@ -84,3 +84,20 @@ test('a route file with nonsense in it is bounded, and one stop past sixty is sa
 	globalThis.document = doc;
 	assert.deepEqual(mv.runStash.map(c => c.name), ['Second', 'First']);
 });
+
+test('a 2-3 island counts whole goods, and a hand-made route is told from a planned run', async () => {
+	const { mv } = await import('../js/map/state.js');
+	const R = await import('../js/map/route.js');
+	const { npcById } = await import('../js/barter_npcs.js');
+	const [a, b] = [...npcById.keys()];
+	const row = (id, recvText, recv, item = '[Level 3] Scout Binoculars') => [id, '[Level 2] Big Stone Slab', '1', item, recvText, recv, 1, 1];
+	const t = R.readTrades([row(a, '2-3', 2.5), row(b, '90-200', 145, 'Crow Coin')]);
+	assert.deepEqual([t[a].recv, t[b].recv], [2, 145], 'half a good was weighed in the hold (Liara, 2026-12-29)');
+	assert.equal(R.readTrades([row(a, '2-3', 3)])[a].recv, 3, 'what the sailor said stays');
+	// A run's link: a trade at every island and no stop of the sailor's own.
+	const link = (x, w = []) => { R.applyMapObject({ r: [a, b], x, w }); return mv.planned; };
+	const own = [0, 'Dario', 'Iliya Island', 1, 1, [], 0, 0, [], 'own', []];
+	assert.equal(link([row(a, '2', 2), row(b, '2', 2)]), true);
+	assert.equal(link([row(a, '2', 2)]), false);
+	assert.equal(link([row(a, '2', 2), row(b, '2', 2)], [own]), false);
+});

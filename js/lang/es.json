@@ -1506,7 +1506,6 @@
 	"Goods aboard are not loaded again": "Lo que está a bordo no se vuelve a cargar",
 	"Goods aboard past what the hull moves under no longer stop the run: the surplus is put in the harbour’s storage before casting off, for the run to load again. Left aboard, the ship never sailed and every ticked chain read <i>nothing left to hand over</i>.": "Las mercancías a bordo que pesan más de lo que el casco puede mover ya no detienen la travesía: el excedente se deja en el almacén del puerto antes de zarpar, para cargarlo más tarde. Si se quedaba a bordo, el barco nunca salía y cada cadena marcada decía <i>ya no queda nada que entregar</i>.",
 	"Goods by storage": "Mercancías por almacén",
-	"Goods only: what this stop takes aboard and hands over, on top of what was there": "Solo mercancías: lo que esta parada sube a bordo y entrega, además de lo que ya había",
 	"Goods received": "Mercancías recibidas",
 	"Goods so far": "Mercancías hasta ahora",
 	"Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.": "Los bienes marcados a bordo ya no se cargan dos veces; las rutas se prueban parada por parada buscando un camino más corto antes de dártelas; los suministros perecederos se recogen a tiempo; los intercambios de Corvarios cuestan su propia Persuasión; la bodega abierta navegando; un botón <i>He visto uno</i> en el indicador del trueque especial; el lector de trueques pesa el icono de cada fila.",
@@ -6733,5 +6732,10 @@
 	"a voucher drawn before casting off — a quarter of a bar back": "un vale usado antes de zarpar — un cuarto de barra de vuelta",
 	"as many chains at once as the hold carries, the tops put ashore before the next lot": "tantas cadenas a la vez como aguante la bodega, dejando las cimas en tierra antes del siguiente lote",
 	"the lists show these drops too rarely, about {span} of draws for all of them": "las listas muestran este botín muy pocas veces, unos {span} de tiradas para todo",
-	"When your save comes in from another device, the first click no longer clears the board you had picked.": "Cuando tu partida guardada llega de otro dispositivo, el primer clic ya no borra el tablero que habías elegido."
+	"When your save comes in from another device, the first click no longer clears the board you had picked.": "Cuando tu partida guardada llega de otro dispositivo, el primer clic ya no borra el tablero que habías elegido.",
+	"As the game shows it: the goods aboard after this stop, with the crew and the gear": "Como lo muestra el juego: las mercancías a bordo tras esta parada, con la tripulación y el equipo",
+	"Before this stop → after it": "Antes de esta parada → después",
+	"Count {n} a trade here": "Contar {n} por intercambio aquí",
+	"The hold is overfull leaving port.": "La bodega sale del puerto con sobrepeso.",
+	"not aboard by then: {list}": "no estará a bordo para entonces: {list}"
 }

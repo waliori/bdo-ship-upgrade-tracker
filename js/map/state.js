@@ -12,7 +12,7 @@ import * as store from '../state.js';
 import { SAVED_MAX, splitPrevious } from '../saved-routes.js';
 import { readView } from '../profile-shape.js';
 import { bent } from './marks.js';
-import { readTrades, readStash, stashRowsOf } from './route.js';
+import { readTrades, readStash, stashRowsOf, plannedRun } from './route.js';
 import { INKS, WIDTHS, SIZES, cleanTrace, traceLines } from './trace.js';
 
 export const STORE_KEY = 'bdo-tracker/map-view';
@@ -36,6 +36,7 @@ export const mv = {
 	searchQ: '',
 	stops: [],               // npc ids, in sail order, chosen by hand
 	stopsPick: '',           // the "Showing" view they were plotted under
+	planned: false,          // the route is a run the Barter tab laid: what it hands over is loaded at the port
 	runTrades: {},           // npc id -> what a Barter-tab run calls there for: { give, giveText, item, recvText, recv, giveN, times }
 	runStash: [],            // the run's wharf calls, threaded between the islands: { i, name, at, x, y, drops, sale, silver }
 	done: { day: '', ids: [] },
@@ -118,7 +119,7 @@ export function barterDay() {
    profile. The first restore on a build that knows the difference
    lifts the data out of the old key into the view. */
 const VIEW_NS = 'map';
-const DATA_KEYS = ['stops', 'stopsPick', 'runTrades', 'runStash', 'done', 'startPort', 'returnHome', 'savedRoutes', 'prevRoute', 'rationsAboard', 'trace', 'traces'];
+const DATA_KEYS = ['stops', 'stopsPick', 'planned', 'runTrades', 'runStash', 'done', 'startPort', 'returnHome', 'savedRoutes', 'prevRoute', 'rationsAboard', 'trace', 'traces'];
 let readSig = null;      // the view as last read or written, as text, so a synced change is read and an own write is not
 let writeTimer = null;   // the view write owed, a moment after the last change
 let writingView = false; // inside the map's own write of its view -- see mapWritingView
@@ -219,7 +220,7 @@ function restoreData() {
 	const sig = v ? JSON.stringify(v) : null;
 	if (sig === readSig) return;
 	readSig = sig;
-	mv.stops = []; mv.stopsPick = ''; mv.runTrades = {}; mv.runStash = []; mv.done = { day: '', ids: [] };
+	mv.stops = []; mv.stopsPick = ''; mv.planned = false; mv.runTrades = {}; mv.runStash = []; mv.done = { day: '', ids: [] };
 	mv.startPort = 0; mv.returnHome = false; mv.savedRoutes = []; mv.prevRoute = null; mv.rationsAboard = null;
 	mv.trace = null; mv.traces = [];
 	mv.stepIdx = 0;
@@ -229,6 +230,7 @@ function restoreData() {
 		if (typeof s.stopsPick === 'string') mv.stopsPick = s.stopsPick;
 		if (s.runTrades && typeof s.runTrades === 'object') mv.runTrades = readTrades(Object.entries(s.runTrades).map(([id, t]) => [Number(id), t.give, t.giveText, t.item, t.recvText, t.recv, t.giveN, t.times]));
 		if (Array.isArray(s.runStash)) mv.runStash = readStash(stashRowsOf(s.runStash));
+		mv.planned = plannedRun(s.planned);
 		if (s.done && s.done.day === barterDay() && Array.isArray(s.done.ids)) mv.done = { day: s.done.day, ids: s.done.ids.filter(id => npcById.has(id)) };
 		if (Number.isFinite(s.rationsAboard) && s.rationsAboard >= 0) mv.rationsAboard = s.rationsAboard;
 		if (ports.some(p => p.id === s.startPort)) mv.startPort = s.startPort;

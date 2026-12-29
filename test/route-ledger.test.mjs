@@ -89,7 +89,7 @@ test('the hold along a hand-made route: what comes out of port, what a wharf tak
 			{ drops: [], takes: [{ item: A, n: 3 }] },           // and picked up again
 			deal(A, B, 3)
 		],
-		aboard: { '[Level 3] Rope': 2 }, hold
+		aboard: { '[Level 3] Rope': 2 }, hold, loaded: true
 	});
 	assert.deepEqual([...h.need], [['[Level 3] Rope', 5]], 'only what no island or wharf hands over first');
 	assert.equal(h.start.weight, 5 * GOODS[3].weight);
@@ -106,4 +106,16 @@ test('the hold says where it is over its limit, and a sale empties it', () => {
 	const h = holdAlong({ rows: [{ takes: [{ item: '[Level 7] Crown', n: 3 }] }, { takes: [{ item: '[Level 7] Crown', n: 1 }] }, { sale: 4 }], hold });
 	assert.deepEqual(h.rows.map(r => [r.over, r.dead]), [[true, false], [true, true], [false, false]]);
 	assert.equal(h.rows[2].weight, 0);
+});
+
+test('a route made by hand starts from what is aboard, and says what is missing (Liara, 2026-12-29)', () => {
+	const M = "[Level 4] Boatman's Manual", w = GOODS[4].weight;
+	const hand = { trades: [{ give: M, giveN: 1, item: 'Crow Coin', recv: 160 }], times: 1 };
+	const h = holdAlong({ rows: [{ takes: [{ item: M, n: 1 }] }, hand, hand] });
+	assert.equal(h.start.weight, 0, 'nothing is aboard before the wharf');
+	assert.deepEqual(h.rows.map(r => r.weight), [w, 0, 0]);
+	assert.deepEqual(h.rows.map(r => r.missing), [[], [], [[M, 1]]]);
+	assert.deepEqual([...h.need], [[M, 1]]);
+	const run = holdAlong({ rows: [hand], loaded: true });
+	assert.deepEqual([run.start.weight, run.rows[0].missing], [w, []], 'a planned run is loaded with it at the port');
 });

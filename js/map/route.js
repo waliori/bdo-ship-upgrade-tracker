@@ -5,7 +5,7 @@
 import { encodeAny, decodeAny, linkAt } from '../share.js';
 import { esc, F, FC } from '../fmt.js';
 import { T, gameName, said } from '../i18n.js';
-import { currentShip, aboardWhat, rationDrain, setRationCal } from '../ship.js';
+import { currentShip, aboardWhat, shownHold, rationDrain, setRationCal } from '../ship.js';
 import { paceNow, LEARN_AT } from '../ship-pace.js';
 import { img, tierName } from '../ui-bits.js';
 import { npcById, ports } from '../barter_npcs.js';
@@ -100,9 +100,9 @@ export function routeHTML(marks) {
 	// minutes are what they are when the hold slows it.
 	const legChip = l => {
 		if (!l) return '';
-		const pct = Math.round(l.holdAt / me.hold.free * 100);
+		const at = shownHold(me.hold, l.holdAt), pct = Math.round(at.total / at.limit * 100);
 		const slowed = l.slow < 1;
-		const title = slowed ? T('slower: hold at {pct} % — an estimate, {share} % of the speed with {lt} LT aboard', { pct, share: Math.round(l.slow * 100), lt: F(Math.round(l.holdAt)) }) : '';
+		const title = slowed ? T('slower: hold at {pct} % — an estimate, {share} % of the speed with {lt} LT aboard', { pct, share: Math.round(l.slow * 100), lt: F(at.total) }) : '';
 		return `<span class="map-leg${slowed ? ' slow' : ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(fmtDistance(l.m))} · ${esc(timeOf(l.m, l.slow))}${slowed ? ` · ${T('slower')}` : ''}</span>`;
 	};
 	// Rations: the pool as typed (full when nothing is), the estimated
@@ -135,7 +135,7 @@ export function routeHTML(marks) {
 	const list = seq.map((s, k) => {
 		const leg = legChip(legAt(k));
 		const lowHere = lowRow && lowRow.n === s.n ? `<span class="map-row-sub warn">${T('rations run low after this stop — {left} left of {full}, an estimate', { left: esc(fmtRationRange(rations.legs[rations.lowAfter - 1].left)), full: esc(fmtRations(me.rations)) })}</span>` : '';
-		const after = holdAfter(holdBefore(k), along.rows[k], me.hold);
+		const after = (s.kind === 'stash' || mv.runTrades[s.id] ? missingLine(along.rows[k]) : '') + holdAfter(holdBefore(k), along.rows[k], me.hold);
 		if (s.kind === 'stash') return stashRow(s, leg, k, after + lowHere);
 		const id = s.id, n = s.place;
 		isle++;
@@ -440,13 +440,22 @@ function cargoTile(hold) {
 /** A run's trades as they travel: rows of [npc, give, giveText, item,
  *  recvText, recv, giveN, times], kept only where they name a barterer
  *  and a good, keyed by the barterer. */
+/** The least of a range as the game writes it: 2 of "2-3". */
+const leastOf = text => Number(String(text).split('-')[0]) || 1;
+/** Whether the route is a run the Barter tab laid. Said where it is kept; one
+ *  from a link or from before it was: a trade at every island, and no stop of
+ *  the sailor's own. */
+export const plannedRun = said => (typeof said === 'boolean' ? said : mv.stops.length > 0 && mv.stops.every(id => mv.runTrades[id]) && !mv.runStash.some(c => c.own));
 export function readTrades(rows) {
 	const out = {};
 	// Counts a trade can have: a file edited by hand said 1e300 of them.
 	const count = (n, most) => (Number(n) > 0 ? Math.min(most, Number(n)) : 1);
+	// A 2-3 island counted 2.5 of a good, and half a good weighed in the hold:
+	// the least it pays until the sailor says, as the Barter tab counts it.
+	const paysOf = r => { const n = count(r[5], 1e4); return levelOf(r[3]) && n % 1 ? leastOf(r[4] ?? n) : n; };
 	for (const r of Array.isArray(rows) ? rows : []) {
 		if (!Array.isArray(r) || !npcById.has(Number(r[0])) || typeof r[1] !== 'string' || typeof r[3] !== 'string') continue;
-		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: count(r[5], 1e4), giveN: count(r[6], 1e5), times: Math.max(1, Math.round(count(r[7], 999))) };
+		out[Number(r[0])] = { give: r[1], giveText: String(r[2] ?? ''), item: r[3], recvText: String(r[4] ?? ''), recv: paysOf(r), giveN: count(r[6], 1e5), times: Math.max(1, Math.round(count(r[7], 999))) };
 	}
 	return out;
 }
@@ -538,7 +547,7 @@ function stopTrades(id, marks) {
 	const best = new Map();
 	for (const g of goodsOf(id)) {
 		if (!has.items.has(g.item) || !g.give) continue;
-		const recv = amount(g.recvQty), giveN = amount(g.giveQty);
+		const recv = levelOf(g.item) ? leastOf(g.recvQty) : amount(g.recvQty), giveN = amount(g.giveQty);
 		if (!(recv > 0) || !(giveN > 0)) continue;
 		const rate = recv / giveN;
 		if (!best.has(g.item) || rate > best.get(g.item).rate) best.set(g.item, { item: g.item, give: g.give, recv, giveN, rate });
@@ -554,32 +563,42 @@ const timesHere = (id, marks) => (mv.runTrades[id] ? mv.runTrades[id].times : mv
 /** The hold at every row of the route as sailed. */
 const holdOf = (seq, marks, hold) => holdAlong({
 	rows: seq.map(s => (s.kind === 'npc' ? { trades: tradesHere(s.id, marks), times: timesHere(s.id, marks) } : s.place)),
-	aboard: aboardStock(store), hold
+	aboard: aboardStock(store), hold, loaded: mv.planned
 });
 
 /** The hold after this row, where the row moves goods. */
 function holdAfter(before, now, hold) {
 	if (now.weight === before.weight && now.slots === before.slots) return '';
-	const lt = F(Math.round(now.weight));
-	return `<span class="map-row-sub${now.dead || now.full ? ' warn' : now.over ? ' amber' : ''}" title="${T('Goods only: what this stop takes aboard and hands over, on top of what was there')}">${now.dead ? T('hold after: {lt} LT — more than the hull will move under', { lt }) : now.over ? T('hold after: {lt} LT — overweight, slower', { lt }) : T('hold after: {lt} LT', { lt })}${now.full ? ` · ${T('{used} / {cap} slots', { used: F(now.slots), cap: F(hold.slots) })}` : ''}</span>`;
+	const lt = F(shownHold(hold, now.weight).total);
+	return `<span class="map-row-sub${now.dead || now.full ? ' warn' : now.over ? ' amber' : ''}" title="${T('As the game shows it: the goods aboard after this stop, with the crew and the gear')}">${now.dead ? T('hold after: {lt} LT — more than the hull will move under', { lt }) : now.over ? T('hold after: {lt} LT — overweight, slower', { lt }) : T('hold after: {lt} LT', { lt })}${now.full ? ` · ${T('{used} / {cap} slots', { used: F(now.slots), cap: F(hold.slots) })}` : ''}</span>`;
 }
+
+/** What a row hands over, or leaves, that is not in the hold by then. */
+const missingLine = r => (r.missing.length ? `<span class="map-row-sub warn">${T('not aboard by then: {list}', { list: esc(r.missing.map(([item, n]) => `${n1(n)}× ${gameName(item)}`).join(', ')) })}</span>` : '');
 
 /** Where the hold is overfull, said once above the list. */
 function overfullNote(seq, along) {
 	const bad = r => r.over || r.full;
 	const at = seq.filter((_, k) => bad(along.rows[k])).map(s => s.n);
-	const out = bad(along.start) ? `<p class="map-hint warn">${T('The hold is overfull leaving port, with what this route needs loaded.')}</p>` : '';
+	const out = bad(along.start) ? `<p class="map-hint warn">${mv.planned ? T('The hold is overfull leaving port, with what this route needs loaded.') : T('The hold is overfull leaving port.')}</p>` : '';
 	// Stops in a row are said as one stretch: 3–9, 12.
 	const runs = [];
 	for (const n of at) { const last = runs[runs.length - 1]; if (last && last[1] === n - 1) last[1] = n; else runs.push([n, n]); }
 	return out + (at.length ? `<p class="map-hint warn">${at.length === 1 ? T('The hold is overfull after stop {n}.', { n: at[0] }) : T('The hold is overfull after stops {list}.', { list: runs.map(([a, b]) => (a === b ? a : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`)).join(', ') })}</p>` : '');
 }
 
+/** What an island that pays a range paid, a good at a time: 2 | 3. */
+function paysChips(id, t) {
+	const [lo, hi] = t.recvText.split('-').map(Number);
+	if (!levelOf(t.item) || !(hi > lo) || hi - lo > 4) return '';
+	return `<span class="map-pays">${T('pays')} ${Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => `<button class="chip tiny${t.recv === n ? ' active' : ''}" data-act="map-trade-pays" data-npc="${id}" data-n="${n}" aria-pressed="${t.recv === n}" title="${T('Count {n} a trade here', { n })}">${n}</button>`).join('')}</span> `;
+}
+
 /** The trade made at an island, to be set by hand: which, and how many times. */
 function tradeSet(id, n) {
 	if (!goodsOf(id).some(g => g.give)) return '';
 	const t = mv.runTrades[id];
-	return `<span class="map-row-sub map-set">${t ? `<label>× <input class="purse-inline" type="text" inputmode="numeric" value="${F(t.times)}" data-act="map-trade-times" data-npc="${id}" aria-label="${T('How many times, at {place}', { place: esc(gameName(n.at)) })}"></label> ` : ''}<button class="linky" data-act="map-trade-pick" data-npc="${id}">${t ? T('change') : T('Set the trade')}</button></span>`;
+	return `<span class="map-row-sub map-set">${t ? `<label>× <input class="purse-inline" type="text" inputmode="numeric" value="${F(t.times)}" data-act="map-trade-times" data-npc="${id}" aria-label="${T('How many times, at {place}', { place: esc(gameName(n.at)) })}"></label> ${paysChips(id, t)}` : ''}<button class="linky" data-act="map-trade-pick" data-npc="${id}">${t ? T('change') : T('Set the trade')}</button></span>`;
 }
 
 /** Choose what is traded at an island: what the hold can pay for by then first. */
@@ -618,6 +637,15 @@ export function openTradePick(id) {
 export function setTradeTimes(id, value) {
 	const t = mv.runTrades[id], n = Math.floor(Number(String(value).replace(/[^\d]/g, '')));
 	if (t && n > 0) mv.runTrades[id] = { ...t, times: Math.min(999, n) };
+	persist();
+	refreshSide();
+	paintMap();
+}
+
+/** What the island pays a trade, said by the sailor. */
+export function setTradePays(id, n) {
+	if (!mv.runTrades[id] || !(n > 0)) return;
+	mv.runTrades[id] = { ...mv.runTrades[id], recv: n };
 	persist();
 	refreshSide();
 	paintMap();
@@ -744,7 +772,7 @@ function savedHTML() {
 
 /** The route as it stands, as a kept entry under `name`. */
 function routeEntry(name, ids = mv.stops) {
-	return { name, stops: [...ids], startPort: mv.startPort, returnHome: mv.returnHome, pick: mv.stopsPick || '', trades: Object.fromEntries(ids.filter(id => mv.runTrades[id]).map(id => [id, mv.runTrades[id]])), calls: stashRows(), at: new Date().toISOString().slice(0, 10) };
+	return { name, stops: [...ids], startPort: mv.startPort, returnHome: mv.returnHome, pick: mv.stopsPick || '', planned: mv.planned, trades: Object.fromEntries(ids.filter(id => mv.runTrades[id]).map(id => [id, mv.runTrades[id]])), calls: stashRows(), at: new Date().toISOString().slice(0, 10) };
 }
 
 /** Keep the route under a name. False when the eight are taken by
@@ -837,6 +865,7 @@ function plotSaved(r) {
 	mv.stops = r.stops.filter(id => npcById.has(id));
 	mv.runTrades = readTrades(Object.entries(r.trades || {}).map(([id, t]) => [Number(id), t.give, t.giveText, t.item, t.recvText, t.recv, t.giveN, t.times]));
 	mv.runStash = readStash(r.calls || []);
+	mv.planned = plannedRun(r.planned);
 	mv.startPort = ports.some(p => p.id === r.startPort) ? r.startPort : 0;
 	mv.returnHome = r.returnHome === true;
 	mv.mapPick = r.pick || null;
@@ -967,6 +996,7 @@ export function applyMapObject(o) {
 	mv.stopsPick = pick || '';
 	mv.runTrades = readTrades(Array.isArray(o.x) ? o.x : []);
 	mv.runStash = readStash(Array.isArray(o.w) ? o.w : []);
+	mv.planned = plannedRun();
 	mv.mode = 'route';
 	mv.panelOpen = true;
 	mv.stepIdx = 0;
@@ -1293,6 +1323,7 @@ export function importRoute(text) {
 	mv.stops = ids;
 	mv.runTrades = trades;
 	mv.runStash = calls;
+	mv.planned = plannedRun();
 	mv.stopsPick = mv.mapPick || '';
 	mv.startPort = data.start && ports.some(p => p.id === Number(data.start.id)) ? Number(data.start.id) : 0;
 	mv.returnHome = data.returnHome === true;

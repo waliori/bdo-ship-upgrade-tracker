@@ -1144,8 +1144,9 @@
 .map-saved-row .map-row { min-width: 0; }
 .map-drop b { white-space: nowrap; }
 /* The trade set at a stop, and the goods left or picked up at a wharf. */
-.map-set { display: flex; align-items: center; gap: 8px; }
+.map-set { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .map-set .linky { text-align: left; }
+.map-pays { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .map-set .purse-inline { width: 44px; }
 .map-goods { max-height: 50vh; overflow: hidden auto; }
 .map-goods-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }

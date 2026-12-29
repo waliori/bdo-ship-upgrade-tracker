@@ -84,7 +84,7 @@ import {
 	renderMap, paintMap, wireMap, setMapPick, mapZoomStep, mapCentreOn, mapCentreOnStash,
 	mapShowItem, mapFit, setMapMode, toggleMapPanel, toggleMapStop,
 	useSuggestedRoute, reverseMapRoute, clearMapRoute, setMapCourse, setMapErrands, setMapErrandFrom, setMapErrandKinds, openMapErrand, setMapErrandSkip, skipMapErrandCall, drawMapErrands, setMapHunt, showHunt, toggleMapDone, closeMapTip,
-	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, openTradePick, setTradeTimes, openStashGoods, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
+	saveRouteDialog, loadSavedRoute, deleteSavedRoute, mapWritingView, loadPreviousRoute, deletePreviousRoute, openRationCal, putRationsCall, openOwnStop, addOwnStop, pinPlace, removeOwnStop, openTradePick, setTradeTimes, setTradePays, openStashGoods, setRationsAboard, pinArea, forgetPinned, setTradesMode, trimRouteToParley, routeLink, routeObject, applyMapLink, applyPackedMapLink, plainMapLink, applyMapObject, applyTraceObject, unpackTrace, toggleMeasure, openSailCal, setMapWharves, toggleMini, setMapHabitats, setMapLabels, setMapPins, setMapTraces, toggleMapLayers, flipMapSide, traceAction, traceChange, applyTraceLink,
 	openMapPicker, mapStep, mapStepTo, mapFollowToggle, mapNextOnlyToggle, setMapStart, setMapReturn, mapPortClick,
 	reviveMapRoute, setMapKind, exportRoute, importRoute, openGameExport, gameBookmarks, setGameWrite, setGameLine,
 	toggleFull, exitFull, mapIsFull, gameImportAction, setRunSheet, setStepHook, setLiveShip, mapStepToStop, routeIds, marksNow,
@@ -1254,6 +1254,7 @@ function wire() {
 			case 'map-own-at': addOwnStop(el.dataset.name ? { name: el.dataset.name, at: el.dataset.at, x: Number(el.dataset.x), y: Number(el.dataset.y) } : undefined); return;
 			case 'map-trade-times': return;
 			case 'map-trade-pick': return openTradePick(Number(el.dataset.npc));
+			case 'map-trade-pays': return setTradePays(Number(el.dataset.npc), Number(el.dataset.n));
 			case 'map-own-goods': return openStashGoods(Number(el.dataset.k));
 			case 'map-own-del': removeOwnStop(Number(el.dataset.k)); return;
 			case 'map-pin-area': pinArea(); return;

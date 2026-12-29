@@ -1455,7 +1455,6 @@
 	"Goods aboard are not loaded again": "船上の品は積み直さない",
 	"Goods aboard past what the hull moves under no longer stop the run: the surplus is put in the harbour’s storage before casting off, for the run to load again. Left aboard, the ship never sailed and every ticked chain read <i>nothing left to hand over</i>.": "船体が動かせる重さを超えて積んでいても、航海が止まらなくなりました。超えた分は出航前に港の倉庫へ入れ、あとで積み直せます。以前は積んだままだと船が出航せず、チェックしたチェーンがすべて<i>渡すものはもう残っていません</i>と表示されていました。",
 	"Goods by storage": "倉庫ごとの品",
-	"Goods only: what this stop takes aboard and hands over, on top of what was there": "交易品のみ：この寄港地で積み込み、引き渡す分を、元の内容に加えて表示します",
 	"Goods received": "受け取った品",
 	"Goods so far": "ここまでの品",
 	"Goods ticked aboard are not loaded a second time; routes tried stop by stop for a shorter way before you get them; supplies that spoil are picked up in time; Crow Coin trades cost their own Parley; the hold opened under sail; an <i>I saw one</i> button on the Special Barter gauge; the barter reader weighs each row’s icon.": "船上にチェックした品を二度積みしない。航路は渡す前に停泊ごとに試し、短い道を探す。傷む補給物資は時間内に受け取る。カラスコインの交換はそれぞれの交渉力。航海中に船倉を開ける。特別物々交換ゲージに<i>出た</i>ボタン。物々交換の読み取りは各行のアイコンを判断に加える。",
@@ -6565,5 +6564,10 @@
 	"a voucher drawn before casting off — a quarter of a bar back": "出航前に使った引換券 — バーの4分の1が戻ります",
 	"as many chains at once as the hold carries, the tops put ashore before the next lot": "船倉が運べるだけの連鎖を同時に。頂上の品は次の口の前に陸へ下ろす",
 	"the lists show these drops too rarely, about {span} of draws for all of them": "これらの品は一覧にめったに出ず、全部で約{span}分の更新が必要",
-	"When your save comes in from another device, the first click no longer clears the board you had picked.": "別の端末からセーブが届いたあと、最初のクリックで選んだ交換表が消えることはなくなりました。"
+	"When your save comes in from another device, the first click no longer clears the board you had picked.": "別の端末からセーブが届いたあと、最初のクリックで選んだ交換表が消えることはなくなりました。",
+	"As the game shows it: the goods aboard after this stop, with the crew and the gear": "ゲームの表示と同じ：この寄港地の後の積荷に、乗組員と装備を加えた重量",
+	"Before this stop → after it": "この寄港地の前 → 後",
+	"Count {n} a trade here": "ここは1取引で{n}個と数える",
+	"The hold is overfull leaving port.": "出港の時点で船倉が過積載です。",
+	"not aboard by then: {list}": "その時点で積んでいません：{list}"
 }

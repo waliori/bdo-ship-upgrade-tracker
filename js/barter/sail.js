@@ -337,11 +337,13 @@ export function tripOf(plan, on, from) {
 	}
 	// What the harbour loaded: the hold's goods aboard, the bag's into the
 	// bag -- off the ship's weight, and not read as cargo by the next run.
-	if (on.done.length && from) {
+	// Aboard from the cast-off, not from the first tick: until then the hold
+	// showed none of it (ccjmne, 2026-12-29).
+	if (from) {
 		for (const l of plan.loaded || []) moves.push({ item: l.item, from: from.name, to: '', n: Math.round(l.n) });
 		for (const l of plan.bagLoaded || []) moves.push({ item: l.item, from: from.name, to: store.BAG, n: Math.round(l.n) });
 	}
-	if (on.done.length) for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: hold(l.item), to: store.BAG, n: Math.round(l.n) });
+	for (const l of plan.bagFromHold || []) moves.push({ item: l.item, from: hold(l.item), to: store.BAG, n: Math.round(l.n) });
 	if (silver - spent) add(SILVER, silver - Math.round(spent));
 	for (const [item, n] of Object.entries(delta)) {
 		const r = halfEven(n);
@@ -454,7 +456,7 @@ export function syncHold() {
 	// Named after the stop the press was made at, when it was one.
 	const last = plan.stops.map((s, k) => (ticked(on.done, s, k, plan.stops) ? s : null)).filter(Boolean).pop();
 	const more = on.done.length > (on.appliedN || 0);
-	const label = more && last ? T('Traded at {place}: the hold', { place: stopNames(last).place }) : T('The hold follows the run’s ticks');
+	const label = more && last ? T('Traded at {place}: the hold', { place: stopNames(last).place }) : !on.done.length && !on.applied ? T('Loaded before casting off') : T('The hold follows the run’s ticks');
 	// A stop ticked before one that pays the goods it hands over: what is not
 	// aboard yet waits for that stop's tick. Taken as done, the goods came off
 	// a storage ashore, or off nothing, and stayed aboard for good (2026-12-28).
@@ -503,21 +505,29 @@ function aboardOfTrip(t) {
 	return out;
 }
 /**
- * What each stop does to the hold, good by good: the trip with the stop
- * ticked against the trip without it, the other ticks as they stand.
- * The harbour's loads at the start are the wharf step's, not a stop's.
+ * The hold before and after each stop, good by good. A ticked stop: the
+ * hold now, less the ticked stops after it. One still ahead: the hold
+ * now, plus every stop to make on the way there -- an island not traded
+ * yet at the least it pays, which is what the run's calls leave ashore.
+ * Each stop once had only its own effect put on the hold as it stands,
+ * so a stop looked at ahead showed goods traded away by then and none
+ * of those loaded on the way (ccjmne, 2026-12-29).
  */
-export function stopEffects(plan, on) {
-	const bare = { ...plan, loaded: [], bagLoaded: [], bagFromHold: [] };
-	const read = done => aboardOfTrip(store.readingAsWas(on.applied, () => tripOf(bare, { ...on, done }, null)));
-	return plan.stops.map((s, k) => {
-		if (s.quest || s.wait) return new Map();
-		const key = stopKey(s, k, plan.stops), was = stopKeysWas(s, k, plan.stops);
-		const without = on.done.filter(x => x !== key && !was.includes(x));
-		const a = read([...without, key]), b = read(without);
-		const out = new Map();
-		for (const item of new Set([...a.keys(), ...b.keys()])) { const d = (a.get(item) || 0) - (b.get(item) || 0); if (d) out.set(item, d); }
-		return out;
+export function holdsAlong(plan, on, passed = () => false) {
+	const { stops } = plan, bare = { ...plan, loaded: [], bagLoaded: [], bagFromHold: [] }, now = aboardNow();
+	const keys = stops.map((s, k) => stopKey(s, k, stops)), done = stops.map((s, k) => ticked(on.done, s, k, stops)), seen = { ...on.seen };
+	stops.forEach((s, k) => { if (s.npcId && !done[k] && !(seen[s.npcId] > 0) && s.recvMin > 0) seen[s.npcId] = s.recvMin; });
+	return store.readingAsWas(on.applied, () => {
+		const base = aboardOfTrip(tripOf(bare, on, null));
+		const with_ = is => {
+			const out = new Map(now), t = aboardOfTrip(tripOf(bare, { ...on, seen, done: keys.filter((key, j) => is(j)) }, null));
+			for (const item of new Set([...t.keys(), ...base.keys()])) out.set(item, (out.get(item) || 0) + (t.get(item) || 0) - (base.get(item) || 0));
+			return out;
+		};
+		return stops.map((s, k) => {
+			const till = n => with_(j => (done[k] ? done[j] && j < n : done[j] || (j < n && (j === k || !passed(j)))));
+			return { before: till(k), after: till(k + 1) };
+		});
 	});
 }
 
