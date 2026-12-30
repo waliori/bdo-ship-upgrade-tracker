@@ -24,7 +24,7 @@ import { weightOf, slotsHeld, slotsFor, rankOf } from '../barter-plan.js';
 import { parleyOf, ordersNow } from './plan.js';
 import { placeOf, legsOf, questWanted, tradesDone, questChip, n1, TIER, ledgerOf, doneLabel, sevenOf, fourNote, stopDid, stopAsks, rationMarks } from './route.js';
 import { fmtRations, RATION_RESERVE } from '../rations.js';
-import { sailing, stopKey, ticked, runLabel, runMarks, PAID_CHIPS, owesCount, rangeOf, paidAsk, knownPaid, unsaid, sailedPlan, aboardNow, stopEffects } from './sail.js';
+import { sailing, stopKey, ticked, runLabel, runMarks, PAID_CHIPS, owesCount, rangeOf, paidAsk, knownPaid, unsaid, sailedPlan, aboardNow, holdsAlong } from './sail.js';
 import { VOUCHER } from './view.js';
 
 import { ico } from '../icons.js';
@@ -245,37 +245,14 @@ function rationsMini(p) {
  * by good: the hold now on one side of it, whichever side that is.
  */
 const ltOf = m => [...m].reduce((a, [name, n]) => a + Math.max(0, n) * weightOf(name), 0);
-// A stop's effect weighs what it hands over as much as what it takes on.
-const ltMoved = m => [...m].reduce((a, [name, n]) => a + n * weightOf(name), 0);
 function holdAlong(plan, on) {
 	const stops = plan.stops;
-	const now = aboardNow();
-	const effects = stopEffects(plan, on);
-	const eff = effects.map(ltMoved);
-	const w0 = ltOf(now);
-	const done = stops.map((s, k) => ticked(on.done, s, k, stops));
-	const skip = stops.map((s, k) => V.skipped.has(stopKey(s, k, stops)));
-	const after = stops.map((s, k) => eff.reduce((w, e, j) => w + (j <= k ? (done[j] || skip[j] ? 0 : e) : done[j] ? -e : 0), w0));
-	// The slots along the run, counted the same way from the goods: the
-	// hold now, each stop's goods in or out, a [Level 5] and up a slot a
-	// unit and the rest a slot a kind.
-	const slots = stops.map((s, k) => {
-		const m = new Map(now);
-		effects.forEach((e, j) => {
-			const sign = j <= k ? (done[j] || skip[j] ? 0 : 1) : done[j] ? -1 : 0;
-			if (sign) for (const [name, d] of e || []) m.set(name, (m.get(name) || 0) + sign * d);
-		});
-		return slotsHeld(m);
-	});
-	const around = k => {
-		const before = new Map(now), next = new Map(now);
-		for (const [name, d] of effects[k] || []) {
-			if (done[k]) before.set(name, (before.get(name) || 0) - d);
-			else next.set(name, (next.get(name) || 0) + d);
-		}
-		return { before, after: next, done: done[k] };
-	};
-	return { after, slots, around };
+	const done = stops.map((s, k) => ticked(on.done, s, k, stops)), skip = stops.map((s, k) => V.skipped.has(stopKey(s, k, stops)));
+	const holds = holdsAlong(plan, on, k => skip[k]);
+	// A stop passed by leaves the hold as it was, down the list.
+	const left = holds.map((h, k) => (skip[k] && !done[k] ? h.before : h.after));
+	const last = done.lastIndexOf(true), due = stopDue(plan, on);
+	return { after: left.map(ltOf), slots: left.map(slotsHeld), around: k => ({ ...holds[k], done: done[k], now: k === (done[k] ? last : due) }) };
 }
 
 /**
@@ -563,7 +540,7 @@ function holdSlotsHTML(around = null) {
 	const tiles = goods.sort((a, b) => rankOf(b.name) - rankOf(a.name) || b.n - a.n || a.name.localeCompare(b.name)).map(tile).join('');
 	const lt = shownHold(me.hold, ltOf(after)), was = shownHold(me.hold, ltOf(before));
 	const sub = `${cap ? T('{n} of {of} slots', { n: F(used), of: F(cap) }) : T('{n} slots', { n: F(used) })} · ${was.total !== lt.total ? `${F(was.total)} → ` : ''}${esc(lt.text)}`;
-	const legend = moved ? `<p class="hold-slots-legend">${around.done ? T('Before this stop → after it, as the hold stands now') : T('As the hold stands now → after this stop')}</p>` : '';
+	const legend = moved ? `<p class="hold-slots-legend">${!around.now ? T('Before this stop → after it') : around.done ? T('Before this stop → after it, as the hold stands now') : T('As the hold stands now → after this stop')}</p>` : '';
 	return `<div class="hold-slots${V.slotsOpen ? ' open' : ''}${cap && used > cap ? ' full' : ''}">
 		<button class="hold-slots-head" data-act="barter-slots" aria-expanded="${V.slotsOpen}"><span class="hold-slots-k">${T('In the hold')}</span><span class="hold-slots-sub">${sub}</span><span class="panel-spacer"></span><span class="hold-slots-fold">${V.slotsOpen ? '▴' : '▾'}</span></button>
 		${V.slotsOpen ? `${tiles ? `${legend}<div class="shelf-tiles hold-tiles">${tiles}</div>` : `<p class="empty hold-empty">${T('Nothing aboard.')}</p>`}<button class="ghost-btn sm hold-slots-edit" data-act="barter-hold-open" title="${T('Open the hold: every good aboard and ashore, with its count')}">${T('Open the hold')}</button>` : ''}

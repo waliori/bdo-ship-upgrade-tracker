@@ -80,10 +80,12 @@ export function routeLedger({ stops = [], tradesAt, timesAt = () => 1, aboard = 
  * name to count.
  *
  * A good handed over, or left, that nothing earlier brought aboard has to come
- * out of port: `need` is that much of each, and what is not aboard yet is
- * loaded before the first leg, so the hold is weighed with it from the start.
+ * out of port: `need` is that much of each. A run the Barter tab laid is
+ * `loaded` with it before the first leg. A route made by hand starts from what
+ * is aboard, and a row short of a good says so in `missing`: loaded unsaid,
+ * the hold weighed goods nobody had picked up (Liara, 2026-12-29).
  */
-export function holdAlong({ rows = [], aboard = {}, hold = null } = {}) {
+export function holdAlong({ rows = [], aboard = {}, hold = null, loaded = false } = {}) {
 	const moves = rows.map(r => {
 		const m = [];
 		for (const t of r.trades || []) {
@@ -102,7 +104,7 @@ export function holdAlong({ rows = [], aboard = {}, hold = null } = {}) {
 		if (left < 0) need.set(item, Math.max(need.get(item) || 0, -left));
 	}
 	const held = new Map(Object.entries(aboard).filter(([, n]) => n > 0));
-	for (const [item, n] of need) held.set(item, Math.max(held.get(item) || 0, n));
+	if (loaded) for (const [item, n] of need) held.set(item, Math.max(held.get(item) || 0, n));
 	const read = () => {
 		const weight = weightHeld(held), slots = slotsHeld(held);
 		return {
@@ -117,8 +119,10 @@ export function holdAlong({ rows = [], aboard = {}, hold = null } = {}) {
 	return {
 		need, start,
 		rows: rows.map((r, i) => {
+			const missing = [];
 			for (const [item, n] of moves[i]) {
 				const left = (held.get(item) || 0) + n;
+				if (left < -1e-9) missing.push([item, -left]);
 				if (left > 1e-9) held.set(item, left); else held.delete(item);
 			}
 			// The [Level 7]s a planned call sells, whichever they are.
@@ -130,7 +134,7 @@ export function holdAlong({ rows = [], aboard = {}, hold = null } = {}) {
 				sale -= sold;
 				if (n - sold > 1e-9) held.set(item, n - sold); else held.delete(item);
 			}
-			return read();
+			return { ...read(), missing };
 		})
 	};
 }

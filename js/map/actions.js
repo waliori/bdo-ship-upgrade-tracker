@@ -88,8 +88,10 @@ export function toggleMapStop(npcId) {
 		stashRoute();
 		mv.stops = [npcId];
 		mv.runTrades = {};
+		mv.planned = false;
 	} else {
 		gone = mv.stops.indexOf(npcId);
+		if (!mv.stops.length) mv.planned = false;
 		mv.stops = gone >= 0 ? mv.stops.filter(id => id !== npcId) : [...mv.stops, npcId];
 		delete mv.runTrades[npcId];
 	}
@@ -109,6 +111,7 @@ export function useSuggestedRoute() {
 	stashRoute();
 	mv.stops = suggestedIds(marksNow());
 	mv.runTrades = {};
+	mv.planned = false;
 	mv.runStash = [];
 	mv.stopsPick = mv.mapPick || '';
 	persist();
@@ -128,6 +131,7 @@ export function clearMapRoute() {
 	mv.stops = [];
 	mv.runTrades = {};
 	mv.runStash = [];
+	mv.planned = false;
 	persist();
 	refreshSide();
 	paintMap();

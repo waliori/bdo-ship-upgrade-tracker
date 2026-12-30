@@ -147,3 +147,39 @@ test('a shore good bagged at a wharf leaves the ship\'s hold for the bag, and co
 	assert.deepEqual(moves([keys[0]]), [{ item: 'Wool', from: store.ABOARD, to: store.BAG, n: 60 }]);
 	assert.deepEqual(moves(keys)[1], { item: 'Wool', from: store.BAG, to: store.ABOARD, n: 60 });
 });
+
+test('the hold at a stop ahead counts every stop on the way there (ccjmne, 2026-12-29)', async () => {
+	const store = await import('../js/state.js');
+	const { holdsAlong } = await import('../js/barter/sail.js');
+	const L1 = '[Level 1] Naval Ration', L2 = '[Level 2] Big Stone Slab', L3 = '[Level 3] Scout Binoculars', L4 = "[Level 4] Pirate's Key";
+	const isle = (npcId, give, item, times) => ({ npcId, npc: `n${npcId}`, give, giveN: 1, item, recv: 2, recvMin: 2, recvMax: 3, times, parley: 0, chain: 0 });
+	const stops = [
+		isle(58967, L1, L2, 2),
+		isle(58928, L2, L3, 4),
+		{ wharf: { name: 'Dario', at: 'Iliya Island', x: 0, y: 0 }, dropped: [{ item: L3, n: 6 }], loads: [] },
+		isle(58970, L3, L4, 2)
+	];
+	store.setStock(L1, 2);
+	try {
+		const on = { done: [], seen: {} };
+		const read = m => Object.fromEntries([...m].filter(([, n]) => n));
+		const at = holdsAlong({ stops, loaded: [] }, on).map(h => [read(h.before), read(h.after)]);
+		assert.deepEqual(at, [
+			[{ [L1]: 2 }, { [L2]: 4 }],
+			[{ [L2]: 4 }, { [L3]: 8 }],
+			[{ [L3]: 8 }, { [L3]: 2 }],
+			[{ [L3]: 2 }, { [L4]: 4 }]
+		], 'each stop starts from what the one before it left, at the least each pays');
+		// Said to pay three, and a stop passed by.
+		assert.deepEqual(read(holdsAlong({ stops, loaded: [] }, { done: [], seen: { 58967: 3 } })[1].before), { [L2]: 6 });
+		assert.deepEqual(read(holdsAlong({ stops, loaded: [] }, on, k => k === 0)[0].after), { [L2]: 4 }, 'its own trade is still what a stop shows');
+	} finally { store.setStock(L1, 0); }
+});
+
+test('what the harbour loads is aboard from the cast-off, not from the first tick (ccjmne, 2026-12-29)', async () => {
+	const L2 = '[Level 2] Big Stone Slab', L3 = '[Level 3] Scout Binoculars';
+	const stops = [{ npcId: 58928, npc: 'X', give: L2, giveN: 1, item: L3, recv: 2, recvMin: 2, recvMax: 2, times: 2 }];
+	const trip = tripOf({ stops, loaded: [{ item: L2, n: 2 }] }, { done: [], seen: {} }, { name: 'Velia' });
+	assert.deepEqual(trip.moves, [{ item: L2, from: 'Velia', to: '', n: 2 }]);
+	assert.deepEqual(trip.delta, {});
+});
