@@ -5,6 +5,35 @@ someone who has been away. The same notes are in the app itself, under
 **Menu → What's new** — this file is generated from them by
 `node tools/build-changelog.mjs`, so the two cannot drift apart.
 
+## 1.7.6 — The hold you will really have
+
+*2026-12-29*
+
+Two players compared the hold the app showed with the one they had, and the two did not match. They were right, and each case was reproduced before it was fixed.
+
+### Asked for by you
+
+Two players wrote in on the same day, both about the hold.
+
+- **ccjmne** — *“Stuff we load isn't shown, stuff we haven't loaded is”* Saw that the hold was wrong for the stops ahead, and right after casting off. Both are fixed.
+- **Liara** — *“It would be good if it is possible to say how many items it will actually trade to per trade.”* Added up a whole route by hand and found the goods the Map had added on its own. The three points of that report are fixed, and you can now choose 2 or 3.
+
+### The hold at every stop
+
+![In the hold, opened four stops ahead: before, what is aboard now; after, what will be aboard by then](docs/media/small/the-hold-at-every-stop.png)
+
+- Open any stop of a run: *In the hold* now counts every stop before it, with what each one loads, trades and leaves ashore. It used to skip them.
+- Islands ahead count for the least they pay. Say that one paid more, and the stops after it follow.
+- At *Cast off* the whole load is aboard, even if you did not tick the goods at the wharf.
+
+### Your own routes on the Map
+
+![Three stops of a route on the Map, before and after: 13,750 LT at the wharf becomes 14,770, an island lets you choose 2 or 3, and a good is marked as not aboard](docs/media/small/the-hold-on-the-map.png)
+
+- *hold after* counts the crew and the gear with the goods, as the game and the Barter tab do. It used to count the goods alone.
+- No good is added on its own any more: a stop that needs one you have not picked up says so.
+- Where an island pays 2-3, choose 2 or 3. Until you do, it counts 2.
+
 ## 1.7.5 — Yours first, and plans that make sense
 
 *2026-12-29*

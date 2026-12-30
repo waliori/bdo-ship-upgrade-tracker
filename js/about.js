@@ -65,6 +65,50 @@ export const DATA = [
  */
 export const RELEASES = [
 	{
+		id: '1.7.6',
+		name: TT('The hold you will really have'),
+		date: '2026-12-29',
+		sum: TT('The hold shown at a stop is the one you will have when you get there, and a route of your own on the Map weighs what the game weighs.'),
+		blurb: TT('Two players compared the hold the app showed with the one they had, and the two did not match. They were right, and each case was reproduced before it was fixed.'),
+		thanks: {
+			text: TT('Two players wrote in on the same day, both about the hold.'),
+			who: [
+				{
+					name: 'ccjmne',
+					said: 'Stuff we load isn\'t shown, stuff we haven\'t loaded is',
+					did: TT('Saw that the hold was wrong for the stops ahead, and right after casting off. Both are fixed.')
+				},
+				{
+					name: 'Liara',
+					said: 'It would be good if it is possible to say how many items it will actually trade to per trade.',
+					did: TT('Added up a whole route by hand and found the goods the Map had added on its own. The three points of that report are fixed, and you can now choose 2 or 3.')
+				}
+			]
+		},
+		sections: [
+			{
+				title: TT('The hold at every stop'),
+				media: 'docs/media/small/the-hold-at-every-stop.png',
+				alt: TT('In the hold, opened four stops ahead: before, what is aboard now; after, what will be aboard by then'),
+				points: [
+					TT('Open any stop of a run: <i>In the hold</i> now counts every stop before it, with what each one loads, trades and leaves ashore. It used to skip them.'),
+					TT('Islands ahead count for the least they pay. Say that one paid more, and the stops after it follow.'),
+					TT('At <i>Cast off</i> the whole load is aboard, even if you did not tick the goods at the wharf.')
+				]
+			},
+			{
+				title: TT('Your own routes on the Map'),
+				media: 'docs/media/small/the-hold-on-the-map.png',
+				alt: TT('Three stops of a route on the Map, before and after: 13,750 LT at the wharf becomes 14,770, an island lets you choose 2 or 3, and a good is marked as not aboard'),
+				points: [
+					TT('<i>hold after</i> counts the crew and the gear with the goods, as the game and the Barter tab do. It used to count the goods alone.'),
+					TT('No good is added on its own any more: a stop that needs one you have not picked up says so.'),
+					TT('Where an island pays 2-3, choose 2 or 3. Until you do, it counts 2.')
+				]
+			}
+		]
+	},
+	{
 		id: '1.7.5',
 		name: TT('Yours first, and plans that make sense'),
 		date: '2026-12-29',
@@ -1719,6 +1763,14 @@ export const RELEASES = [
 export const RELEASE = RELEASES[0].id;
 
 export const CHANGES = [
+	{
+		date: '2026-12-29',
+		title: TT('1.7.6: the hold you will really have'),
+		notes: [
+			TT('<b>The hold in a run.</b> Right for the stops ahead, and complete from the cast-off.'),
+			TT('<b>Routes on the Map.</b> Crew and gear weighed, missing goods named, 2 or 3 chosen at an island.')
+		]
+	},
 	{
 		date: '2026-12-29',
 		title: TT('1.7.5: yours first, and plans that make sense'),
